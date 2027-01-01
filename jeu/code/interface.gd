@@ -32,7 +32,8 @@ static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBo
 func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3"}.get(k, "i_" + k)
-	for k in ["mur", "sol", "porte", "lit", "feu", "cloture"]: N[k] = k
+	for k in ["mur", "sol", "porte", "lit", "feu", "cloture", "forge", "armurerie", "magie"]: N[k] = k
+	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
 	for k in Donnees.FORMES: N[k] = "i_" + k
 	img = R.icones(N); img.epee = img.epee0
 	var fv := FontVariation.new(); fv.base_font = load("res://police/Grandstander.ttf"); fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; var th := Theme.new(); th.default_font = fv; th.default_font_size = 16
@@ -66,16 +67,18 @@ func placer() -> void:
 	var haut := v.y > 500   # debout : au-dessus du gros bouton ; couché : à gauche, car la carte et l'heure occupent le haut
 	b_esquive.position = Vector2(d - 140, marge.end.y - 232) if haut else Vector2(d - 232, marge.end.y - 156); b_pouvoir.position = Vector2(d - 64, marge.end.y - 260) if haut else Vector2(d - 298, marge.end.y - 156)
 func defiler(dx: float) -> void:
-	var l := outils.size() * 66.0 - 6; var v := marge.size.x; defile = clampf(defile + dx, minf(0, v - l - 24), 0); var x0 := marge.position.x + (maxf(12, (v - l) / 2) if l < v - 24 else 12.0 + defile)
-	for i in outils.size(): outils[i].position = Vector2(x0 + i * 66, 0)
+	var L := outils.filter(func(b): return b.visible); var l := L.size() * 66.0 - 6; var v := marge.size.x; defile = clampf(defile + dx, minf(0, v - l - 24), 0); var x0 := marge.position.x + (maxf(12, (v - l) / 2) if l < v - 24 else 12.0 + defile)
+	for i in L.size(): L[i].position = Vector2(x0 + i * 66, 0)
 
 func rafraichir() -> void:
 	var P: Dictionary = jeu.P
 	for i in outils.size():
-		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil and not jeu.moi.forme; var c: Dictionary = o.get("cost", {}); b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
+		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil and not jeu.moi.forme; var vu: bool = not o.has("si") or jeu.possede(o.si) > 0; if b.visible != vu: b.visible = vu; defiler(0)
+		var c: Dictionary = o.get("cost", {}); b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	outils[0].tex = img["epee%d" % P.epee]; b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else outils[jeu.outil].tex; b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
 	l_monde.text = tr("Monde : %s") % Codes.ecrire(jeu.w.graine)
 	if panneau.visible and jeu.actif and panneau.get_meta("sac", false): ouvrir_sac(true)
+	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): ouvrir_etabli(panneau.get_meta("etabli"))
 func _coeurs() -> void:
 	for i in 5:
 		var q := clampf(pv / 2.0 - i, 0, 1); var P := PackedVector2Array(); for k in 25: var a := k / 24.0 * TAU; P.append(Vector2(i * 27 + 12, 11) + Vector2(16 * pow(sin(a), 3), -(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a))) * .7)
@@ -156,12 +159,12 @@ func ouvrir_sac(garder := false) -> void:
 	var P: Dictionary = jeu.P; var v := _panneau("sac"); _texte(v, "Mon sac", 20); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
 	for k in Donnees.ITEMS:
 		if P.inv.get(k, 0) <= 0: continue
-		var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.size_flags_horizontal = 3; var q := VBoxContainer.new(); c.add_child(q); var i := TextureRect.new(); i.texture = img[k]; i.expand_mode = 1; i.stretch_mode = 5; i.custom_minimum_size = Vector2(76, 44); q.add_child(i); _texte(q, str(P.inv[k]), 16, OR).horizontal_alignment = 1; _texte(q, Donnees.ITEMS[k], 12).horizontal_alignment = 1; g.add_child(c)
+		var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.size_flags_horizontal = 3; var q := VBoxContainer.new(); c.add_child(q); var i := TextureRect.new(); i.texture = img[k]; i.expand_mode = 1; i.stretch_mode = 5; i.custom_minimum_size = Vector2(76, 44); q.add_child(i); _texte(q, str(P.inv[k]), 16, OR).horizontal_alignment = 1; _texte(q, Donnees.ITEMS[k], 12).horizontal_alignment = 1; if k in Donnees.USAGES: _bouton(q, "Utiliser", jeu.utiliser_objet.bind(k)).add_theme_font_size_override("font_size", 13)
+		g.add_child(c)
 	if g.get_child_count(): v.add_child(g)
 	else: _texte(v, "Vide pour l’instant.")
-	_texte(v, "Forge", 20)
-	if P.epee + 1 < Donnees.EPEES.size(): var N: Dictionary = Donnees.EPEES[P.epee + 1]; var b := _bouton(v, tr(N.n) + "\n" + ", ".join(N.cost.keys().map(func(k): return "%d/%d %s" % [P.inv.get(k, 0), N.cost[k], tr(Donnees.ITEMS[k]).to_lower()])), jeu.forger); b.disabled = not jeu.peut(N.cost); b.icon = img["epee%d" % (P.epee + 1)]; b.expand_icon = true
-	else: _texte(v, "Ta lame est au sommet de son art.")
+	_texte(v, "Équipement", 20); var eq := [] if P.epee else [tr("Épée de bois")]; for r in Donnees.RECETTES: if r.has("f") and jeu.possede(r.f) == r.niv: eq.append(tr(r.n))
+	_texte(v, ", ".join(eq)); _texte(v, "Pour en fabriquer, construis une forge, une armurerie ou une table de magie (barre du bas), puis touche-la.", 13, Color(1, 1, 1, .7))
 	_competences(v, P)
 	_texte(v, "Partie", 20); var code := Codes.ecrire(jeu.w.graine); _texte(v, tr("Code de ce monde : %s") % code, 14)
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
@@ -180,6 +183,17 @@ func _competences(v: Control, P: Dictionary) -> void:
 		for s in [["background", Color(1, 1, 1, .15)], ["fill", Color("8fdc8a")]]: var f := StyleBoxFlat.new(); f.bg_color = s[1]; f.set_corner_radius_all(4); b.add_theme_stylebox_override(s[0], f)
 		q.add_child(b); _texte(q, C.d, 12, Color(1, 1, 1, .7))
 
+## Établi : une recette par bouton ; d'un équipement, on ne montre que le niveau suivant
+func ouvrir_etabli(k: String) -> void:
+	var E: Dictionary = Donnees.ETABLIS[k]; var v := _panneau("etabli"); panneau.set_meta("etabli", k); _texte(v, E.n, 20); _texte(v, E.d, 14, OR); var faits := []
+	for r in Donnees.RECETTES:
+		if r.chez != k: continue
+		if r.has("f") and jeu.possede(r.f) >= r.niv: if jeu.possede(r.f) == r.niv: faits.append(tr(r.n))
+		if r.has("f") and jeu.possede(r.f) != r.niv - 1: continue
+		var b := _bouton(v, "%s\n%s\n%s" % [tr(r.n), tr(r.d), ", ".join(r.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), r.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img
+		b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
+	_bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Menu du bouton retour du téléphone ; un deuxième appui sur retour quitte
 func ouvrir_menu() -> void:
 	var v := _panneau("menu"); _texte(v, "Menu", 20); _bouton(v, "Reprendre", func(): panneau.visible = false)
@@ -188,7 +202,7 @@ func ouvrir_menu() -> void:
 ## Vide le panneau et le rouvre sous un autre genre : menu, sac, carte ou mondes
 func _panneau(genre: String) -> VBoxContainer:
 	for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, 292)
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, 292)
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- mondes ----------
