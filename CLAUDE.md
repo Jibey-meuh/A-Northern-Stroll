@@ -14,7 +14,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Couleurs : en gl_compatibility, ne pas convertir les couleurs des sommets ; l'énergie du soleil à ombres est compensée dans `ciel.gd`.
 ## Versions
 - Numéro `0.x.y` dans `jeu/project.godot` (seul endroit à changer) : x + 1 pour une nouveauté (y revient à 0), y + 1 pour une correction ou un petit ajout. 1.0.0 = sortie.
-- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français), fabriquer l'APK, le publier sur la branche `apk` en remplaçant son unique commit.
+- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français), `bash outils/fabriquer.sh`, puis `bash outils/publier.sh` (page de téléchargement `outils/page/` et APK, sur la branche `apk`, servie par GitHub Pages).
 - Humour (jeux de mots, allitérations, clins d'œil de linguiste) : à proposer à Jibey, jamais ajouté sans son accord, et drôle en anglais comme en français.
 ## Commandes
 - Installer : `bash outils/installer.sh`. Fabriquer l'application : `bash outils/fabriquer.sh` -> `export/northern-stroll.apk`.

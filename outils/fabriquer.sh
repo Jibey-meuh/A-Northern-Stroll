@@ -6,5 +6,10 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/outils/test.keystore" GODOT_AND
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' jeu/project.godot); IFS=. read -r A B C <<< "$V"
 sed -i "s/^version\/code=.*/version\/code=$((A * 10000 + B * 100 + C))/; s/^version\/name=.*/version\/name=\"$V\"/" jeu/export_presets.cfg
 sed -i "s/^config\/date=.*/config\/date=\"$(TZ=Europe/Paris date +%F)\"/" jeu/project.godot   # date de fabrication, affichée à l'accueil
-godot --headless --path jeu --export-release Android /tmp/northern-stroll.apk
-cp /tmp/northern-stroll.apk export/; ls -lh export/
+exporter() { godot --headless --path jeu --export-release Android "/tmp/$1" && cp "/tmp/$1" export/; }
+rm -f export/*.apk
+exporter northern-stroll.apk                      # tous les téléphones, même anciens (32 bits)
+trap "sed -i 's/^architectures\/armeabi-v7a=.*/architectures\/armeabi-v7a=true/' jeu/export_presets.cfg" EXIT
+sed -i 's/^architectures\/armeabi-v7a=.*/architectures\/armeabi-v7a=false/' jeu/export_presets.cfg
+exporter "northern-stroll-$V.apk"                 # téléphones 64 bits : deux fois plus léger
+ls -lh export/

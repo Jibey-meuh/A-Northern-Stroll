@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>A Northern Stroll</title>
+<meta name="description" content="A cute co-op game for Android: farm by day, meet folklore by night.">
+<meta property="og:title" content="A Northern Stroll">
+<meta property="og:image" content="https://jibey-meuh.github.io/A-Northern-Stroll/capture.png">
+<link rel="icon" href="icone.png">
+<style>
+@font-face{font-family:Grandstander;src:url(police.ttf);font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 17px/1.5 Grandstander,system-ui,sans-serif;color:#33263d;background:#f3e3cf linear-gradient(#6a5796,#d98f9f 300px,#f3e3cf 620px) no-repeat}
+main{max-width:520px;margin:0 auto;padding:36px 20px 48px;text-align:center}
+.icone{width:112px;height:112px;display:block;margin:0 auto 12px}
+h1{margin:0;font-size:36px;line-height:1.1;font-weight:800;color:#fff}
+.sous{margin:8px 0 22px;color:#fff}
+.b{display:block;padding:16px 20px;border-radius:18px;background:#ffd166;color:#33263d;text-decoration:none;font-weight:800;font-size:21px;line-height:1.25;box-shadow:0 5px 0 #c98f2b}
+.b:active{transform:translateY(4px);box-shadow:0 1px 0 #c98f2b}
+.b:focus-visible,a:focus-visible{outline:3px solid #33263d;outline-offset:3px}
+.b small{display:block;font-size:14px;font-weight:600}
+.carte{margin-top:22px;padding:18px 20px;border-radius:20px;background:#fffaf2;text-align:left}
+.carte h2{margin:0 0 8px;font-size:20px;line-height:1.25}
+.carte ol{margin:0;padding-left:22px}.carte li{margin:6px 0}.carte p{margin:8px 0 0}
+a{color:#7a2e5d}
+img.vue{display:block;width:100%;height:auto;border-radius:20px;margin-top:22px}
+footer{margin-top:22px;font-size:15px}
+html[lang=en] .fr,html[lang=fr] .en{display:none}
+</style>
+</head>
+<body>
+<main>
+<img class="icone" src="icone.png" alt="">
+<h1>A Northern Stroll</h1>
+<p class="sous"><span class="en">Farm by day, meet folklore by night, with your friends.</span><span class="fr">Le jour, on cultive. La nuit, le folklore se réveille. Et tout ça entre amis.</span></p>
+<a class="b" href="northern-stroll-%VERSION%.apk" download><span class="en">Download for Android</span><span class="fr">Télécharger pour Android</span><small>%VERSION% · %DATE% · %MO% <span class="en">MB</span><span class="fr">Mo</span></small></a>
+<section class="carte">
+<h2><span class="en">How to install</span><span class="fr">Pour l'installer</span></h2>
+<ol class="en"><li>Open the downloaded file.</li><li>Android asks to allow apps from this browser: accept, then go back.</li><li>Tap Install.</li></ol>
+<ol class="fr"><li>Ouvre le fichier téléchargé.</li><li>Android demande d'autoriser les applications de ce navigateur : accepte, puis reviens en arrière.</li><li>Touche Installer.</li></ol>
+</section>
+<section class="carte">
+<h2><span class="en">Does it not work?</span><span class="fr">Ça ne marche pas ?</span></h2>
+<p class="en">If Android says the app is not compatible, get the <a href="northern-stroll.apk" download>version for older phones</a> (%MO2% MB). If the download stops, try <a href="https://github.com/Jibey-meuh/A-Northern-Stroll/raw/apk/northern-stroll-%VERSION%.apk">the second link</a>.</p>
+<p class="fr">Si Android dit que l'application n'est pas compatible, prends la <a href="northern-stroll.apk" download>version pour téléphones anciens</a> (%MO2% Mo). Si le téléchargement s'arrête, essaie <a href="https://github.com/Jibey-meuh/A-Northern-Stroll/raw/apk/northern-stroll-%VERSION%.apk">le deuxième lien</a>.</p>
+</section>
+<img class="vue" src="capture.png" width="1236" height="800" alt="A Northern Stroll">
+<footer><a href="https://github.com/Jibey-meuh/A-Northern-Stroll"><span class="en">Source code (GPL v3)</span><span class="fr">Code source (GPL v3)</span></a> · <a href="https://github.com/Jibey-meuh/A-Northern-Stroll/blob/main/CHANGELOG.md"><span class="en">What's new</span><span class="fr">Nouveautés</span></a></footer>
+</main>
+<script>if(/^fr/i.test(navigator.language))document.documentElement.lang='fr'</script>
+</body>
+</html>

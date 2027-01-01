@@ -4,7 +4,7 @@ A cute co-op game for Android, somewhere between Animal Crossing, Stardew Valley
 
 ![Day, sunset and a stormy night in the village](captures/godot-0.2.png)
 
-**[Download the Android app (APK)](https://github.com/Jibey-meuh/A-Northern-Stroll/raw/apk/northern-stroll.apk)** · Android 7 or newer, allow apps from this source when asked.
+**[Download the Android app](https://jibey-meuh.github.io/A-Northern-Stroll/)** · Android 7 or newer, allow apps from this source when asked.
 
 **Status:** early prototype, not yet tested on many phones. See [what changed in each version](CHANGELOG.md).
 
