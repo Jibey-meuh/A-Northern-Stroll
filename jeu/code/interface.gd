@@ -11,12 +11,14 @@ var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
 var l_monde := Button.new(); var b_ecran: Button; var _bas: VBoxContainer; var _zone := Rect2i(); var _zone_t := 0.0; var _noir := ColorRect.new()
 var _vest: VBoxContainer; var _mannequin := {}; var _onglet := "bonnet"; var _essai := {"habit": "", "bonnet": ""}   ## vestiaire ouvert, personnage qui essaie, vêtements essayés
-var defile := 0.0; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 10; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
+var _calque := true; var defile := 0.0; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 10; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
 
 class Touche extends Control:
 	var tex: Texture2D; var trait_ := ""; var texte := ""; var coin := ""; var fond := Interface.VOILE; var choisi := false; var rond := false; var grise := false; var pastille := Color.TRANSPARENT; var e := 1.0; var appui := false; var action: Callable
 	func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; pivot_offset = size / 2
-	func _process(dt: float) -> void: e = lerpf(e, .88 if appui else 1.0, minf(1, dt * 18)); scale = Vector2.ONE * (e if appui else 2 - e if e < .99 else 1.0); pivot_offset = size / 2
+	func _process(dt: float) -> void:
+		if not appui and e == 1.0: return   # au repos, rien à calculer
+		e = lerpf(e, .88 if appui else 1.0, minf(1, dt * 18)); scale = Vector2.ONE * (e if appui else 2 - e if e < .99 else 1.0); pivot_offset = size / 2; if not appui and e > .999: e = 1.0; scale = Vector2.ONE
 	func _draw() -> void:
 		var s := StyleBoxFlat.new(); s.bg_color = Interface.OR if choisi else fond; s.set_corner_radius_all(int(size.x / 2) if rond else 15); s.anti_aliasing = true
 		if rond and fond == Interface.ROSE: s.border_color = Color.WHITE; s.set_border_width_all(4)
@@ -135,14 +137,16 @@ func maj(dt: float) -> void:
 	elif l_dire.visible_characters < l_dire.text.length():
 		var av := int(_lettres / 3); _lettres += dt * 45; l_dire.visible_characters = int(_lettres); if int(_lettres / 3) != av: jeu.son.jouer("babil", .9 + randf() * .5)
 	for i in range(textes.size() - 1, -1, -1): textes[i].v -= dt * .8; textes[i].h += dt * .7; if textes[i].v <= 0: textes.remove_at(i)
-	calque.queue_redraw(); if jeu.moi.pv != pv or int(jeu.P.plat_t) != _plat: pv = jeu.moi.pv; _plat = int(jeu.P.plat_t); coeurs.queue_redraw()
+	var anime: bool = not textes.is_empty() or not jeu.autres.is_empty() or not jeu.betes.is_empty() or not jeu.w.animaux.is_empty(); if anime or _calque: calque.queue_redraw()
+	_calque = anime; if jeu.moi.pv != pv or int(jeu.P.plat_t) != _plat: pv = jeu.moi.pv; _plat = int(jeu.P.plat_t); coeurs.queue_redraw()
 	if jeu.moi.souffle != _souffle:
 		_souffle = jeu.moi.souffle; souffle.queue_redraw(); var g: bool = _souffle < Donnees.ESQUIVE.cout; if b_esquive.grise != g: b_esquive.grise = g; b_esquive.queue_redraw()
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
 	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Ciel.NOMS[Ciel.meteo(w)]), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
 	var v: float = b.hp / float(b.maxi) if b else -1.0; var nom: String = tr(b.def().n) if b else ""; if v != _boss_v or nom != _boss_nom: _boss_v = v; _boss_nom = nom; boss.queue_redraw()
-	hud.get_node("vue_h").choisi = jeu.rendu.horizon; hud.get_node("vue_h").queue_redraw(); if stick.visible: stick.queue_redraw()
+	var vh: Touche = hud.get_node("vue_h"); if vh.choisi != jeu.rendu.horizon: vh.choisi = jeu.rendu.horizon; vh.queue_redraw()
+	if stick.visible: stick.queue_redraw()
 func _dessiner_calque() -> void:
 	if not jeu or not jeu.actif: return
 	var f := calque.get_theme_default_font(); var R: Rendu = jeu.rendu

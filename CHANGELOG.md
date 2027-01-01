@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.12.1 (2027-01-01)
+
+- Smoother play: after you cut, picked or planted something, the scenery around you was rebuilt every second, which could make the game stutter. It is now rebuilt only when something has really grown. / Jeu plus fluide : après une coupe, une cueillette ou un semis, le décor autour de toi était refait chaque seconde, ce qui pouvait faire saccader le jeu. Il n'est plus refait que quand quelque chose a vraiment poussé.
+- Lighter on old phones and batteries: 16 to 37 % fewer triangles to draw outdoors, with the same look. New areas also load in smaller steps as you walk. / Plus léger pour les téléphones anciens et la batterie : 16 à 37 % de triangles en moins à dessiner en extérieur, avec le même aspect. Les nouveaux endroits se chargent aussi par plus petites étapes quand tu marches.
+- You can play together with version 0.12.0. / On peut jouer ensemble avec la version 0.12.0.
+
 ## 0.12.0 (2027-01-01)
 
 - The Frozen Mountains: a whole new island beyond the northern sea. Once Baba Yaga is at peace, a longship waits on the shore north of her hut. Snow that falls and keeps your footprints, frozen lakes where you slide, snowy spruces, golden birches, and the northern lights at night. / Les Monts gelés : une île toute neuve, au-delà de la mer du nord. Une fois Baba Yaga apaisée, un drakkar attend sur le rivage, au nord de sa maison. La neige tombe et garde tes traces, les lacs gelés glissent, les épicéas sont enneigés, les bouleaux dorés, et des aurores boréales éclairent la nuit.

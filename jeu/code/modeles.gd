@@ -39,8 +39,8 @@ const LISTE := {
 		["k","#bfdd63",0,0.31,0.1,0.07,0.62,0.07,0.2,0,0],
 		["k","#a9cf52",0.15,0.25,0,0.07,0.5,0.07,0,0,-0.3],
 		["k","#96bf48",0,0.275,-0.14,0.07,0.55,0.07,-0.3,0,0.1],
-		["s","#ffe08a",0,0.62,0.15,0.09,0.12,0.09],
-		["s","#ffe08a",-0.22,0.5,0,0.09,0.12,0.09],
+		["i","#ffe08a",0,0.62,0.15,0.09,0.12,0.09],
+		["i","#ffe08a",-0.22,0.5,0,0.09,0.12,0.09],
 	],
 	"tonte": [
 		["k","#8fb04d",-0.08,0.08,0,0.07,0.16,0.07,0,0,0.2],
@@ -2845,13 +2845,35 @@ static func _forme(f: String) -> PackedVector3Array:
 			if f == "i": p.append_array([a, b, c]); continue
 			var ab := (a + b).normalized() * .5; var bc := (b + c).normalized() * .5; var ca := (c + a).normalized() * .5
 			p.append_array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca])
-	_formes[f] = p
-	return p
+	var net := PackedVector3Array()   # les cônes de Godot contiennent des triangles vides
+	for i in range(0, p.size(), 3): if (p[i + 1] - p[i]).cross(p[i + 2] - p[i]).length_squared() > 1e-9: net.append_array(p.slice(i, i + 3))
+	_formes[f] = net
+	return net
 
 static func _cyl(haut: float, bas: float, n: int) -> CylinderMesh:
 	var m := CylinderMesh.new(); m.top_radius = haut; m.bottom_radius = bas; m.height = 1; m.radial_segments = n; m.rings = 0
 	if haut == 0: m.cap_top = false
 	return m
+
+## Végétation et rochers, dessinés par centaines : on retire les triangles qu'on ne peut jamais voir (enfouis dans une autre pièce, ou posés à plat sous le sol)
+const FOULE := ["arbre", "sapin", "aulne", "saule", "epicea", "bouleau", "pic", "rocher", "ronce", "herbe", "fleur", "roseau", "myrtillier", "canneberge", "plaquebiere", "champi", "cristal", "pieu"]
+## Vrai si ce point, dans le repère d'une forme de taille 1, est à l'intérieur (un peu plus strict que la forme réelle)
+static func _dans(f: String, p: Vector3) -> bool:
+	match f:
+		"i", "s": return p.length_squared() < .155   # sphère inscrite dans l'icosaèdre
+		"c", "k": return absf(p.y) < .495 and Vector2(p.x, p.z).length() < .89 * (lerpf(.5, .42, p.y + .5) if f == "c" else .5 * (.5 - p.y))
+		"b": return maxf(maxf(absf(p.x), absf(p.y)), absf(p.z)) < .495
+	return false
+static func _alleger(pieces: Array, trs: Array, boites: Array, n: int, q: PackedVector3Array) -> PackedVector3Array:
+	var r := PackedVector3Array(); var garde := PackedByteArray(); garde.resize(q.size() / 3); garde.fill(1)
+	for m in pieces.size():   # les pièces sont convexes : trois sommets dedans, tout le triangle est dedans
+		if m == n or not boites[m].intersects(boites[n]): continue
+		var l: PackedVector3Array = trs[m].affine_inverse() * q; var f: String = pieces[m][0]
+		for i in garde.size(): if garde[i] and _dans(f, l[i * 3]) and _dans(f, l[i * 3 + 1]) and _dans(f, l[i * 3 + 2]): garde[i] = 0
+	for i in garde.size():
+		if not garde[i] or (maxf(q[i * 3].y, maxf(q[i * 3 + 1].y, q[i * 3 + 2].y)) < .07 and (q[i * 3 + 2] - q[i * 3]).cross(q[i * 3 + 1] - q[i * 3]).normalized().y < -.8): continue
+		r.append_array(q.slice(i * 3, i * 3 + 3))
+	return r
 
 ## Fusionne les pièces d'un modèle en un seul maillage coloré à facettes
 static func maillage(nom: String, teinte := "") -> ArrayMesh:
@@ -2860,14 +2882,17 @@ static func maillage(nom: String, teinte := "") -> ArrayMesh:
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray()
 	var base_ := nom.get_slice(":", 0); var c3: Array = []; var pieces: Array = []; for x in base_.split(">"): pieces = pieces + LISTE[x]
 	if nom.contains(":"): var i := int(nom.get_slice(":", 1)); c3 = Donnees.TEINTES[Donnees.MODELES_TEINTS[base_]][i].c; pieces = pieces + LISTE.get("%s+%d" % [base_, i], [])
+	var trs := []; var boites := []; var foule := nom in FOULE
 	for l in pieces:
 		var rot := Vector3(l[8] if l.size() > 8 else 0, l[9] if l.size() > 9 else 0, l[10] if l.size() > 10 else 0)
 		# même ordre de rotation (X puis Y puis Z) que les modèles d'origine
 		var base := Basis(Vector3.RIGHT, rot.x) * Basis(Vector3.UP, rot.y) * Basis(Vector3.BACK, rot.z) * Basis.from_scale(Vector3(l[5], l[6], l[7]))
 		if l[0] == "p": base = base * Basis(Vector3.UP, PI / 4)
-		var tr := Transform3D(base, Vector3(l[2], l[3], l[4]))
+		trs.append(Transform3D(base, Vector3(l[2], l[3], l[4]))); boites.append(trs[-1] * AABB(Vector3.ONE * -.5, Vector3.ONE))
+	for n_ in pieces.size():
+		var l: Array = pieces[n_]; var tr: Transform3D = trs[n_]
 		var c := Color(teinte) if l[1] == "$" else Color(teinte).darkened(.2) if l[1] == "$-" else Color(teinte).lightened(.3) if l[1] == "$+" else Color(c3["abc".find(l[1][1])] if l[1][0] == "$" else l[1]); if l[1].length() == 4: c.a = l[1].substr(2).hex_to_int() / 255.0
-		var q: PackedVector3Array = tr * _forme(l[0])
+		var q: PackedVector3Array = tr * _forme(l[0]); if foule: q = _alleger(pieces, trs, boites, n_, q)
 		for i in range(0, q.size(), 3):
 			var n := (q[i + 2] - q[i]).cross(q[i + 1] - q[i]).normalized()
 			for k in 3: P.append(q[i + k]); N.append(n); C.append(c)

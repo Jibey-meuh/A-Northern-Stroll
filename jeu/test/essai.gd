@@ -709,3 +709,101 @@ func doigt(i: int, p: Vector2, bas: bool) -> void: var e := InputEventScreenTouc
 func glisse(i: int, p: Vector2, r := Vector2.ZERO) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.relative = root.get_screen_transform().basis_xform(r); e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()
 func icone() -> void:
 	J.rendu.icones({"k": "korrigan"}); var v: SubViewport = J.rendu.get_child(-1); v.size = Vector2i(512, 512); v.get_child(0).look_at_from_position(Vector3(.6, 1.2, 4), Vector3.ZERO); v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; await att(.5); v.get_texture().get_image().save_png("user://icone.png")
+## Coût de chaque scène chargée, chiffres de l'ordinateur d'essai : triangles et appels de dessin (sous xvfb-run), puis temps de calcul du jeu par image, moyen et pire.
+## Une seule scène : mesures prairie (ou maison, animaux, recolte, foret, marais, monts, horizon, donjon, boss, marche)
+func mesures() -> void:
+	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
+	var lieux := {"prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
+	var A := OS.get_cmdline_user_args(); for n in lieux:
+		if lieux.keys().any(func(l): return l in A) and not n in A: continue
+		J.betes.clear(); w().animaux.clear(); J.moi.p = lieux[n]; J.rendu.horizon = n == "horizon"; J._spawn = 1e9; J.set_process(true)
+		if n == "maison":
+			J.P.inv.merge({"bois": 9000, "pierre": 9000}, true); var o := V(-3, -4)
+			for i in 6: for c in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(0, i), Vector2i.LEFT], [Vector2i(5, i), Vector2i.RIGHT], [Vector2i(i, 5), Vector2i.DOWN]]: w().poser(o + c[0], 0, ""); w().poser(Monde.arete(o + c[0], c[1]), 6, "porte" if i == 2 and c[1] == Vector2i.DOWN else "fenetre" if i % 2 else "mur", 1)
+			J._finir(w().piece(o), true); J._monter_etage(w().maison(o)); var L := ["table", "chaise", "etagere", "plante", "lanterne", "banniere", "lit", "forge", "cuisine", "metier"]
+			for i in L.size(): for e in [Vector2i.ZERO, H]: var c: Vector2i = o + Vector2i(i % 5, i / 5 * 3 + 1) + e; w().poser(c, w().sol(c), L[i], 0)
+			J.moi.p = Monde.centre(o + Vector2i(2, 2)) + Vector2(0, .4)
+		if n == "animaux": for i in 24: var z := Animaux.nouvel(Donnees.ANIMAUX.keys()[i % 7], J.moi.p + Vector2(i % 6 - 3, i / 6 + 1)); z.prive = 3; w().animaux.append(z)
+		if n == "boss": J.betes.append(Betes.nouvelle("nidhogg", J.moi.p + Vector2(0, -3))); J.betes.append(Betes.nouvelle("troll", J.moi.p + Vector2(3, 1))); J.betes.append(Betes.nouvelle("draugr", J.moi.p + Vector2(-3, 1)))
+		if n == "recolte":   # une touffe coupée dans chaque bloc autour du joueur
+			for b in range(-2, 3): for a in range(-2, 3): var k := Monde.bloc_de(Monde.case_de(J.moi.p)) * 16 + Vector2i(a, b) * 16; for i in 256: var c := k + Vector2i(i & 15, i >> 4); if w().brut(c) == "herbe": w().poser(c, 0, "tonte", w().t); break
+		var R := RenderingServer; R.render_loop_enabled = false; for i in 45: J.moi.inv = 9; await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
+		if DisplayServer.get_name() != "headless": R.render_loop_enabled = true; for i in 2: await R.frame_post_draw
+		R.render_loop_enabled = false
+		var I := []; for g in [R.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, R.VIEWPORT_RENDER_INFO_TYPE_SHADOW]: for q in [R.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME, R.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME]: I.append(R.viewport_get_render_info(root.get_viewport_rid(), g, q))
+		if "detail" in A: detail()
+		J.set_process(false); var T := []; var pas := Vector2(0, -.1) if n == "marche" else Vector2.ZERO
+		for i in 480: J.moi.inv = 9; J.moi.pv = 10; J.moi.p += pas; var d := Time.get_ticks_usec(); J._process(.0167); T.append(Time.get_ticks_usec() - d); if i % 8 == 0: await process_frame
+		var som: int = T.reduce(func(a, b): return a + b); T.sort(); print("%-9s image : %6d triangles %3d appels, ombres : %6d et %3d  |  calcul moyen %5d µs, 1 image sur 100 : %6d µs, pire %6d µs" % ([n] + I + [som / T.size(), T[-5], T[-1]]))
+	RenderingServer.render_loop_enabled = true
+## Triangles par modèle dans les blocs affichés (ajouter « detail » à mesures)
+func detail() -> void:
+	var D := {}; for b in J.rendu._blocs.values(): for m in b.lots.values(): if m.visible: var k: String = b.lots.find_key(m); var f: int = m.multimesh.mesh.surface_get_array_len(0) / 3; var e: Array = D.get_or_add(k, [0, f]); e[0] += m.multimesh.instance_count
+	var L := D.keys(); L.sort_custom(func(x, y): return D[x][0] * D[x][1] > D[y][0] * D[y][1]); print("   ", ", ".join(L.slice(0, 9).map(func(k): return "%s %d x %d" % [k, D[k][0], D[k][1]])))
+## Toute l'histoire, du premier arbre à Nidhogg, par les vraies actions du jeu ; la partie est sauvée puis relue à chaque étape
+func progression() -> void:
+	J.entrer("Essai"); J._spawn = 1e9; await histoire()
+func histoire() -> void:
+	var riche := func(): for k in Donnees.ITEMS: J.P.inv[k] = maxi(J.P.inv.get(k, 0), 300)
+	var tape := func(k: String, compte: String, n: int): for i in 40:
+		if J.P.n.get(compte, 0) >= n: break
+		var c := proche(k); if c.x < -9000: break
+		J.moi.p = Monde.centre(c) + Vector2(0, .95); J.moi.a = PI; J._coup_decor(c, 9)
+	var bat := func(id: String, c: Vector2i, te := 0): w().poser(c, 0, ""); J.P.teintes[id] = te; outil(id); J.moi.p = Monde.centre(c) + Vector2(0, 1.1); J.construire(c); return w().objet(c) == id
+	var tue := func(k: String):
+		for i in 300: await process_frame; if J.betes.any(func(m): return m.k == k): break
+		ok("  %s est venu" % k, J.betes.any(func(m): return m.k == k)); for i in 90: for m in J.betes.duplicate(): if m.k == k: J.moi.pv = 10; J.moi.ko = 0.0; J.moi.p = m.p + Vector2(0, 2); J._toucher_bete(m, 4, Vector2.UP); await process_frame
+	var fouille := func(a: int, b: int, boss: String):
+		for i in range(a, b): if w().biome(Monde.centre(w().plan(i).coffre)) == (3 if a == 10 else a / 4):
+			var e := w().entrees[i]; J.moi.p = Monde.centre(e) + Vector2(0, 1.2); J.betes.clear(); J._utiliser(e); ok("  descente %d" % i, Monde.sous_terre(J.moi.p)); var c: Vector2i = w().plan(i).coffre; J.moi.p = Monde.centre(c) + Vector2(0, 1.2)
+			if w().objet(c) != "coffre": w().t += 1000
+			J._utiliser(c); if boss: await tue.call(boss); J.betes.clear(); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J._utiliser(c)
+			ok("  coffre ouvert", w().objet(c) == "coffre_ouvert"); J._utiliser(w().plan(i).sortie); ok("  dehors", not Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25)); break
+	var g := V(0, 0); var garde := -1
+	while J.P.q < Donnees.QUETES.size() - 1 and garde != J.P.q:
+		garde = J.P.q; riche.call(); J.moi.pv = 10; J.moi.ko = 0.0; J.moi.inv = 0; J.ui.panneau.visible = false; if J.moi.forme: J.moi.forme = ""
+		var c := V(-4, 6)
+		match garde:
+			0: await tape.call("arbre", "bois", 8)
+			1: w().poser(c, 0, ""); outil("houe"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J.construire(c)
+			2: for i in 3: var q := c + Vector2i(i, 0); w().poser(q, 2, ""); outil("graine"); J.moi.p = Monde.centre(q) + Vector2(0, 1); J.construire(q)
+			3: for i in 4: var q := V(3 + i, 5); w().poser(q, 0, ""); J.moi.p = Monde.centre(q); outil("mur"); J.murer(Monde.arete(q, Vector2i.UP))
+			4: bat.call("feu", c)
+			5: bat.call("lit", c + Vector2i(0, 2)); J._utiliser(c + Vector2i(0, 2))
+			6: bat.call("forge", c + Vector2i(2, 2)); J._utiliser(c + Vector2i(2, 2)); for r in Donnees.RECETTES: if r.get("f") == "epee": J.fabriquer(r)
+			7: for i in 3: var q := c + Vector2i(i, 0); w().poser(q, 2, "navet", w().t - 900); J.moi.p = Monde.centre(q) + Vector2(0, 1); J._utiliser(q)
+			8: J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
+			9: if not J.betes.any(func(m): return m.k == "twrch"): J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
+		if garde == 9: await tue.call("twrch")
+		match garde:
+			10: J.moi.p = w().depart; J.transformer()
+			11, 21: J.moi.p = Monde.centre(w().rune) + Vector2(0, 1.2); J._utiliser(w().rune)
+			13: bat.call("armurerie", c); bat.call("magie", c + Vector2i(2, 0))
+			14: var o := V(-2, -9); for x in range(-1, 6): for y in range(-1, 6): w().poser(o + Vector2i(x, y), 0, "")
+			15: for i in 9: var a := Animaux.nouvel("poule", J.moi.p + Vector2(.8, 0)); w().animaux.append(a); for n in 9: a.s = 0; a.repas = -1.0; J.offrir(a)
+			16: for r in Donnees.RECETTES: if r.chez == "cuisine": J.fabriquer(r); break
+			17: bat.call("passage", V(5, 8)); bat.call("passage", V(9, 8)); J._utiliser(V(5, 8))
+			18: J.coudre("bonnet", "ours" if Donnees.BONNETS.has("ours") else Donnees.BONNETS.keys()[3])
+			19: tape.call("aulne", "aulne", 5)
+			22: tape.call("roseau", "roseau", 5)
+			24: J.moi.p = Monde.centre(w().isba) + Vector2(0, 2.2); J._utiliser(w().isba)
+			25: J.moi.p = Monde.centre(w().quais[0]) + Vector2(0, 1.6); J._utiliser(w().quais[0]); ok("  sur les monts", w().biome(J.moi.p) == 3 and w().libre(J.moi.p, .25))
+			26: tape.call("cristal", "givre", 5)
+			28: J.moi.p = Monde.centre(w().ygg) + Vector2(0, 2.2); J._utiliser(w().ygg)
+		match garde:
+			12: await fouille.call(0, 4, "")
+			14:
+				var o := V(-2, -9); for i in 4: for b in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(0, i), Vector2i.LEFT], [Vector2i(3, i), Vector2i.RIGHT], [Vector2i(i, 3), Vector2i.DOWN]]: J.moi.p = Monde.centre(o + b[0]); outil("porte" if i == 3 and b[1] == Vector2i.DOWN else "mur"); J.murer(Monde.arete(o + b[0], b[1]))
+				outil("etage"); J.moi.p = Monde.centre(o + Vector2i(1, 1)); J.construire(o + Vector2i(1, 1)); J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.moi.a = PI; outil("escalier"); J.construire(o + Vector2i(1, 1))
+			20: await fouille.call(4, 8, "krampus")
+			21: await tue.call("roi")
+			23: await fouille.call(8, 10, "vodianoi")
+			24: await tue.call("hutte"); await tue.call("yaga")
+			27: await fouille.call(10, 12, "garm")
+			28: await tue.call("nidhogg")
+		outil("epee"); await att(.15); ok("%d. %s" % [garde, Donnees.QUETES[garde]], J.P.q > garde)
+		J.betes.clear(); J.sauver(); var h := w().exporter().hash(); var q0: int = J.P.q; J._lire(); J._ouvrir(); ok("  sauvé et relu", w().exporter().hash() == h and J.P.q == q0)
+	ok("histoire finie", J.P.q == Donnees.QUETES.size() - 1 and w().vaincus.size() >= 5)
+func proche(k: String) -> Vector2i:
+	var c0 := {"arbre": w().depart, "aulne": Monde.centre(w().rune), "roseau": Monde.centre(w().isba), "cristal": Monde.centre(w().ygg)}[k] as Vector2; for r in range(3, 70): for i in range(-r, r + 1): for v in [Vector2i(i, -r), Vector2i(i, r), Vector2i(-r, i), Vector2i(r, i)]: if w().objet(Monde.case_de(c0) + v) == k: return Monde.case_de(c0) + v
+	return Vector2i(-9999, 0)
