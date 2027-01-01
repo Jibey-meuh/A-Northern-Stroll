@@ -3,7 +3,7 @@ class_name Rendu extends Node3D
 
 const B := Monde.B
 const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu"]
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -488,6 +488,10 @@ func _animer_traits(dt: float) -> void:
 	for i in range(_traits.size() - 1, -1, -1):
 		var v: Dictionary = _traits[i]; v.t += dt; v.n.position = v.de.lerp(v.vers, minf(1, v.t / v.d)); v.n.rotation = Vector3(t * 9, t * 13, 0); v.n.scale = Vector3.ONE * (1 + sin(t * 40) * .2)
 		if v.t >= v.d: v.n.queue_free(); _traits.remove_at(i); poussiere("magie", v.p, .6)
+## Étoile filante : un trait clair descend du ciel jusqu'à la case
+func filante(c: Vector2i, d: float) -> void:
+	var b := pos3(Monde.centre(c), .2); if Vector2(b.x, b.z).distance_to(_centre) > LOIN: return
+	var n := _maille("etoile", self, b, "", _mat_trait); n.cast_shadow = 0; n.scale = Vector3(.8, .8, 3); var a := b + Vector3(-5, 12, -3.5); n.look_at_from_position(a, b); var q := create_tween(); q.tween_property(n, "position", b, d).from(a).set_ease(Tween.EASE_IN); q.tween_callback(n.queue_free)
 ## Braises de la forge et étincelles de la table de magie, pour la plus proche de chaque sorte
 func _animer_etablis(p: Vector2, dt: float) -> void:
 	_tic_etabli += dt; if _tic_etabli < .9: return

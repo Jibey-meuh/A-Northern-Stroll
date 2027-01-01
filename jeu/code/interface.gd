@@ -137,12 +137,12 @@ func maj(dt: float) -> void:
 	elif l_dire.visible_characters < l_dire.text.length():
 		var av := int(_lettres / 3); _lettres += dt * 45; l_dire.visible_characters = int(_lettres); if int(_lettres / 3) != av: jeu.son.jouer("babil", .9 + randf() * .5)
 	for i in range(textes.size() - 1, -1, -1): textes[i].v -= dt * .8; textes[i].h += dt * .7; if textes[i].v <= 0: textes.remove_at(i)
-	var anime: bool = not textes.is_empty() or not jeu.autres.is_empty() or not jeu.betes.is_empty() or not jeu.w.animaux.is_empty(); if anime or _calque: calque.queue_redraw()
+	var anime: bool = not textes.is_empty() or not jeu.autres.is_empty() or not jeu.betes.is_empty() or not jeu.w.animaux.is_empty() or not jeu.visiteur.is_empty(); if anime or _calque: calque.queue_redraw()
 	_calque = anime; if jeu.moi.pv != pv or int(jeu.P.plat_t) != _plat: pv = jeu.moi.pv; _plat = int(jeu.P.plat_t); coeurs.queue_redraw()
 	if jeu.moi.souffle != _souffle:
 		_souffle = jeu.moi.souffle; souffle.queue_redraw(); var g: bool = _souffle < Donnees.ESQUIVE.cout; if b_esquive.grise != g: b_esquive.grise = g; b_esquive.queue_redraw()
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
-	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Ciel.NOMS[Ciel.meteo(w)]), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
+	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Evenements.fiche(w).get("n", Ciel.NOMS[Ciel.meteo(w)])), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
 	var v: float = b.hp / float(b.maxi) if b else -1.0; var nom: String = tr(b.def().n) if b else ""; if v != _boss_v or nom != _boss_nom: _boss_v = v; _boss_nom = nom; boss.queue_redraw()
 	var vh: Touche = hud.get_node("vue_h"); if vh.choisi != jeu.rendu.horizon: vh.choisi = jeu.rendu.horizon; vh.queue_redraw()
@@ -152,6 +152,7 @@ func _dessiner_calque() -> void:
 	var f := calque.get_theme_default_font(); var R: Rendu = jeu.rendu
 	for j in jeu.autres.values(): if Monde.au_sol(j.p).distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(j.p, 1.95), j.nom, Color.WHITE, 14)
 	for m in jeu.betes: if m.hp < m.maxi and not m.def().has("boss") and m.p.distance_to(jeu.moi.p) < Rendu.LOIN: var p := R.ecran(m.p, 1.7); calque.draw_rect(Rect2(p - Vector2(19, 4), Vector2(38, 7)), PRUNE); calque.draw_rect(Rect2(p - Vector2(17, 2), Vector2(34.0 * maxi(0, m.hp) / m.maxi, 3)), ROSE)
+	if jeu.visiteur and jeu.visiteur.p.distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(jeu.visiteur.p, 1.95), tr(jeu.visiteur.nom), OR, 14)
 	for m in w_animaux(): _bulle(f, R, m)
 	for a in textes: _ecrire(f, R.ecran(a.p, a.h), a.s, Color(a.c, minf(1, a.v * 2.5)), 15)
 func w_animaux() -> Array: return jeu.w.animaux.filter(func(m): return m.p.distance_to(jeu.moi.p) < 11)
@@ -257,6 +258,26 @@ func ouvrir_etabli(k: String) -> void:
 		b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
+## Tableau d'annonces : l'événement en cours, le prochain, et trois demandes
+func ouvrir_annonces() -> void:
+	var w: Monde = jeu.w; var v := _panneau("annonces"); var gris := Color(1, 1, 1, .7); _texte(v, "Tableau d’annonces", 20); var E := Evenements.fiche(w); if E: _texte(v, "%s. %s" % [tr(E.n), tr(E.d)], 14, OR)
+	var s := Evenements.prochain(w)
+	if s: _texte(v, (tr("Cette nuit : %s.") if s[1] == 0 else tr("Demain soir : %s.") if s[2] and s[1] == 1 else tr("Demain : %s.") if s[1] == 1 else tr("Dans %d jours : ") % s[1] + "%s.") % tr(Donnees.EVENEMENTS[s[0]].n), 13, gris)
+	var L := Evenements.annonces(w); var N := {}; for a in L: if a.has("bat") and not img.has("m_" + a.bat[0]): N["m_" + a.bat[0]] = a.bat[0]
+	if N: img.merge(jeu.rendu.icones(N))
+	var g := _grille(v, 290, 9); var C: Dictionary = jeu.carnet_annonces()
+	for a in L:
+		var fait: bool = a.id in C.faites; var but: String = "%d/%d %s" % [mini(C.n.get(a.id, 0), a.bat[1]), a.bat[1], tr(Donnees.MOBS[a.bat[0]].n)] if a.has("bat") else ", ".join(a.apporte.keys().map(func(k): return "%d/%d %s" % [jeu.P.inv.get(k, 0), a.apporte[k], tr(Donnees.ITEMS[k]).to_lower()]))
+		var b := _bouton(g, tr(a.d) + "\n" + (tr("C’est fait, merci !") if fait else but + "\n" + tr("Récompense : ") + _prix(a.gain)), jeu.rendre_annonce.bind(a)); b.name = "a_" + a.id; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not jeu.annonce_prete(a); b.icon = img["m_" + a.bat[0] if a.has("bat") else a.apporte.keys()[0]]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+	_texte(v, tr("Nouvelles annonces dans %d jour(s).") % ceili((Evenements.PERIODE - fmod(w.t, Evenements.PERIODE)) / Donnees.JOUR), 13, gris); _bouton(v, "Fermer", func(): panneau.visible = false, true)
+## Le colporteur : trois échanges par visite
+func ouvrir_troc() -> void:
+	var v := _panneau("annonces"); _texte(v, "Colporteur", 20); _texte(v, "Bonjour ! Regarde, je fais de bons échanges. Je repars ce soir.", 14, OR); var g := _grille(v, 290, 9)
+	for o in Evenements.trocs(jeu.w):
+		var k: String = o.donne[0]; var b := _bouton(g, "%d %s\n%s %s" % [o.donne[1], tr(Donnees.ITEMS[k]), tr("contre"), ", ".join(o.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), o.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.troquer.bind(o)); b.name = "t_" + k; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not jeu.peut(o.cost); b.icon = img[k]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+	_bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Vestiaire : on essaie en touchant, même ce qu'on n'a pas encore. Au métier à tisser, on coud et on teint ; depuis le sac, on ne fait que se changer
 func ouvrir_vestiaire(metier: bool) -> void:
 	if not _mannequin: _mannequin = jeu.rendu.mannequin()
@@ -361,7 +382,7 @@ func ouvrir_menu() -> void:
 ## Vide le panneau et le rouvre sous un autre genre : menu, sac, carte ou mondes
 func _panneau(genre: String) -> VBoxContainer:
 	_vest = null; for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "batir", "etabli", "vestiaire", "mondes"])
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "batir", "etabli", "vestiaire", "mondes", "annonces"])
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- mondes ----------

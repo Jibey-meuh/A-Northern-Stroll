@@ -39,7 +39,8 @@ var nage := false           ## vrai pendant le pas d'un joueur qui sait nager (f
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var passages := {}          ## Vector2i -> teinte, les portails posés
-var lampes := {}            ## Vector2i des lanternes
+var lampes := {}            ## Vector2i des lanternes et des lampes étoiles
+var tableaux := {}          ## Vector2i des tableaux d'annonces
 var aretes := {}            ## bloc au sol -> {bord: true}, les murs posés entre deux cases
 var socles := {}            ## Vector2i -> hauteur du sol aplani
 var animaux: Array[Animaux.Animal] = []   ## sauvages et apprivoisés ; seuls ces derniers sont sauvés
@@ -318,7 +319,9 @@ func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	else: feux.erase(c)
 	if o == "passage": passages[c] = teinte(d)
 	else: passages.erase(c)
-	if o == "lanterne": lampes[c] = true
+	if o == "tableau": tableaux[c] = true
+	else: tableaux.erase(c)
+	if o == "lanterne" or o == "astre": lampes[c] = true
 	else: lampes.erase(c)
 	if c.x >= SOCLE.x:
 		if o == "socle": socles[c - SOCLE] = clampf(d, -.1, 4)

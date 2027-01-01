@@ -71,13 +71,48 @@ func solo() -> void:
 	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
-	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
+	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
 	for f in ["jeu", "interface", "reseau", "carte"]:
 		for l in FileAccess.get_file_as_string("res://code/%s.gd" % f).split("\n"):
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+## Événements du code du monde, semis, butin, visiteur, tableau d'annonces
+func evenements() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; outil("epee"); var t0: float = w().t; var inv: Dictionary = J.P.inv.duplicate(); var n0: Dictionary = J.P.n.duplicate(true); var avant: Dictionary = w().modifs.duplicate(true); J.moi.p = w().depart
+	var vus := {}; var nb := 0
+	for g in 40: for n in 40: var k := Evenements.prevu(g, n); if k: nb += 1; vus[k] = true; if Donnees.EVENEMENTS[k].has("nuit") != (n % 2 == 1): ok("jour et nuit", false)
+	ok("tous les événements arrivent, environ une fois sur deux (%d)" % nb, vus.size() == Donnees.EVENEMENTS.size() and nb > 600 and nb < 900); ok("premier jour calme, deuxième animé", range(40).all(func(g): return Evenements.prevu(g, 0) == "" and Evenements.prevu(g, 1) == "" and Evenements.prevu(g, 2) != "" and Evenements.prevu(g, 3) != ""))
+	w().t = 650; var jumeau := Monde.new(w().graine); jumeau.t = 650; jumeau.boss1 = w().boss1; jumeau.vaincus = w().vaincus; ok("même code, mêmes annonces", Evenements.annonces(w()) == Evenements.annonces(jumeau) and Evenements.prochain(w()) == Evenements.prochain(jumeau) and Evenements.annonces(w()).size() == 3)
+	var neuf := Monde.new(5); ok("rien d'un biome fermé", range(60).all(func(i): neuf.t = i * 900.0; return Evenements.annonces(neuf).all(func(a): return a.get("b", 0) == 0) and Evenements.trocs(neuf).all(func(a): return a.get("b", 0) == 0)))
+	for k in ["etoiles", "cepes", "vent"]:
+		Evenements.force = k; w().t = 840 if k == "etoiles" else 650; J.P.inv = {}; J._semer(1000); await att(1.1); var o: String = Donnees.EVENEMENTS[k].seme; var ou: Array = w().modifs.keys().filter(func(c): return w().objet(c) == o); ok(k + " : " + o, ou.size() == 1)
+		if ou: pres(ou[0]); J._coup_decor(ou[0], 1); ok("  ramassé", J.P.inv.values().any(func(x): return x > 0) and w().objet(ou[0]) == ""); w().poser(ou[0], 0, o, w().t); w().t += 300; ok("  disparaît tout seul", w().objet(ou[0]) == "" and not w().solide(Monde.centre(ou[0])))
+	J.moi.p = w().depart; Evenements.force = "lune"; w().t = 850; J.P.inv = {}; J._butin("schrat", J.moi.p); J.P.inv = {}; for i in 20: J._butin("nachtkrapp", J.moi.p)
+	ok("lune rousse : butin double", J.P.inv.poudre >= 40 and J.P.inv.poudre % 2 == 0)
+	# tableau
+	Evenements.force = ""; w().t = 920; J.P.inv = {"bois": 20}; J.P.n.erase("annonce"); J.P.n.erase("annonces"); var c := vide(); pres(c); outil("tableau"); J.construire(c); ok("tableau posé", w().tableaux.has(c)); outil("epee"); J._recharge = 0; J.agir(); ok("tableau ouvert", J.ui.panneau.visible and J.ui.panneau.find_children("a_*", "Button", true, false).size() == 3); J.ui.panneau.visible = false
+	var A := {}; for i in 40: w().t = 20 + 900.0 * i; for a in Evenements.annonces(w()): if not A.has("bat" if a.has("bat") else "apporte"): A["bat" if a.has("bat") else "apporte"] = [a, w().t]
+	for k in A:
+		var a: Dictionary = A[k][0]; w().t = A[k][1]; J.P.inv = {}; J.rendre_annonce(a); ok(k + " : refusée tant que ce n'est pas fait", J.P.inv.is_empty())
+		if k == "bat": for i in a.bat[1]: J._butin(a.bat[0], J.moi.p)
+		else: J.P.inv = a.apporte.duplicate()
+		J.ui.ouvrir_annonces(); await process_frame; var b: Button = J.ui.panneau.get_child(-1).find_child("a_" + a.id, true, false); ok("  prête", not b.disabled); var e0: int = J.P.inv.get("etoile", 0); b.pressed.emit(); await process_frame; var e1: int = J.P.inv.etoile; ok("  récompense", e1 == e0 + a.gain.etoile); J.rendre_annonce(a); ok("  une seule fois", J.P.inv.etoile == e1)
+		var C: Dictionary = J.carnet_annonces().duplicate(true); J.sauver(); J._lire(); ok("  sauvée", J.carnet_annonces() == C); J.rendu.charger(w())
+	w().t += 900; ok("nouvelle période : tout repart", J.carnet_annonces().faites.is_empty()); J.ui.panneau.visible = false; await process_frame
+	# colporteur
+	Evenements.force = "colporteur"; w().t = 1230; J._veille = 0; await att(.2); ok("colporteur près du tableau", not J.visiteur.is_empty() and J.visiteur.p.distance_to(Monde.centre(c)) < 5); J.moi.p = J.visiteur.p + Vector2(0, .8); J.moi.a = PI; J._recharge = 0; J.agir(); ok("il propose 3 échanges", J.ui.panneau.find_children("t_*", "Button", true, false).filter(func(x): return not x.is_queued_for_deletion()).size() == 3)
+	var o: Dictionary = Evenements.trocs(w())[0]; J.P.inv = o.cost.duplicate(); J.troquer(o); ok("échange fait", J.P.inv[o.donne[0]] == o.donne[1] and not J.peut(o.cost)); J.troquer(o); ok("pas de crédit", J.P.inv[o.donne[0]] == o.donne[1]); J.ui.panneau.visible = false; Evenements.force = ""; J._veille = 0; await att(.2); ok("il repart", J.visiteur.is_empty())
+	Evenements.force = null; w().animaux.clear(); w().modifs = avant; w().tableaux.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.n = n0; w().t = t0; J._spawn = 0; J.moi.p = w().depart; J.ui.rafraichir()
+func photos_evenements() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; J.changer_langue(); J._ev = "x"; w().t = 250; Evenements.force = "etoiles"; J._veille = 999
+	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
+	w().poser(V(-2, -1), 0, "tableau"); w().poser(V(2, -1), 0, "astre"); for c in [V(-3, 2), V(1, 3), V(3, 1)]: w().poser(c, 0, "etoile", w().t)
+	J.P.bonnet = "etoile"; J.P.vetements = {"etoile": 0}; J.moi.p = Monde.centre(V(0, 1)); J.ui.rafraichir(); J.ui.f_dire.visible = false; await photo("v_etoiles"); Evenements.force = "lune"; for i in 3: J.betes.append(Betes.nouvelle("korrigan", J.moi.p + Vector2(i * 2 - 2, 4)))
+	await att(2); await photo("v_lune"); J.betes.clear(); Evenements.force = "colporteur"; w().t = 660; for i in 3: w().poser(V(-3 + i * 2, 2), 0, ["cepe", "branche", "etoile"][i], w().t)
+	J._veille = 0; await att(.3); J.ui.f_dire.visible = false; await photo("v_jour"); J.P.inv = {"bois": 20, "pierre": 9, "etoile": 3, "navet": 5}; J.ui.ouvrir_annonces(); await photo("v_annonces"); J.ui.ouvrir_troc(); await photo("v_troc")
 ## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
 func batir() -> void:
 	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
@@ -377,7 +412,7 @@ func photos_carte() -> void:
 func menus() -> void:
 	if not J.actif: J.entrer("Essai")
 	var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"bois": 200, "pierre": 200, "navet": 9, "poudre": 60, "graine": 20}; J.ui.rafraichir(); await process_frame
-	var L := {"Bâtir": J.ui.ouvrir_batir, "couleurs": J.ui.ouvrir_teintes.bind("toit"), "sac": J.ui.ouvrir_sac.bind(true), "mondes": J.ui.ouvrir_mondes}
+	var L := {"Bâtir": J.ui.ouvrir_batir, "couleurs": J.ui.ouvrir_teintes.bind("toit"), "sac": J.ui.ouvrir_sac.bind(true), "annonces": J.ui.ouvrir_annonces, "mondes": J.ui.ouvrir_mondes}
 	for k in Donnees.ETABLIS: L[k] = J.ui.ouvrir_etabli.bind(k)
 	var taille := root.size; root.size = Vector2i(800, 360); await process_frame   # téléphone couché : les menus dépassent plus vite
 	for n in L:
@@ -442,12 +477,12 @@ func habits() -> void:
 	var c := vide(); w().poser(c, 0, "fleur"); pres(c); await frapper(1); ok("fleur cueillie", J.P.inv.get("petale", 0) > 0 and w().brut(c) == "tige"); w().t += 250; ok("elle repousse", w().objet(c) == "fleur"); w().poser(c, 0, "")
 	outil("metier"); J.construire(c); ok("métier posé", w().objet(c) == "metier"); outil("epee"); J._recharge = 0; J.agir(); await process_frame; await process_frame; ok("vestiaire ouvert", U._vest != null and bouton.call("v_lapin") != null)
 	await clic.call("v_lapin"); ok("essayé, pas porté", J.P.bonnet == "pointu" and U._essai.bonnet == "lapin" and bouton.call("coudre").disabled and U._mannequin.m[1].mesh == Modeles.maillage("tete>b_lapin", Donnees.BONNETS.lapin.c)); J.coudre("bonnet", "lapin"); ok("sans laine, rien", not J.P.vetements.has("lapin"))
-	J.P.inv.merge({"laine": 99, "petale": 4, "bois": 60, "pierre": 20, "graine": 20, "poudre": 9, "oeuf": 2, "lait": 2, "champignon": 2}, true); U.rafraichir(); await process_frame; await process_frame; await clic.call("coudre"); ok("bonnet lapin cousu et porté", J.P.bonnet == "lapin" and J.P.inv.laine == 97 and J.P.n.couture == 1)
+	J.P.inv.merge({"laine": 99, "petale": 4, "bois": 60, "pierre": 20, "graine": 20, "poudre": 9, "oeuf": 2, "lait": 2, "champignon": 2, "etoile": 5}, true); U.rafraichir(); await process_frame; await process_frame; await clic.call("coudre"); ok("bonnet lapin cousu et porté", J.P.bonnet == "lapin" and J.P.inv.laine == 97 and J.P.n.couture == 1)
 	await clic.call("c_5"); ok("teint", J.teinture("lapin") == 5 and J.P.inv.petale == 2); await clic.call("c_5"); ok("même teinte : gratuit", J.P.inv.petale == 2); await att(.1); var R: Dictionary = J.rendu._persos[J.moi.id]; ok("visible sur la tête", R.tete.mesh == Modeles.maillage("tete>b_lapin", Donnees.TEINTURES[4]))
 	await clic.call("c_0"); ok("couleur d'origine offerte", J.teinture("lapin") == 0 and J.P.inv.petale == 2); J.P.inv.petale = 20
 	for g in Jeu.GARDE_ROBE:
 		await clic.call("o_" + g); for k in Jeu.GARDE_ROBE[g]: J.P.inv.petale = 9; await clic.call("v_" + k); await clic.call("coudre")
-	ok("tout cousu par les vrais boutons", noms.all(func(k): return J.a_vetement("habit" if Donnees.HABITS.has(k) else "bonnet", k)) and J.P.habit == "cape" and J.P.bonnet == "hibou")
+	ok("tout cousu par les vrais boutons", noms.all(func(k): return J.a_vetement("habit" if Donnees.HABITS.has(k) else "bonnet", k)) and J.P.habit == "cape" and J.P.bonnet == "etoile")
 	J.P.habit = "pyjama_raye"; J.P.bonnet = "ours"; J.P.equip = {"plastron": 2, "casque": 1, "sabots": 1}; ok("armure cachée, qui protège encore", J.tenue() & 63 == 0 and J.bonus("pare") > .4); U.rafraichir(); await process_frame; await process_frame; await clic.call("armure"); ok("armure montrée", J.P.armure_vue and J.tenue() & 63 == 2 | 1 << 2 | 1 << 4); J.P.armure_vue = false
 	J.P.bonnet = "pointu"; ok("casque visible si aucun bonnet choisi", J.tenue() >> 2 & 3 == 1); J.P.bonnet = "ours"; J.P.vetements.ours = 3; await att(.1); var eq: int = J.moi.equip; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; U.panneau.visible = false; J.transformer(); await att(.1); ok("bonnet sur le sanglier", R.animal.bonnet.mesh == Modeles.maillage("b_ours", Donnees.TEINTURES[2])); J.transformer()
 	for x in [-1, 1 << 40, 0x7fffffff]: Rendu.mailles_habit(x, "#ffffff")
@@ -790,6 +825,12 @@ func histoire() -> void:
 			25: J.moi.p = Monde.centre(w().quais[0]) + Vector2(0, 1.6); J._utiliser(w().quais[0]); ok("  sur les monts", w().biome(J.moi.p) == 3 and w().libre(J.moi.p, .25))
 			26: tape.call("cristal", "givre", 5)
 			28: J.moi.p = Monde.centre(w().ygg) + Vector2(0, 2.2); J._utiliser(w().ygg)
+			29:
+				bat.call("tableau", V(0, 3)); J._utiliser(V(0, 3))
+				for a in Evenements.annonces(w()):
+					if a.has("bat"): J.carnet_annonces().n[a.id] = 9
+					J.rendre_annonce(a)
+				J.ui.panneau.visible = false
 		match garde:
 			12: await fouille.call(0, 4, "")
 			14:

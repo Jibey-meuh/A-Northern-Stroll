@@ -39,6 +39,7 @@ const ITEMS := {
 	"ramure": "Bois de renne",
 	"collier": "Collier de Garm",
 	"ecaille": "Écaille de Nidhogg",
+	"etoile": "Éclat d’étoile",
 	"soupe": "Soupe de navet",
 	"ragout": "Ragoût de gibier",
 	"omelette": "Omelette aux champignons",
@@ -122,6 +123,11 @@ const OBJ := {
 	"myrtillier": {"hp": 1, "drop": [["myrtille", 1, 3]], "next": "myrtillier_nu"},
 	"myrtillier_nu": {"regrow": ["myrtillier", 240]},
 	"navet": {"crop": 1},
+	"etoile": {"hp": 1, "drop": [["etoile", 1, 1]], "next": "", "regrow": ["", 150]},
+	"cepe": {"hp": 1, "drop": [["champignon", 1, 2]], "next": "", "regrow": ["", 220]},
+	"branche": {"hp": 1, "drop": [["bois", 1, 3]], "next": "", "regrow": ["", 220]},
+	"tableau": {"solid": 1, "built": "tableau", "tourne": 1},
+	"astre": {"solid": 1, "built": "astre"},
 	"mur": {"solid": 1, "built": "mur", "plein": 1},
 	"fenetre": {"solid": 1, "built": "fenetre"},
 	"porte": {"built": "porte", "mobSolid": 1},
@@ -192,8 +198,10 @@ const TOOLS := [
 	{"id": "etagere", "n": "Étagère", "cat": "deco", "cost": {"bois": 5}, "put": "etagere"},
 	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
 	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
+	{"id": "astre", "n": "Lampe étoile", "cat": "deco", "cost": {"bois": 1, "etoile": 2}, "put": "astre", "d": "Elle brille toute la nuit. Les étoiles tombent certaines nuits."},
 	{"id": "banniere", "n": "Bannière", "cat": "deco", "cost": {"bois": 2, "graine": 2}, "put": "banniere", "teintes": "tissus"},
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
+	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
 	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
 	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture"},
 	{"id": "portillon", "n": "Portillon", "cat": "atelier", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
@@ -291,6 +299,7 @@ const BONNETS := {
 	"chat": {"n": "Bonnet chat", "m": "b_chat", "c": "#5c5a75", "cost": {"laine": 2}},
 	"grenouille": {"n": "Bonnet grenouille", "m": "b_grenouille", "c": "#7fc45a", "cost": {"laine": 2, "champignon": 1}},
 	"hibou": {"n": "Bonnet hibou", "m": "b_hibou", "c": "#8f7a66", "cost": {"laine": 2, "poudre": 1}},
+	"etoile": {"n": "Couronne d’étoiles", "m": "b_etoile", "c": "#ffd166", "cost": {"etoile": 5}},
 }
 ## Teintures : 15 au plus, ajouter à la fin. Le numéro 0 veut dire « couleur d'origine » ; la première d'ici a donc le numéro 1.
 const TEINTURES := ["#f4ede0", "#4a4456", "#9b9db3", "#8a5a42", "#d9504c", "#f0883c", "#f4c94a", "#8cc152", "#3f9d78", "#4fb3c9", "#4467b5", "#8a63c9", "#f28bb5", "#f7c9d4"]
@@ -404,5 +413,45 @@ const QUETES := [
 	"Récolte 5 cristaux de givre dans les Monts gelés",
 	"Ouvre un coffre dans un tertre des monts… et bats son gardien",
 	"Réveille Nidhogg au pied d’Yggdrasil, et bats-le",
+	"Pose un tableau d’annonces et réponds à une annonce",
 	"Prototype terminé. Ton village t’attend !",
+]
+
+## Événements, tirés du code du monde (voir evenements.gd). n = nom, d = phrase d'arrivée, nuit = la nuit, sinon le jour ; ciel = météo imposée, vent = vent en plus
+## seme = objet qui apparaît près des joueurs, toutes les « tous » secondes environ ; tombe = il tombe du ciel ; monstres et animaux = combien de fois plus ; butin = butin des monstres multiplié ; visiteur = quelqu'un passe
+const EVENEMENTS := {
+	"etoiles": {"n": "Pluie d’étoiles", "d": "Des étoiles tombent ! Ramasse leurs éclats avant le matin.", "nuit": 1, "ciel": 0, "seme": "etoile", "tous": 11.0, "tombe": 1},
+	"lune": {"n": "Lune rousse", "d": "Les monstres sont plus nombreux cette nuit, et portent deux fois plus de butin.", "nuit": 1, "ciel": 0, "monstres": 1.6, "butin": 2},
+	"cepes": {"n": "Jour des cèpes", "d": "Il a plu cette nuit : de gros cèpes poussent partout.", "ciel": 0, "seme": "cepe", "tous": 14.0},
+	"vent": {"n": "Grand vent", "d": "Le vent fait tomber des branches : du bois facile à ramasser.", "ciel": 1, "vent": .2, "seme": "branche", "tous": 12.0},
+	"troupeaux": {"n": "Troupeaux", "d": "Beaucoup d’animaux passent par ici. C’est le moment d’en apprivoiser.", "ciel": 0, "animaux": 2},
+	"colporteur": {"n": "Colporteur", "d": "Un colporteur s’est arrêté près du tableau d’annonces, ou au centre du village.", "ciel": 0, "visiteur": "colporteur"},
+}
+## Visiteurs, dessinés comme un joueur. c = couleur, habit et bonnet = numéros dans HABITS et BONNETS
+const VISITEURS := {"colporteur": {"n": "Colporteur", "c": 3, "habit": 8, "bonnet": 6}}
+## Ce que le colporteur échange : il donne « donne » contre « cost ». b = biome qui doit être ouvert
+const TROCS := [
+	{"donne": ["poudre", 3], "cost": {"etoile": 1}}, {"donne": ["laine", 2], "cost": {"bois": 12}}, {"donne": ["graine", 8], "cost": {"pierre": 6}}, {"donne": ["potion", 1], "cost": {"champignon": 4}},
+	{"donne": ["lait", 2], "cost": {"navet": 3}}, {"donne": ["oeuf", 3], "cost": {"petale": 3}}, {"donne": ["retour", 1], "cost": {"etoile": 1}},
+	{"donne": ["aulne", 4], "cost": {"etoile": 2}, "b": 1}, {"donne": ["myrtille", 5], "cost": {"pierre": 8}, "b": 1}, {"donne": ["plume", 1], "cost": {"etoile": 2}, "b": 2}, {"donne": ["canneberge", 5], "cost": {"bois": 12}, "b": 2},
+	{"donne": ["givre", 2], "cost": {"etoile": 2}, "b": 3}, {"donne": ["ramure", 1], "cost": {"etoile": 3}, "b": 3},
+]
+## Annonces du tableau, trois à la fois. apporte = objets à donner, ou bat = [monstre, nombre] ; gain = récompense ; b = biome qui doit être ouvert. id : ne jamais le changer, il est sauvé
+const ANNONCES := [
+	{"id": "bois", "d": "La réserve de bois du village est vide.", "apporte": {"bois": 15}, "gain": {"etoile": 1, "laine": 2}},
+	{"id": "pierre", "d": "On répare le chemin, et il manque des pierres.", "apporte": {"pierre": 12}, "gain": {"etoile": 1, "graine": 6}},
+	{"id": "navet", "d": "Une famille nombreuse prépare une grande soupe.", "apporte": {"navet": 4}, "gain": {"etoile": 1, "lait": 2}},
+	{"id": "champignon", "d": "La guérisseuse n’a plus de champignons.", "apporte": {"champignon": 3}, "gain": {"etoile": 1, "potion": 1}},
+	{"id": "petale", "d": "On prépare une fête, et il faut des fleurs.", "apporte": {"petale": 4}, "gain": {"etoile": 1, "laine": 1}},
+	{"id": "oeuf", "d": "Le boulanger cherche des œufs frais.", "apporte": {"oeuf": 3}, "gain": {"etoile": 2}},
+	{"id": "korrigan", "d": "Des korrigans renversent les clôtures.", "bat": ["korrigan", 4], "gain": {"etoile": 2}},
+	{"id": "follet", "d": "La nuit, des feux follets égarent les voyageurs.", "bat": ["follet", 2], "gain": {"etoile": 2, "poudre": 2}},
+	{"id": "myrtille", "d": "Les enfants rêvent d’une tarte aux myrtilles.", "apporte": {"myrtille": 6}, "gain": {"etoile": 2, "oeuf": 2}, "b": 1},
+	{"id": "aulne", "d": "Un luthier a besoin de bois d’aulne.", "apporte": {"aulne": 5}, "gain": {"etoile": 2, "poudre": 3}, "b": 1},
+	{"id": "kobold", "d": "Des kobolds bloquent l’entrée d’une mine.", "bat": ["kobold", 3], "gain": {"etoile": 3}, "b": 1},
+	{"id": "schrat", "d": "Un schrat fait peur aux bûcherons.", "bat": ["schrat", 2], "gain": {"etoile": 2, "aulne": 3}, "b": 1},
+	{"id": "roseau", "d": "Il faut des roseaux pour refaire un toit.", "apporte": {"roseau": 8}, "gain": {"etoile": 2, "laine": 2}, "b": 2},
+	{"id": "kikimora", "d": "Des kikimoras emmêlent tous les filets de pêche.", "bat": ["kikimora", 3], "gain": {"etoile": 3, "plume": 1}, "b": 2},
+	{"id": "givre", "d": "Un verrier cherche des cristaux de givre.", "apporte": {"givre": 4}, "gain": {"etoile": 3, "potion": 1}, "b": 3},
+	{"id": "draugr", "d": "Des draugar rôdent trop près des chemins.", "bat": ["draugr", 3], "gain": {"etoile": 4}, "b": 3},
 ]

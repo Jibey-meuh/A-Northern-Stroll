@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.13.0 (2027-01-01)
+
+- Events make each world livelier. They come from the world's code, so everyone playing together sees the same ones: star showers, a red moon (more monsters, twice the loot), mushroom days, high winds that bring down branches, herd days, and a pedlar who stops by to trade. / Des événements animent chaque monde. Ils viennent du code du monde, donc tous les joueurs voient les mêmes : pluie d'étoiles, lune rousse (plus de monstres, deux fois plus de butin), jour des cèpes, grand vent qui fait tomber des branches, passage de troupeaux, et un colporteur qui vient faire des échanges.
+- Notice board (Build menu, 6 wood): three small quests at a time, things to bring or monsters to beat, renewed every three days. It also tells you the next event. / Tableau d'annonces (menu Bâtir, 6 bois) : trois petites quêtes à la fois, des objets à apporter ou des monstres à battre, renouvelées tous les trois jours. Il annonce aussi le prochain événement.
+- Star shards, gathered during star showers or won with notices: trade them with the pedlar, or make a star lamp and a star crown. / Éclats d'étoile, ramassés pendant les pluies d'étoiles ou gagnés avec les annonces : échange-les au colporteur, ou fabrique une lampe étoile et une couronne d'étoiles.
+- Worlds already started do not change: nothing you built moves. / Les mondes déjà commencés ne changent pas : tes constructions ne bougent pas.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.12.1 (2027-01-01)
 
 - Smoother play: after you cut, picked or planted something, the scenery around you was rebuilt every second, which could make the game stutter. It is now rebuilt only when something has really grown. / Jeu plus fluide : après une coupe, une cueillette ou un semis, le décor autour de toi était refait chaque seconde, ce qui pouvait faire saccader le jeu. Il n'est plus refait que quand quelque chose a vraiment poussé.

@@ -26,7 +26,7 @@ static func nouvelle(k: String, p: Vector2, bonus := 1.0) -> Bete:
 static func apparaitre(w: Monde, L: Array[Bete], joueurs: Array[Vector2]) -> void:
 	for i in range(L.size() - 1, -1, -1):
 		var loin := 60 if L[i].def().has("boss") else 20; if joueurs.all(func(j): return j.distance_to(L[i].p) > loin): L.remove_at(i)
-	var ou: Vector2 = joueurs.pick_random() if joueurs else Vector2.ZERO; var dessous := Monde.sous_terre(ou); var nuit := w.est_nuit() or dessous; var maxi := mini(40, joueurs.size() * (5 if nuit else 3))
+	var ou: Vector2 = joueurs.pick_random() if joueurs else Vector2.ZERO; var dessous := Monde.sous_terre(ou); var nuit := w.est_nuit() or dessous; var maxi := mini(40, roundi(joueurs.size() * (5 if nuit else 3) * (1.0 if dessous else Evenements.fiche(w).get("monstres", 1.0))))
 	if not dessous and joueurs and L.filter(func(m): return m.def().has("fuit")).size() < mini(6, joueurs.size() * 2) and randf() < .2:   # du gibier, à part des monstres
 		var g: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(10, 13.5); var sorte := Donnees.MOBS.keys().filter(func(k): return Donnees.MOBS[k].has("fuit") and Donnees.MOBS[k].biome == w.biome(g))
 		if sorte and w.sol(Monde.case_de(g)) == 0 and w.libre(g, .25, true) and joueurs.all(func(j): return j.distance_to(g) > 8): L.append(nouvelle(sorte.pick_random(), g))
