@@ -141,7 +141,7 @@ func maj(dt: float) -> void:
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
 	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Ciel.NOMS[Ciel.meteo(w)]), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
-	var v: float = b.hp / float(b.maxi) if b else -1.0; if v != _boss_v: _boss_v = v; _boss_nom = tr(b.def().n) if b else ""; boss.queue_redraw()
+	var v: float = b.hp / float(b.maxi) if b else -1.0; var nom: String = tr(b.def().n) if b else ""; if v != _boss_v or nom != _boss_nom: _boss_v = v; _boss_nom = nom; boss.queue_redraw()
 	hud.get_node("vue_h").choisi = jeu.rendu.horizon; hud.get_node("vue_h").queue_redraw(); if stick.visible: stick.queue_redraw()
 func _dessiner_calque() -> void:
 	if not jeu or not jeu.actif: return
@@ -386,4 +386,4 @@ func ouvrir_carte() -> void:
 		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
 	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Bleu : pierre runique. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)

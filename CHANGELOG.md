@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.11.0 (2027-01-01)
+
+- The Slavic Swamp opens far to the north, beyond the Black Forest, once the Erlking is at peace. Ponds with water lilies, reeds, weeping willows, golden mist, dragonflies, bubbles and frogs that answer each other. / Le Marais slave s'ouvre tout au nord, derrière la Forêt-Noire, une fois le Roi des Aulnes apaisé. Étangs à nénuphars, roseaux, saules pleureurs, brume dorée, libellules, bulles et grenouilles qui se répondent.
+- New creatures: the quick Kikimora, the Bolotnik that waits in the mud with only its eyes showing, and the Drekavac, which screams in a circle at night. Cranes love cranberries and give feathers once tamed. / Nouvelles créatures : la Kikimora, très vive, le Bolotnik, qui attend dans la boue et ne montre que ses yeux, et le Drekavac, qui crie en cercle la nuit. Les grues adorent les canneberges et donnent des plumes une fois apprivoisées.
+- Two sunken kurgans, guarded by the Vodyanoy and his chain of leaps. Beat him to win the frog form: it swims across ponds and rivers. / Deux kourganes engloutis, gardés par le Vodianoï et ses bonds à la suite. Bats-le pour gagner la forme de la grenouille : elle nage à travers étangs et rivières.
+- A hut sleeps on its chicken legs. Wake it up, and Baba Yaga herself comes out in her mortar. Her power is potion magic: throw a flask, and if it hits, you and nearby friends get half a heart back. / Une maison dort sur ses pattes de poule. Réveille-la, et Baba Yaga en personne sort dans son mortier. Son pouvoir est la magie des potions : lance une fiole, et si elle touche, toi et tes copains proches regagnez un demi-cœur.
+- Also new: reed boots, cranberry kissel, a philtre of lightness, cranberry bushes to plant, two trophies and three goals. / Aussi : des bottes de roseau, du kissel aux canneberges, un philtre de légèreté, des canneberges à planter, deux trophées et trois objectifs.
+- In worlds already started, the far north of the Black Forest becomes the swamp, and some paths up there change. What you built does not move: no pond appears around it, and if you already live there, the way stays open. / Dans les mondes déjà commencés, l'extrême nord de la Forêt-Noire devient le marais, et quelques chemins y changent. Tes constructions ne bougent pas : aucun étang n'apparaît autour, et si tu habites déjà là-haut, le passage reste ouvert.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.10.1 (2027-01-01)
 
 - Landscape mode: turn your phone, or pick portrait or landscape with the new Screen button (home page and bag). Landscape works even when the phone's rotation is locked. / Mode paysage : tourne ton téléphone, ou choisis portrait ou paysage avec le nouveau bouton Écran (accueil et sac). Le paysage marche même si la rotation du téléphone est verrouillée.

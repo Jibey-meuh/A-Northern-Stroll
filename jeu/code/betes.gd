@@ -1,16 +1,19 @@
 class_name Betes
 ## MONSTRES. Seul l'hôte de la partie les fait vivre ; les autres reçoivent leurs positions.
 ## Boss qui frappent en cercle (« onde ») : 7 prépare le cercle, 6 frappe dans le cercle. Le Roi des Aulnes : 5 disparaît dans la brume
+## Baba Yaga : 8 prépare une fiole, 9 la fiole éclate CIBLE cases devant elle. Le drekavac crie en cercle, comme un petit boss
 ## États : 0 balade, 1 poursuite, 2 prépare l'attaque, 3 attaque (blesse au contact), 4 récupère
 
+const CIBLE := 4.0   ## distance des bonds et des fioles
 class Bete:
 	var id := 0; var k := ""; var p := Vector2.ZERO; var hp := 1; var maxi := 1
 	var s := 0; var c := 1.0; var d := Vector2.ZERO; var rec := Vector2.ZERO
-	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0   ## vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau
+	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0; var n := 0   ## n = bonds ou fioles encore à suivre (hôte) ; vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau
 	func def() -> Dictionary: return Donnees.MOBS[k]
 	func brume() -> bool: return s == 5 and k == "roi"   ## caché dans la brume, rien ne le touche
 	## Vrai si cette bête blesse en ce moment quelqu'un qui est à ce point
-	func blesse(q: Vector2) -> bool: var M := def(); return (s == 3 and k != "krampus" and q.distance_to(p) < M.r + .28) or (s == 6 and M.has("onde") and q.distance_to(p) < M.onde)
+	func blesse(q: Vector2) -> bool: var M := def(); return (s == 3 and not M.has("saute") and q.distance_to(p) < M.r + .28) or (s == 6 and M.has("onde") and q.distance_to(p) < M.onde) or (s == 9 and q.distance_to(cible()) < M.onde)
+	func cible() -> Vector2: return p + Vector2(sin(a), cos(a)) * CIBLE   ## où tombe la fiole
 
 static var _id := 0
 static func nouvelle(k: String, p: Vector2, bonus := 1.0) -> Bete:
@@ -55,7 +58,7 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 		if M.has("onde") and m.s > 0: _boss_en_cercle(w, m, u, dist, dt, L, renforts); continue
 		match m.s:
 			0:
-				if m.c <= 0: m.c = randf_range(1, 3); m.d = Vector2.ZERO if randf() < .4 else Vector2.from_angle(randf() * TAU) * .4
+				if m.c <= 0: m.c = randf_range(1, 3); m.d = Vector2.ZERO if randf() < .4 or M.has("cache") else Vector2.from_angle(randf() * TAU) * .4
 				_va(w, m, m.d, M.v, vole, dt)
 				if dist < M.vue: m.s = 1; m.c = .6
 			1:
@@ -71,10 +74,12 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 				if boss: _appeler(w, m, L, renforts)
 	return renforts
 static func _appeler(w: Monde, m: Bete, L: Array[Bete], renforts: Array[Bete]) -> void:
-	if m.hp < m.maxi / 2.0 and L.size() < 4: for s in [-1.5, 1.5]: var q := m.p + Vector2(s, 0); renforts.append(nouvelle(m.def().appelle, q if w.libre(q, .25, true) else m.p))
+	if m.def().has("appelle") and m.hp < m.maxi / 2.0 and L.size() < 4: for s in [-1.5, 1.5]: var q := m.p + Vector2(s, 0); renforts.append(nouvelle(m.def().appelle, q if w.libre(q, .25, true) else m.p))
 ## Krampus : bondit 4 cases devant lui, ou tape du sabot si on est tout près. Roi des Aulnes : se fond dans la brume et reparaît à côté de toi, ou file tout droit
 static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, L: Array[Bete], renforts: Array[Bete]) -> void:
 	var M := m.def(); var roi := m.k == "roi"; var faible := m.hp < m.maxi / 2.0
+	if m.k == "drekavac": _crier(w, m, u, dist, dt); return
+	if m.k == "yaga" and _sorciere(w, m, u, dist, dt, faible): return
 	match m.s:
 		1:
 			if dist > .8: _va(w, m, u, M.v, roi, dt)
@@ -84,7 +89,7 @@ static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: floa
 				if roi and randf() < .3: m.s = 5; m.c = 1.3
 				elif dist < 2.4: m.s = 7; m.c = .95 if roi else .75
 				elif roi and randf() < .55: m.s = 5; m.c = 1.3
-				else: m.s = 2; m.c = .8
+				else: m.s = 2; m.c = .8; m.n = 0 if m.k == "krampus" else 2 if faible else 1   # le Vodianoï et la maison enchaînent les bonds
 		2: if m.c <= 0: m.s = 3; m.c = .85 if roi else .5
 		3:
 			_va(w, m, m.d, 9.0 if roi else 8.0, roi, dt)
@@ -92,9 +97,42 @@ static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: floa
 		5:
 			if dist > 1.5: _va(w, m, u, 6.5, true, dt)
 			if m.c <= 0: m.s = 7; m.c = .95
-		6: if m.c <= 0: m.s = 4; m.c = 1.1 if faible else 1.6
+		6: if m.c <= 0:
+			if m.n > 0 and dist < 9: m.n -= 1; m.s = 2; m.c = .6; m.d = u; m.a = atan2(u.x, u.y)
+			else: m.n = 0; m.s = 4; m.c = 1.1 if faible else 1.6
 		7: if m.c <= 0: m.s = 6; m.c = .2
 		4: if m.c <= 0: m.s = 1; m.c = .6; _appeler(w, m, L, renforts)
+## Il s'approche, gonfle la poitrine, puis crie
+static func _crier(w: Monde, m: Bete, u: Vector2, dist: float, dt: float) -> void:
+	match m.s:
+		1:
+			_va(w, m, u, m.def().v, false, dt)
+			if dist > m.def().vue * 1.7: m.s = 0
+			elif m.c <= 0 and dist < 1.5: m.s = 7; m.c = .9
+		7: if m.c <= 0: m.s = 6; m.c = .15
+		6: if m.c <= 0: m.s = 4; m.c = 1.3
+		_: if m.c <= 0: m.s = 1; m.c = .3
+## Baba Yaga garde ses distances et lance ses fioles là où tu es. Renvoie vrai si elle s'en occupe ; sinon elle tape du pilon ou fonce, comme les autres boss
+static func _sorciere(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, faible: bool) -> bool:
+	match m.s:
+		1:
+			if dist > CIBLE + .4: _va(w, m, u, m.def().v, true, dt)
+			elif dist > 2.2 and dist < CIBLE - .5: _va(w, m, -u, m.def().v * .8, true, dt)
+			if dist > m.def().vue * 1.7: m.s = 0
+			elif m.c <= 0 and dist < 7:
+				m.d = u; if u != Vector2.ZERO: m.a = atan2(u.x, u.y)
+				if dist < 2.4: m.s = 7; m.c = .8
+				elif dist > 5.6 or randf() < .25: m.s = 2; m.c = .8
+				else: m.s = 8; m.c = 1.0; m.n = 2 if faible else 0
+			return true
+		8: if m.c <= 0: m.s = 9; m.c = .2
+		9: if m.c <= 0:
+			if m.n > 0 and dist < 7: m.n -= 1; m.s = 8; m.c = .75; m.a = atan2(u.x, u.y)
+			else: m.n = 0; m.s = 4; m.c = 1.3
+		3:
+			_va(w, m, m.d, 9.0, true, dt); if m.c <= 0: m.s = 4; m.c = 1.3
+		_: return false
+	return true
 static func _va(w: Monde, m: Bete, d: Vector2, v: float, vole: bool, dt: float) -> bool:
 	if d.length() > .05: m.a = atan2(d.x, d.y)
 	if vole: var q := m.p + d * v * dt; if not w.couvert(q): m.p = q; return true   # un toit les arrête
