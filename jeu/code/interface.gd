@@ -5,7 +5,7 @@ const PRUNE := Color("33263d"); const VOILE := Color("33263de0"); const OR := Co
 const LANGUE := "English / Français"
 var jeu: Node; var img := {}
 var hud := Control.new(); var barre := Control.new(); var calque := Control.new(); var panneau := Control.new(); var accueil := Control.new(); var stick := Control.new()
-var b_agir: Touche; var b_manger: Touche; var touches: Array[Touche] = []; var outils: Array[Touche] = []
+var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
 var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(); var f_dire := PanelContainer.new(); var coeurs := Control.new(); var res := Control.new(); var boss := Control.new()
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
 var l_monde := Button.new(); var _carte_tex: ImageTexture; var _carte_g := -1; var _noir := ColorRect.new()
@@ -22,9 +22,9 @@ class Touche extends Control:
 		if tex: var k := size.x * (.66 if rond or texte else .8); draw_texture_rect(tex, Rect2((size.x - k) / 2, 1 if texte else (size.y - k) / 2, k, k), false, Color(1, 1, 1, .4 if grise else 1.0))
 		if texte: draw_string(f, Vector2(0, size.y - 8), tr(texte), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, c)
 		if coin: draw_string(f, Vector2(0, 20 if rond else 14), coin, HORIZONTAL_ALIGNMENT_RIGHT, size.x - (12 if rond else 6), 12, Interface.PRUNE if choisi else Interface.OR)
-		for l in {"g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
+		for l in {"g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "e": [[4, 6, 10, 12, 4, 18], [12, 6, 18, 12, 12, 18]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
 			var P := PackedVector2Array(); for i in range(0, l.size(), 2): P.append(Vector2(l[i], l[i + 1]) * size.x / 46.0 * 1.05 + size * .225)
-			draw_polyline(P, c, 2.4, true)
+			draw_polyline(P, Color(c, .4) if grise else c, 2.4, true)
 
 func _touche(parent: Control, s: Vector2, a: Callable) -> Touche: var b := Touche.new(); b.size = s; b.action = a; parent.add_child(b); touches.append(b); return b
 static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = m + 2; s.content_margin_right = m + 2; s.content_margin_top = m - 2; s.content_margin_bottom = m - 2; return s
@@ -33,6 +33,7 @@ func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3"}.get(k, "i_" + k)
 	for k in ["mur", "sol", "porte", "lit", "feu", "cloture"]: N[k] = k
+	for k in Donnees.FORMES: N[k] = k
 	img = R.icones(N); img.epee = img.epee0
 	var fv := FontVariation.new(); fv.base_font = load("res://police/Grandstander.ttf"); fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; var th := Theme.new(); th.default_font = fv; th.default_font_size = 16
 	th.set_stylebox("normal", "Button", _boite(OR)); th.set_stylebox("hover", "Button", _boite(OR)); th.set_stylebox("pressed", "Button", _boite(OR.darkened(.15))); th.set_stylebox("disabled", "Button", _boite(Color(1, 1, 1, .12))); th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
@@ -40,13 +41,14 @@ func preparer(j: Node) -> void:
 	th.set_color("font_disabled_color", "Button", Color.WHITE); th.set_stylebox("normal", "LineEdit", _boite(Color.WHITE)); th.set_stylebox("focus", "LineEdit", _boite(Color.WHITE)); th.set_color("font_color", "LineEdit", PRUNE); th.set_color("font_placeholder_color", "LineEdit", Color(PRUNE, .55)); th.set_color("caret_color", "LineEdit", PRUNE)
 	for c in [calque, hud, panneau, accueil]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.theme = th; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(c)
 	calque.draw.connect(_dessiner_calque); hud.visible = false; panneau.visible = false
-	for c in [coeurs, res, boss, barre, stick]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(c)
-	coeurs.draw.connect(_coeurs); res.draw.connect(_res); boss.draw.connect(_boss); stick.draw.connect(func(): if stick.visible: stick.draw_circle(stick_p, 56, Color(1, 1, 1, .22)); stick.draw_arc(stick_p, 56, 0, TAU, 40, Color(1, 1, 1, .5), 2, true); stick.draw_circle(stick_p + stick_v * 50, 27, Color.WHITE)); stick.visible = false
+	for c in [coeurs, souffle, res, boss, barre, stick]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(c)
+	coeurs.draw.connect(_coeurs); souffle.draw.connect(_dessiner_souffle); res.draw.connect(_res); boss.draw.connect(_boss); stick.draw.connect(func(): if stick.visible: stick.draw_circle(stick_p, 56, Color(1, 1, 1, .22)); stick.draw_arc(stick_p, 56, 0, TAU, 40, Color(1, 1, 1, .5), 2, true); stick.draw_circle(stick_p + stick_v * 50, 27, Color.WHITE)); stick.visible = false
 	l_quete.add_theme_stylebox_override("normal", _boite(VOILE, 14)); l_quete.add_theme_font_size_override("font_size", 14); l_quete.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hud.add_child(l_quete)
 	l_temps.add_theme_font_size_override("font_size", 12); l_temps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l_temps.add_theme_constant_override("outline_size", 5); l_temps.add_theme_color_override("font_outline_color", PRUNE); hud.add_child(l_temps)
 	f_dire.add_theme_stylebox_override("panel", _boite(Color.WHITE, 17, 13)); f_dire.mouse_filter = Control.MOUSE_FILTER_IGNORE; l_dire.add_theme_color_override("font_color", PRUNE); l_dire.add_theme_font_size_override("font_size", 15); l_dire.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l_dire.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; f_dire.add_child(l_dire); hud.add_child(f_dire); f_dire.visible = false
 	for a in [["g", func(): R.quart -= 1], ["d", func(): R.quart += 1], ["h", func(): R.horizon = not R.horizon], ["s", func(): ouvrir_sac()], ["c", func(): ouvrir_carte()]]: var b := _touche(hud, Vector2(44, 44), a[1]); b.trait_ = a[0]; b.name = "vue_" + a[0]
 	b_manger = _touche(hud, Vector2(58, 58), j.manger); b_manger.rond = true; b_manger.tex = img.navet
+	b_esquive = _touche(hud, Vector2(58, 58), j.esquiver); b_esquive.rond = true; b_esquive.trait_ = "e"; b_pouvoir = _touche(hud, Vector2(58, 58), j.transformer); b_pouvoir.rond = true
 	b_agir = _touche(hud, Vector2(90, 90), j.agir); b_agir.rond = true; b_agir.fond = ROSE
 	for i in Donnees.TOOLS.size(): var o: Dictionary = Donnees.TOOLS[i]; var b := _touche(barre, Vector2(60, 68), j.choisir.bind(i)); b.texte = o.n; b.tex = img[o.id]; outils.append(b)
 	_noir.color = Color("1b1430"); _noir.set_anchors_preset(Control.PRESET_FULL_RECT); _noir.mouse_filter = Control.MOUSE_FILTER_IGNORE; _noir.modulate.a = 0; calque.add_child(_noir)
@@ -56,11 +58,13 @@ func placer() -> void:
 	var v := get_viewport().get_visible_rect().size; marge = Rect2(Vector2.ZERO, v)
 	if OS.has_feature("mobile"): var z := DisplayServer.get_display_safe_area(); var e := Vector2(DisplayServer.window_get_size()); marge = Rect2(Vector2(z.position) / e * v, Vector2(z.size) / e * v)   # évite l'encoche
 	var g := marge.position + Vector2(12, 10); var d := marge.end.x - 12
-	coeurs.position = g; l_quete.position = g + Vector2(0, 28); l_quete.size = Vector2(minf(v.x - 142, 270), 0); res.position = g + Vector2(0, 92 if v.x < 420 else 72)
+	coeurs.position = g; souffle.position = g + Vector2(0, 26); l_quete.position = g + Vector2(0, 38); l_quete.size = Vector2(minf(v.x - 142, 270), 0); res.position = g + Vector2(0, 102 if v.x < 420 else 82)
 	for a in [["g", 96, 0], ["d", 44, 0], ["h", 96, 52], ["s", 44, 52], ["c", 44, 104]]: hud.get_node("vue_" + a[0]).position = Vector2(d - a[1], g.y + a[2])
 	l_temps.size = Vector2(200, 30); l_temps.position = Vector2(d - 250, g.y + 108); boss.position = Vector2(v.x / 2 - minf(v.x * .8, 400) / 2, g.y + (156 if v.y > 500 else 4)); boss.size = Vector2(minf(v.x * .8, 400), 34)
 	f_dire.size = Vector2(minf(v.x - 40, 400), 0); f_dire.position = Vector2(v.x / 2 - f_dire.size.x / 2, v.y * .3 if v.y > 500 else g.y + 110)
 	barre.position.y = marge.end.y - 78; b_agir.position = Vector2(d - 94, marge.end.y - 188); b_manger.position = Vector2(d - 166, marge.end.y - 156); defiler(0)
+	var haut := v.y > 500   # debout : au-dessus du gros bouton ; couché : à gauche, car la carte et l'heure occupent le haut
+	b_esquive.position = Vector2(d - 140, marge.end.y - 232) if haut else Vector2(d - 232, marge.end.y - 156); b_pouvoir.position = Vector2(d - 64, marge.end.y - 260) if haut else Vector2(d - 298, marge.end.y - 156)
 func defiler(dx: float) -> void:
 	var l := outils.size() * 66.0 - 6; var v := marge.size.x; defile = clampf(defile + dx, minf(0, v - l - 24), 0); var x0 := marge.position.x + (maxf(12, (v - l) / 2) if l < v - 24 else 12.0 + defile)
 	for i in outils.size(): outils[i].position = Vector2(x0 + i * 66, 0)
@@ -68,8 +72,8 @@ func defiler(dx: float) -> void:
 func rafraichir() -> void:
 	var P: Dictionary = jeu.P
 	for i in outils.size():
-		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil; var c: Dictionary = o.get("cost", {}); b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
-	outils[0].tex = img["epee%d" % P.epee]; b_agir.tex = outils[jeu.outil].tex; b_agir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
+		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil and not jeu.moi.forme; var c: Dictionary = o.get("cost", {}); b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
+	outils[0].tex = img["epee%d" % P.epee]; b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else outils[jeu.outil].tex; b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
 	l_monde.text = tr("Monde : %s") % Codes.ecrire(jeu.w.graine)
 	if panneau.visible and jeu.actif and panneau.get_meta("sac", false): ouvrir_sac(true)
 func _coeurs() -> void:
@@ -80,6 +84,8 @@ func _coeurs() -> void:
 			var P2 := PackedVector2Array()
 			for p in P: P2.append(Vector2(minf(p.x, i * 27 + 12.2) if q < .9 else p.x, p.y))
 			_sur(coeurs, P2, ROSE)
+func _dessiner_souffle() -> void:
+	var L: float = 130.0 * jeu.souffle_max() / Donnees.ENDURANCE; souffle.draw_style_box(_boite(Color(PRUNE, .6), 4), Rect2(0, 0, L, 8)); var x: float = (L - 2) * jeu.moi.souffle / jeu.souffle_max(); if x > 6: souffle.draw_style_box(_boite(Color("8fdc8a"), 3), Rect2(1, 1, x, 6))
 func _sur(c: Control, P: PackedVector2Array, col: Color) -> void: if Geometry2D.triangulate_polygon(P).size() > 0: c.draw_colored_polygon(P, col)
 func _res() -> void:
 	var x := 0.0; var f := hud.get_theme_default_font()
@@ -90,6 +96,7 @@ func _boss() -> void:
 
 ## Message : les lettres arrivent une à une, avec un petit babillage
 func dire(s: String, duree := 3.0) -> void: l_dire.text = tr(s); l_dire.visible_characters = 0; _lettres = 0; _msg = duree + l_dire.text.length() / 45.0; f_dire.visible = true; f_dire.size.y = 0
+func occupee() -> bool: return f_dire.visible and _msg > .5
 func flotter(s: String, p: Vector2, c := Color.WHITE) -> void: textes.append({"s": s, "p": p, "c": c, "v": 1.0, "h": 1.6 + textes.filter(func(a): return a.v > .7).size() * .45})
 func maj(dt: float) -> void:
 	_msg -= dt
@@ -98,6 +105,8 @@ func maj(dt: float) -> void:
 		var av := int(_lettres / 3); _lettres += dt * 45; l_dire.visible_characters = int(_lettres); if int(_lettres / 3) != av: jeu.son.jouer("babil", .9 + randf() * .5)
 	for i in range(textes.size() - 1, -1, -1): textes[i].v -= dt * .8; textes[i].h += dt * .7; if textes[i].v <= 0: textes.remove_at(i)
 	calque.queue_redraw(); if jeu.moi.pv != pv: pv = jeu.moi.pv; coeurs.queue_redraw()
+	if jeu.moi.souffle != _souffle:
+		_souffle = jeu.moi.souffle; souffle.queue_redraw(); var g: bool = _souffle < Donnees.ESQUIVE.cout; if b_esquive.grise != g: b_esquive.grise = g; b_esquive.queue_redraw()
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
 	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Ciel.NOMS[Ciel.meteo(w)]), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
@@ -153,10 +162,23 @@ func ouvrir_sac(garder := false) -> void:
 	_texte(v, "Forge", 20)
 	if P.epee + 1 < Donnees.EPEES.size(): var N: Dictionary = Donnees.EPEES[P.epee + 1]; var b := _bouton(v, tr(N.n) + "\n" + ", ".join(N.cost.keys().map(func(k): return "%d/%d %s" % [P.inv.get(k, 0), N.cost[k], tr(Donnees.ITEMS[k]).to_lower()])), jeu.forger); b.disabled = not jeu.peut(N.cost); b.icon = img["epee%d" % (P.epee + 1)]; b.expand_icon = true
 	else: _texte(v, "Ta lame est au sommet de son art.")
+	_competences(v, P)
 	_texte(v, "Partie", 20); var code := Codes.ecrire(jeu.w.graine); _texte(v, tr("Code de ce monde : %s") % code, 14)
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
 	if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
 	_bouton(v, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(v, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(v, "Ambiance : %d %%", "ambiance", bs); _volume(v, "Bruitages : %d %%", "bruits", bs); _bouton(v, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(v, LANGUE, jeu.changer_langue, true); _bouton(v, "Retour à l’accueil", jeu.sortir, true); _bouton(v, "Fermer", func(): panneau.visible = false)
+
+func _competences(v: Control, P: Dictionary) -> void:
+	if P.pouvoirs:
+		_texte(v, "Pouvoir", 20); if P.pouvoirs.size() > 1: _texte(v, "Une seule transformation à la fois.", 13)
+		for k in P.pouvoirs: if Donnees.FORMES.has(k): var b := _bouton(v, tr(Donnees.FORMES[k].n) + (" ✓" if k == P.pouvoir else ""), jeu.choisir_pouvoir.bind(k), true); b.icon = img[k]; b.expand_icon = true
+	_texte(v, "Compétences", 20); _texte(v, "Elles montent quand tu les pratiques.", 13)
+	for k in Donnees.COMPETENCES:
+		var n: int = jeu.niveau(k); var C: Dictionary = Donnees.COMPETENCES[k]; var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 2); v.add_child(q)
+		var h := HBoxContainer.new(); q.add_child(h); _texte(h, C.n, 15).size_flags_horizontal = Control.SIZE_EXPAND_FILL; _texte(h, str(n), 15, OR).autowrap_mode = TextServer.AUTOWRAP_OFF
+		var b := ProgressBar.new(); b.show_percentage = false; b.custom_minimum_size.y = 8; b.max_value = 1; b.step = 0; b.value = 1.0 if n == Donnees.NIVEAU_MAX else (P.xp.get(k, 0.0) - Donnees.seuil(n)) / (Donnees.seuil(n + 1) - Donnees.seuil(n))
+		for s in [["background", Color(1, 1, 1, .15)], ["fill", Color("8fdc8a")]]: var f := StyleBoxFlat.new(); f.bg_color = s[1]; f.set_corner_radius_all(4); b.add_theme_stylebox_override(s[0], f)
+		q.add_child(b); _texte(q, C.d, 12, Color(1, 1, 1, .7))
 
 ## Vide le panneau et le rouvre sous un autre genre : sac, carte ou mondes
 func _panneau(genre: String) -> VBoxContainer:

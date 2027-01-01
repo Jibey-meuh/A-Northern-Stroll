@@ -76,6 +76,24 @@ const MOBS := {
 	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 2, "r": 0.75, "vue": 28.13, "boss": 1, "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
 }
 
+## Transformations gagnées sur les boss, une seule à la fois. boss = qui la donne, preuve = objet qui prouve la victoire dans une ancienne partie, v = vitesse, peau = dégâts en moins
+## charge : v = vitesse, t = durée, dmg = dégâts (et coups donnés aux arbres et aux rochers), cout = endurance
+const FORMES := {
+	"sanglier": {"n": "Forme du sanglier", "boss": "twrch", "preuve": "defense", "v": 1.3, "peau": 1, "charge": {"v": 10.0, "t": .55, "dmg": 4, "cout": 30.0}},
+}
+## Compétences : elles montent quand on les pratique, jusqu'au niveau NIVEAU_MAX. Leurs effets sont dans Jeu (chercher « niveau( »).
+const COMPETENCES := {
+	"bucheron": {"n": "Bûcheron", "d": "Arbres et rochers donnent parfois plus"},
+	"fermier": {"n": "Fermier", "d": "Les récoltes donnent parfois plus"},
+	"epeiste": {"n": "Épéiste", "d": "Certains coups frappent deux fois plus fort"},
+	"batisseur": {"n": "Bâtisseur", "d": "Construit de plus loin"},
+	"coureur": {"n": "Coureur", "d": "Plus vite, avec plus d’endurance"},
+}
+const NIVEAU_MAX := 10
+static func seuil(n: int) -> float: return 4.0 * n * (n + 1)   ## expérience totale pour atteindre le niveau n
+const ENDURANCE := 100.0
+const ESQUIVE := {"v": 9.0, "t": .3, "cout": 25.0}
+
 const BIOMES := ["La Clairière celte", "La Forêt-Noire"]
 ## Donjons : un genre par biome, et ce que contient leur coffre
 const DONJONS := ["Tumulus des korrigans", "Mine des kobolds"]
@@ -93,6 +111,7 @@ const QUETES := [
 	"Récolte 3 navets mûrs",
 	"Offre 3 navets à l’autel des menhirs (vois la carte)",
 	"Bats Twrch Trwyth, le sanglier maudit",
+	"Touche la tête de sanglier pour te transformer",
 	"Les ronces du nord sont ouvertes : explore !",
 	"Ouvre le coffre d’un donjon (vois la carte)",
 	"Prototype terminé. Ton village t’attend !",
