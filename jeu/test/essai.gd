@@ -34,6 +34,14 @@ func solo() -> void:
 	pres(Monde.AUTEL); J.moi.p = Monde.centre(Monde.AUTEL) + Vector2(0, 1); J._utiliser(Monde.AUTEL); ok("le boss arrive", J.betes.any(func(m): return m.k == "twrch")); var haut: bool = not w().solide(Vector2i(0, 0)); for m in J.betes.duplicate(): if m.k == "twrch": J.moi.p = m.p + Vector2(0, 2); J.frapper(m.id, 5, Vector2.UP); for i in 12: J.frapper(m.id, 5, Vector2.UP)
 	ok("boss vaincu, ronces ouvertes", w().boss1); J.moi.pv = 1; J.moi.inv = 0; J._blesser(5, J.moi.p + Vector2.UP); ok("tombé au combat", J.moi.ko > 0); J.moi.ko = .01; await att(.1); ok("réveil", J.moi.pv == 10)
 	var p0: Vector2 = J.moi.p; J.ui.stick_v = Vector2(0, 1); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("marche", J.moi.p.distance_to(p0) > .8)
+	# caméra : vue éloignée fixe, vue rapprochée qui passe derrière le joueur
+	var R := J.rendu; J.moi.p = Monde.DEPART; await att(.6); var l0: float = R.lacet; J.ui.stick_v = Vector2(-1, 0); await att(.5); ok("vue éloignée fixe", absf(angle_difference(l0, R.lacet)) < .02)
+	R.horizon = true; J.moi.p = Monde.DEPART; l0 = R.lacet; await att(1); var tour := angle_difference(l0, R.lacet); ok("vue proche : suit à gauche (%.2f)" % tour, tour > .4 and tour < 1.1)
+	J.ui.stick_v = Vector2.ZERO; await att(3.5); ok("à l'arrêt, finit derrière lui", absf(angle_difference(J.moi.a + PI, R.lacet)) < .3)
+	J.ui.stick_v = Vector2(1, 0); await att(1.3); l0 = R.lacet; await att(.7); ok("suit à droite", angle_difference(l0, R.lacet) < -.3)
+	J.ui.stick_v = Vector2(0, 1); await att(.8); l0 = R.lacet; await att(.4); ok("à reculons, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02); J.ui.stick_v = Vector2(.1, -1); await att(.4); ok("tout droit, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02)
+	J.ui.stick_v = Vector2.ZERO; await att(.3); ok("à l'arrêt, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02); R.quart += 1; await att(1); ok("bouton : quart de tour", absf(angle_difference(l0, R.lacet) - PI / 2) < .02)
+	R.horizon = false; await att(1); ok("retour à un angle fixe", absf(angle_difference(R.quart * PI / 2 + PI / 4, R.lacet)) < .02); R.quart = 0; R.lacet = PI / 4
 	# vrais doigts : manche et gros bouton en même temps, puis barre d'outils
 	J.moi.p = Monde.DEPART; p0 = J.moi.p; var nb: int = J.moi.nb; doigt(0, Vector2(90, 420), true); glisse(0, Vector2(90, 480)); doigt(1, J.ui.b_agir.get_global_rect().get_center(), true); await att(.5); ok("marche au doigt", J.moi.p.distance_to(p0) > .5); ok("frappe en marchant", J.moi.nb > nb)
 	doigt(0, Vector2(90, 480), false); doigt(1, J.ui.b_agir.get_global_rect().get_center(), false); await process_frame; ok("doigts levés", J._stick < 0 and J._agir < 0); var o: Control = J.ui.outils[3]; doigt(0, o.get_global_rect().get_center(), true); doigt(0, o.get_global_rect().get_center(), false); await att(.05); ok("outil choisi au doigt", J.outil == 3); J.outil = 0

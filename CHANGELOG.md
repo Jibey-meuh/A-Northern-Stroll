@@ -3,6 +3,10 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.2.3 (2027-01-01)
+
+- In the close view, the camera slowly turns to stay behind your character when you walk left or right. / En vue rapprochée, la caméra tourne lentement pour rester derrière ton personnage quand il va à gauche ou à droite.
+
 ## 0.2.2 (2027-01-01)
 
 - Footsteps are much quieter. / Les bruits de pas sont bien plus discrets.
