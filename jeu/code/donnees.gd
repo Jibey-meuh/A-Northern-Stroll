@@ -31,6 +31,13 @@ const OBJ := {
 	"portail": {"solid": 1},
 	"rune": {"solid": 1},
 	"autel": {"solid": 1},
+	"entree": {"solid": 1},
+	"sortie": {"solid": 1},
+	"paroi": {"solid": 1},
+	"coffre": {"solid": 1},
+	"coffre_ouvert": {"solid": 1, "regrow": ["coffre", 900]},
+	"fleur": {},
+	"champi": {},
 	"navet": {"crop": 1},
 	"mur": {"solid": 1, "built": "mur"},
 	"porte": {"built": "porte", "mobSolid": 1},
@@ -70,6 +77,9 @@ const MOBS := {
 }
 
 const BIOMES := ["La Clairière celte", "La Forêt-Noire"]
+## Donjons : un genre par biome, et ce que contient leur coffre
+const DONJONS := ["Tumulus des korrigans", "Mine des kobolds"]
+const COFFRES := [[["poudre", 4, 6], ["graine", 4, 6], ["pierre", 5, 8]], [["poudre", 6, 9], ["corne", 2, 3], ["pierre", 8, 12]]]
 
 ## Objectifs guidés : la condition de chacun est dans Jeu.objectif_atteint()
 const QUETES := [
@@ -81,8 +91,9 @@ const QUETES := [
 	"Pose un lit, puis touche-le pour dormir",
 	"Forge l’épée de pierre (menu Sac)",
 	"Récolte 3 navets mûrs",
-	"Offre 3 navets à l’autel des menhirs, à l’est",
+	"Offre 3 navets à l’autel des menhirs (vois la carte)",
 	"Bats Twrch Trwyth, le sanglier maudit",
 	"Les ronces du nord sont ouvertes : explore !",
+	"Ouvre le coffre d’un donjon (vois la carte)",
 	"Prototype terminé. Ton village t’attend !",
 ]

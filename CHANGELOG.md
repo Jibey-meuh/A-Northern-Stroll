@@ -3,6 +3,15 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.3.0 (2027-01-01)
+
+- The world is now a large island, about 200 times bigger, different for each world. Your village moves there with what you built around it. / Le monde devient une grande île, environ 200 fois plus vaste, différente pour chaque monde. Ton village y déménage avec ce que tu as construit autour.
+- Each world has a three-word code to share: the same code gives the same island and dungeons. / Chaque monde a un code de trois mots à partager : le même code donne la même île et les mêmes donjons.
+- Several worlds can be kept side by side. / Plusieurs mondes peuvent être gardés côte à côte.
+- Eight small dungeons with monsters and a chest. / Huit petits donjons, avec des monstres et un coffre.
+- A map that turns with the view, and roads to every dungeon. / Une carte qui tourne avec la vue, et des chemins vers chaque donjon.
+- The game remembers where you were. / Le jeu se souvient de l'endroit où tu étais.
+
 ## 0.2.1 (2027-01-01)
 
 - The version number and its date now show on the title screen. / Le numéro de version et sa date s'affichent sur l'écran d'accueil.

@@ -2,9 +2,10 @@ class_name Rendu extends Node3D
 ## RENDU 3D. Lit le monde, ne le modifie jamais. Le décor est regroupé par bloc et par modèle, seulement autour du joueur.
 
 const B := Monde.B
-const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "herbe": 1.6, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "sol", "tonte", "gravats"]
-const SOLIDES_HAUTS := ["arbre", "sapin", "ronce", "menhir", "rocher"]
+const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
+const PLATS := ["labour", "sol", "tonte", "gravats", "fleur", "champi", "paroi"]
+const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
+const SOLIDES_HAUTS := ["arbre", "sapin", "ronce", "menhir", "rocher", "paroi", "entree"]
 
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
@@ -58,32 +59,35 @@ func tout_salir() -> void: for k in _blocs: _sales[k] = true
 func _haut(k: Vector2i) -> PackedFloat32Array:
 	if _hauteurs.has(k): return _hauteurs[k]
 	var H := PackedFloat32Array(); H.resize((B + 1) * (B + 1)); const R := 4; const L := B + 2 * R + 1
+	if k.x >= Monde.DX >> 4: _hauteurs[k] = H; return H   # sous terre, tout est plat
+	var G := Monde.grille(k, 8, w.graine + 3); var mil := Vector2(k * B) + Vector2(8, 8); var pres := w.clairs.filter(func(l): return l[0].distance_to(mil) < 30)
 	var S := PackedByteArray(); S.resize(L * L); var o := k * B - Vector2i(R, R); var eau := false
 	for y in L: for x in L: if w.sol(o + Vector2i(x, y)) == 1: S[y * L + x] = 1; eau = true
 	for y in B + 1:
 		for x in B + 1:
 			var X := x + R; var Y := y + R; var n := S[Y * L + X] + S[Y * L + X - 1] + S[(Y - 1) * L + X] + S[(Y - 1) * L + X - 1]; var dist := 9.0
 			if eau and n == 0: for b in range(-R, R): for a in range(-R, R): if S[(Y + b) * L + X + a]: dist = minf(dist, maxf(a if a >= 0 else -a - 1, b if b >= 0 else -b - 1))
-			var gx := k.x * B + x; var gy := k.y * B + y; var plat := clampf(minf((Vector2(gx - 36, gy - 50).length() - 6) / 6, (Vector2(gx - 54, gy - 46).length() - 5) / 4), 0, 1)
-			H[y * (B + 1) + x] = -1.1 if n == 4 else -.28 if n > 0 else ((Monde.bruit(gx / 7.0, gy / 7.0, w.graine + 3) * 1.5 - .2) * plat + .12 + (.25 if gy < Monde.FRONT else 0.0)) * minf(1, dist / 3.2)
-	_hauteurs[k] = H
-	return H
+			var gx := k.x * B + x; var gy := k.y * B + y; var plat := 1.0; for l in pres: plat = minf(plat, maxf(0, (l[0].distance_to(Vector2(gx, gy)) - l[1] + 1) / 5))
+			H[y * (B + 1) + x] = -1.1 if n == 4 else -.28 if n > 0 else ((G[y * 17 + x] * 1.5 - .2) * plat + .12 + (.25 if gy < w.front(gx) else 0.0)) * minf(1, dist / 3.2)
+	_hauteurs[k] = H; return H
 func altitude(p: Vector2) -> float:
 	var c := Monde.case_de(p); var H := _haut(Monde.bloc_de(c)); var x := c.x & 15; var y := c.y & 15; var u := p.x - c.x; var v := p.y - c.y; var i := y * (B + 1) + x
 	var a := H[i]; var b := H[i + 1]; var d := H[i + B + 1]; var e := H[i + B + 2]; var s := w.sol(c)
 	return (a + (b - a) * u + (d - a) * v if u + v < 1 else e + (d - e) * (1 - u) + (b - e) * (1 - v)) + (.06 if s == 4 else .04 if s == 2 else 0.0)
 func pos3(p: Vector2, h := 0.0) -> Vector3: return Vector3(p.x, altitude(p) + h, p.y)
 
-const TONS := {"herbe": ["86c463", "94d06e", "79b858"], "foret": ["4c8a66", "568f6c", "437c5d"], "chemin": ["e3c68e", "d8b97f", "dcc088"], "sable": ["f1dca6", "ead29a", "f4e2b2"], "fond": ["58a9ae", "4f9fa8", "58a9ae"]}
+static var TONS := {"herbe": ["86c463", "94d06e", "79b858"], "foret": ["4c8a66", "568f6c", "437c5d"], "chemin": ["e3c68e", "d8b97f", "dcc088"], "sable": ["f1dca6", "ead29a", "f4e2b2"], "dalle": ["6d6690", "746d98", "676089"], "vide": ["1b1430", "1b1430", "1b1430"], "fond": ["58a9ae", "4f9fa8", "58a9ae"]}
+static func _static_init() -> void: for k in TONS: TONS[k] = TONS[k].map(func(c): return Color(c))
 func _terrain(k: Vector2i) -> MeshInstance3D:
 	var H := _haut(k); var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var coins := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+	var G := Monde.grille(k, 8, 8)
 	for y in B:
 		for x in B:
 			var gx := k.x * B + x; var gy := k.y * B + y; var s := w.sol(Vector2i(gx, gy)); var q := coins.map(func(c): return Vector3(x + c.x, H[(y + c.y) * (B + 1) + x + c.x], y + c.y)); var mn := minf(minf(q[0].y, q[1].y), minf(q[2].y, q[3].y))
 			for n in 2:
-				var r := Monde.h(gx, gy, 20 + n); var nom := ("fond" if mn < -1 else "sable") if s == 1 else "chemin" if s == 3 else "sable" if mn < -.2 else "foret" if gy + sin(gx * .9) * 1.2 < Monde.FRONT + 1 else "herbe"
-				var c := Color(TONS[nom][int(r * 2.999)])
-				if nom == "herbe" or nom == "foret": c.h += (Monde.bruit(gx / 9.0, gy / 9.0, 8) - .5) * .05; c.v += (r - .5) * .035
+				var r := Monde.h(gx, gy, 20 + n); var nom := "dalle" if s == 5 else "vide" if s == 6 else ("fond" if mn < -1 else "sable") if s == 1 else "chemin" if s == 3 else "sable" if mn < -.2 else "foret" if gy + sin(gx * .9) * 1.2 < w.front(gx) + 1 else "herbe"
+				var c: Color = TONS[nom][int(r * 2.999)]
+				if nom == "herbe" or nom == "foret": c.h += (G[y * 17 + x] - .5) * .05; c.v += (r - .5) * .035
 				var tr: Array = [q[0], q[1], q[2]] if n == 0 else [q[1], q[3], q[2]]; var nn: Vector3 = (tr[2] - tr[0]).cross(tr[1] - tr[0]).normalized()
 				for v in tr: P.append(v); N.append(nn); C.append(c)
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
@@ -103,7 +107,7 @@ func _remplir(k: Vector2i) -> void:
 			if o == "": if w.brut(c) != "": b.vivant = true
 			if o == "": continue
 			var d: Dictionary = Donnees.OBJ[o]; if d.has("regrow") or d.has("crop"): b.vivant = true
-			var droit := d.has("built") or o == "autel" or o == "rune"; var r := 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
+			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o == "porte" or o == "cloture") and (_bati(c + Vector2i.UP) or _bati(c + Vector2i.DOWN)) and not (_bati(c + Vector2i.LEFT) or _bati(c + Vector2i.RIGHT)): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "souche2": "souche"}.get(o, o) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	for n in b.lots: if not L.has(n): b.lots[n].visible = false
@@ -190,13 +194,17 @@ func viser(c, ok: bool) -> void:
 ## etat : {moi, autres: Array, betes: Array[Bete]}
 func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: float) -> Dictionary:
 	t += dt; var p: Vector2 = moi.p; var ici := pos3(p); var cb := Monde.bloc_de(Monde.case_de(p)); var rayon := 3 if horizon else 2
-	# blocs : on en crée un par image (tous au premier affichage), on oublie les lointains
+	# blocs : on oublie les lointains, puis on en crée un par image (les 9 plus proches d'un coup au premier affichage)
+	for k in _blocs.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _blocs[k].n.queue_free(); _blocs.erase(k)
+	if _hauteurs.size() > 150: for k in _hauteurs.keys(): if not _blocs.has(k): _hauteurs.erase(k)
 	var neufs := 0
 	for r in range(0, rayon + 1):
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
-				if maxi(absi(x), absi(y)) == r and not _blocs.has(cb + Vector2i(x, y)) and (neufs == 0 or _blocs.size() < 9): _remplir(cb + Vector2i(x, y)); neufs += 1
-	for k in _blocs.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _blocs[k].n.queue_free(); _blocs.erase(k); _hauteurs.erase(k)
+				var k := cb + Vector2i(x, y); if maxi(absi(x), absi(y)) != r or _blocs.has(k) or (neufs > 0 and _blocs.size() >= 9): continue
+				neufs += 1
+				if _blocs.size() < 9 or _hauteurs.has(k): _remplir(k)
+				else: _haut(k)   # travail partagé sur deux images : le relief, puis le décor
 	_tic += dt; if _tic > 1: _tic = 0.0; for k in _blocs: if _blocs[k].vivant: _sales[k] = true
 	for k in _sales: if _blocs.has(k): _remplir(k)
 	_sales.clear(); _animer_decor(dt); _animer_vols(dt, p)
@@ -205,9 +213,9 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
 	var c := ciel.maj(w, t, dt, ici, incl); var tc := fmod(t, 3600)
 	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", c.vent); _mat.set_shader_parameter("joueur", ici); _mat.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); _mat.set_shader_parameter("horizon", incl); _mat.set_shader_parameter("dedans", 1.0 if w.sol(Monde.case_de(p)) == 4 else 0.0)
-	_eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2)
-	_joueur(moi, dt); for j in autres: _joueur(j, dt)
-	for m in betes: _bete(m, dt)
+	_eau.visible = not Monde.sous_terre(p); _eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2)
+	_joueur(moi, dt); for j in autres: if j.p.distance_to(p) < LOIN: _joueur(j, dt)
+	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
 	_feux(p, c, ici); _bestioles(p, c, dt)
 	return c

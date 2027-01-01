@@ -13,15 +13,16 @@ func att(s: float) -> void: var f := Time.get_ticks_msec() + s * 1000; while Tim
 func pres(c: Vector2i) -> void: J.moi.p = Monde.centre(c) + Vector2(0, .95); J.moi.a = PI
 func trouver(k: String) -> Vector2i:
 	var b := Vector2i(-1, -1); var d := 1e9
-	for y in Monde.TAILLE: for x in Monde.TAILLE:
-		var c := Vector2i(x, y); var e := Monde.centre(c).distance_to(Monde.DEPART)
+	for y in range(-30, 30): for x in range(-30, 30):
+		var c := V(x, y); var e := Monde.centre(c).distance_to(w().depart)
 		if w().objet(c) == k and e < d and w().libre(Monde.centre(c) + Vector2(0, .95), .25): d = e; b = c
 	return b
 func w() -> Monde: return J.w
+func V(x: int, y: int) -> Vector2i: return Monde.case_de(w().depart) + Vector2i(x, y)   ## case comptée depuis le village
 func frapper(n: int) -> void: for i in n: J._recharge = 0; J.agir(); await process_frame
 func outil(id: String) -> void: for i in Donnees.TOOLS.size(): if Donnees.TOOLS[i].id == id: J.outil = i
 func vide() -> Vector2i:
-	for y in range(46, 56): for x in range(30, 44): var c := Vector2i(x, y); if w().objet(c) == "" and w().sol(c) == 0 and w().objet(c + Vector2i.DOWN) == "" and w().sol(c + Vector2i.DOWN) == 0: return c
+	for y in range(-4, 6): for x in range(-6, 8): var c := V(x, y); if w().objet(c) == "" and w().sol(c) == 0 and w().objet(c + Vector2i.DOWN) == "" and w().sol(c + Vector2i.DOWN) == 0: return c
 	return Vector2i.ZERO
 func solo() -> void:
 	J.entrer("Essai"); await process_frame; var a := trouver("arbre"); pres(a); await frapper(1); ok("l'arbre tremble", J.rendu._effets.size() > 0); await frapper(2); ok("arbre coupé", w().objet(a) == "souche" and J.P.inv.get("bois", 0) >= 2)
@@ -30,17 +31,28 @@ func solo() -> void:
 	w().poser(c, 0, "", 0)
 	for t in ["mur", "porte", "lit", "feu", "cloture"]: outil(t); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J.construire(c); ok("posé : " + t, w().objet(c) == t); outil("marteau"); J.construire(c); ok("démonté : " + t, w().objet(c) == "")
 	outil("sol"); J.construire(c); ok("plancher", w().sol(c) == 4)
-	outil("epee"); J.moi.p = Monde.DEPART; var b := Betes.nouvelle("korrigan", J.devant(.8)); J.betes.append(b); await frapper(4); ok("korrigan vaincu", not b in J.betes)
-	pres(Monde.AUTEL); J.moi.p = Monde.centre(Monde.AUTEL) + Vector2(0, 1); J._utiliser(Monde.AUTEL); ok("le boss arrive", J.betes.any(func(m): return m.k == "twrch")); var haut: bool = not w().solide(Vector2i(0, 0)); for m in J.betes.duplicate(): if m.k == "twrch": J.moi.p = m.p + Vector2(0, 2); J.frapper(m.id, 5, Vector2.UP); for i in 12: J.frapper(m.id, 5, Vector2.UP)
+	outil("epee"); J.moi.p = w().depart; var b := Betes.nouvelle("korrigan", J.devant(.8)); J.betes.append(b); await frapper(4); ok("korrigan vaincu", not b in J.betes)
+	J.moi.p = Monde.centre(w().autel) + Vector2(0, 1); J._utiliser(w().autel); ok("le boss arrive", J.betes.any(func(m): return m.k == "twrch")); var haut: bool = not w().solide(Vector2i(0, 0)); for m in J.betes.duplicate(): if m.k == "twrch": J.moi.p = m.p + Vector2(0, 2); J.frapper(m.id, 5, Vector2.UP); for i in 12: J.frapper(m.id, 5, Vector2.UP)
 	ok("boss vaincu, ronces ouvertes", w().boss1); J.moi.pv = 1; J.moi.inv = 0; J._blesser(5, J.moi.p + Vector2.UP); ok("tombé au combat", J.moi.ko > 0); J.moi.ko = .01; await att(.1); ok("réveil", J.moi.pv == 10)
 	var p0: Vector2 = J.moi.p; J.ui.stick_v = Vector2(0, 1); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("marche", J.moi.p.distance_to(p0) > .8)
 	# vrais doigts : manche et gros bouton en même temps, puis barre d'outils
-	J.moi.p = Monde.DEPART; p0 = J.moi.p; var nb: int = J.moi.nb; doigt(0, Vector2(90, 420), true); glisse(0, Vector2(90, 480)); doigt(1, J.ui.b_agir.get_global_rect().get_center(), true); await att(.5); ok("marche au doigt", J.moi.p.distance_to(p0) > .5); ok("frappe en marchant", J.moi.nb > nb)
+	J.moi.p = w().depart; p0 = J.moi.p; var nb: int = J.moi.nb; doigt(0, Vector2(90, 420), true); glisse(0, Vector2(90, 480)); doigt(1, J.ui.b_agir.get_global_rect().get_center(), true); await att(.5); ok("marche au doigt", J.moi.p.distance_to(p0) > .5); ok("frappe en marchant", J.moi.nb > nb)
 	doigt(0, Vector2(90, 480), false); doigt(1, J.ui.b_agir.get_global_rect().get_center(), false); await process_frame; ok("doigts levés", J._stick < 0 and J._agir < 0); var o: Control = J.ui.outils[3]; doigt(0, o.get_global_rect().get_center(), true); doigt(0, o.get_global_rect().get_center(), false); await att(.05); ok("outil choisi au doigt", J.outil == 3); J.outil = 0
 	doigt(0, o.get_global_rect().get_center(), true); glisse(0, o.get_global_rect().get_center() - Vector2(80, 0), Vector2(-80, 0)); doigt(0, Vector2.ZERO, false); ok("barre glissée sans choisir", J.ui.defile < -50 and J.outil == 0)
 	J._mes_t = 5; J._mes_n = 50; J._surveiller(0); J._mes_t = 5; J._mes_n = 50; J._surveiller(0); ok("image allégée si ça rame", J.P.image == 2 and is_equal_approx(root.scaling_3d_scale, .85))
 	J.changer_langue(); ok("français", J.tr("Bois") == "Bois"); J.changer_langue(); ok("anglais", J.tr("Bois") == "Wood")
 	J.sauver(); var m2 := w().exporter(); J._lire(); ok("sauvegarde relue", J.w.exporter().hash() == m2.hash())
+	# donjon : entrer, ouvrir le coffre, ressortir
+	J.betes.clear(); var e0 := w().entrees[0]; var q := w().plan(0); J._utiliser(e0); ok("descente au donjon", Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25) and w().lieu(J.moi.p) == Donnees.DONJONS[0])
+	await att(.1); J.moi.p = Monde.centre(q.coffre) + Vector2(0, 1.2); J.betes.clear(); var po: int = J.P.inv.get("poudre", 0); J._utiliser(q.coffre); ok("coffre ouvert", J.P.inv.poudre > po and w().objet(q.coffre) == "coffre_ouvert")
+	J._utiliser(q.sortie); ok("retour dehors", J.moi.p.distance_to(Monde.centre(e0)) < 2 and w().libre(J.moi.p, .25))
+	# codes et mondes gardés
+	var juste := true; for i in 2000: var g := randi() % Codes.NB; if Codes.lire(Codes.ecrire(g)).get("g") != g: juste = false
+	ok("256 mots, aller-retour des codes", juste and Codes.MOTS.size() == 256); ok("code écrit librement", Codes.lire("  " + Codes.ecrire(4242).to_upper().replace("-", "  ")).get("g") == 4242); ok("faute de frappe expliquée", Codes.lire("dragn lion koala").get("mots") == ["dragn", "dragon"])
+	J.sauver(); var h1 := w().exporter().hash(); var q1: int = J.P.q; var p1: Vector2 = J.moi.p; ok("nouveau monde", J.changer_monde(77) and w().graine == 77 and J.P.q == 0); ok("ancien monde retrouvé", J.changer_monde(4242) and w().exporter().hash() == h1 and J.P.q == q1 and J.moi.p == p1)
+	J._lire(); ok("relu après changement", w().graine == 4242)
+	var v1 := Monde.importer({"v": 1, "graine": 9, "t": 50.0, "boss1": true, "modifs": {Vector2i(38, 52): [4, "lit", 0.0], Vector2i(60, 5): [0, "", 0.0]}}); ok("village de la 0.2 repris", v1.boss1 and v1.modifs.size() == 1 and v1.objet(Monde.case_de(v1.depart) + Vector2i(2, 2)) == "lit")
+	J.ui.ouvrir_carte(); await att(.5); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.EPEES.map(func(x): return x.n), Donnees.MOBS.values().map(func(x): return x.n)]: for s in L: if not Langue.EN.has(s): manque.append(s)
@@ -49,24 +61,57 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
+## Plusieurs graines : lieux atteignables à pied, donjons faisables, temps de fabrication. Option : première graine
+func mondes() -> void:
+	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
+	for g in range(g0, g0 + 5):
+		var d := Time.get_ticks_usec(); var m := Monde.new(Codes.NB - 1 if g == 0 else g * 7919 + 1); var t1 := Time.get_ticks_usec(); var n := Monde.TAILLE / 4; var vu := {}; var pile := [Vector2i(m.depart) / 4]; vu[pile[0]] = true
+		while pile:
+			var c: Vector2i = pile.pop_back()
+			for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = c + s; if not vu.has(q) and (m._imposes.has(q * 4) or m.clairs.any(func(l): return l[0].distance_to(Vector2(q * 4)) < l[2]) or m.terre(q * 4)): vu[q] = true; pile.append(q)
+		var hors := range(Monde.NB_DONJONS).filter(func(i): return not vu.has(m.entrees[i] / 4)); print("  graine ", m.graine, " ", Codes.ecrire(m.graine), " init ", (t1 - d) / 1000, " ms, terre ", vu.size() * 100 / (n * n), " %")
+		ok("donjons atteignables %s" % [hors], hors.is_empty() and vu.has(m.autel / 4)); var bon := true
+		for i in Monde.NB_DONJONS:
+			var p := m.plan(i); var v2 := {Monde.case_de(p.depart): true}; var f := v2.keys(); var atteint := false
+			while f:
+				var c: Vector2i = f.pop_back()
+				for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = c + s; if q == p.coffre: atteint = true
+				for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = c + s; if not v2.has(q) and not m.solide(Monde.centre(q)): v2[q] = true; f.append(q)
+			if not atteint: bon = false
+		ok("routes hors des ronces", range(3, m.routes.size()).all(func(i): return Array(m.routes[i]).all(func(p): return (p.y > m.front(int(p.x)) + 2) == (i < 6))))
+		ok("coffres atteignables", bon and range(Monde.NB_DONJONS).all(func(i): return m.libre(Monde.centre(m.entrees[i]) + Vector2(0, 1.4), .25)))
+func vitesse() -> void:
+	J.entrer("x"); var m := Monde.new(4242); var d := Time.get_ticks_usec(); for i in 64: m._bloc(Vector2i(20 + i % 8, 30 + i / 8))
+	print("  bloc ", (Time.get_ticks_usec() - d) / 64, " µs")
+	for y in range(-1, 6): for x in range(-1, 7): w()._bloc(Vector2i(20 + x, 30 + y))
+	d = Time.get_ticks_usec(); for i in 20: J.rendu._haut(Vector2i(20 + i % 5, 30 + i / 5))
+	print("  bloc relief ", (Time.get_ticks_usec() - d) / 20, " µs"); d = Time.get_ticks_usec(); for i in 20: J.rendu._terrain(Vector2i(20 + i % 5, 30 + i / 5)).free()
+	print("  bloc terrain ", (Time.get_ticks_usec() - d) / 20, " µs"); d = Time.get_ticks_usec(); for i in 20: J.rendu._remplir(Vector2i(20 + i % 5, 30 + i / 5))
+	print("  bloc affiché ", (Time.get_ticks_usec() - d) / 20, " µs"); var pire := 0.0; var total := 0.0
+	for i in 300: J.moi.p = w().depart + Vector2(0, i * .5); d = Time.get_ticks_usec(); await process_frame; var x := (Time.get_ticks_usec() - d) / 1000.0; if i > 30: pire = maxf(pire, x); total += x
+	print("  course : image moyenne %.1f ms, pire %.1f ms" % [total / 270, pire])
 func hote() -> void:
 	J.heberger("Hote", "Mon Village"); ok("village ouvert", J.reseau.en_ligne()); await att(7); ok("invité vu", J.autres.size() == 1)
-	var c := vide(); J.P.inv.bois = 50; J.moi.p = Monde.centre(c) + Vector2(0, 1.2); outil("mur"); J.construire(c); var k := Betes.nouvelle("korrigan", Vector2(40, 52)); J.betes.append(k); await att(5); ok("porte de l'invité reçue", w().objet(Vector2i(33, 57)) == "porte"); ok("monstre frappé par l'invité", k.hp < k.maxi); await att(2)
+	var c := vide(); J.P.inv.bois = 50; J.moi.p = Monde.centre(c) + Vector2(0, 1.2); outil("mur"); J.construire(c); var k := Betes.nouvelle("korrigan", Vector2(V(4, 2))); J.betes.append(k); await att(5); ok("porte de l'invité reçue", w().objet(V(-3, 7)) == "porte"); ok("monstre frappé par l'invité", k.hp < k.maxi); await att(2)
 func invite() -> void:
 	await att(2); J.rejoindre("Invite", "mon village"); await att(3.5); ok("monde reçu", J.actif and not J.reseau.hote() and J.w.graine == 4242)
-	await att(3); ok("hôte vu", J.autres.has(1)); ok("mur de l'hôte reçu", w().modifs.values().any(func(m): return "mur" in m)); ok("monstre vu", J.betes.size() > 0); J.poser(Vector2i(33, 57), 0, "porte")
+	await att(3); ok("hôte vu", J.autres.has(1)); ok("mur de l'hôte reçu", w().modifs.values().any(func(m): return "mur" in m)); ok("monstre vu", J.betes.size() > 0); J.poser(V(-3, 7), 0, "porte")
 	for m in J.betes: J.reseau.envoyer("frappe", [m.id, 1, Vector2.UP], 1)
 	await att(1.5)
-func photo(n: String) -> void: await att(.8); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
+func photo(n: String) -> void:
+	RenderingServer.render_loop_enabled = false; await att(.8); RenderingServer.render_loop_enabled = true; for i in 3: await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
 func photos() -> void:
 	await att(1); await photo("accueil"); J.entrer("Stroller"); J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9}, true)
-	w().t = 60; J.moi.p = Vector2(36.5, 51.5); var o := Vector2i(33, 46)
+	w().t = 60; J.moi.p = w().depart + Vector2(0, 1); var o := V(-3, -4)
 	for y in 4: for x in 5:
 		var c := o + Vector2i(x, y); var bord := x == 0 or x == 4 or y == 0 or y == 3; w().poser(c, 4, ("porte" if x == 2 and y == 3 else "mur") if bord else "lit" if x == 1 and y == 1 else "", 0)
-	for x in 5: for y in 2: w().poser(Vector2i(39 + x, 50 + y), 2, "navet", w().t - 25 * x)
-	w().poser(Vector2i(37, 53), 0, "feu", 0); J.betes.append(Betes.nouvelle("korrigan", Vector2(40.5, 54))); J.ui.rafraichir()
+	for x in 5: for y in 2: w().poser(V(3 + x, y), 2, "navet", w().t - 25 * x)
+	w().poser(V(1, 3), 0, "feu", 0); J.betes.append(Betes.nouvelle("korrigan", Vector2(V(4, 4)))); J.ui.rafraichir()
 	await photo("jour"); var a := trouver("arbre"); pres(a); outil("epee"); await frapper(1); await att(.15); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://arbre.png")
-	J.moi.p = Vector2(36.5, 51.5); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac")
+	J.moi.p = Monde.centre(w().entrees[0]) + Vector2(0, 2); await photo("entree"); J._utiliser(w().entrees[0]); await att(.7); await photo("donjon"); J.moi.p = Monde.centre(w().plan(0).coffre) + Vector2(0, 2); J.P.image = 1; J._qualite(); await photo("coffre"); J.ui.ouvrir_carte(); await att(4); await photo("carte"); J.ui.panneau.visible = false
+	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
+	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac")
 	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func doigt(i: int, p: Vector2, bas: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.pressed = bas; e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()
 func glisse(i: int, p: Vector2, r := Vector2.ZERO) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.relative = root.get_screen_transform().basis_xform(r); e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()

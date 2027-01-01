@@ -40,6 +40,8 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float) -> Dictionary:
 	var s := fmod(w.t, Donnees.JOUR); var i := 0
 	while i < AMB.size() - 2 and AMB[i + 1][0] <= s: i += 1
 	var A: Array = AMB[i]; var B: Array = AMB[i + 1]; var k: float = (s - A[0]) / (B[0] - A[0]); var M := meteo(w)
+	if Monde.sous_terre(Vector2(c.x, c.z)): return _dessous()
+	soleil.visible = true; appoint.light_energy = .12
 	_couv = lerpf(_couv, [0.0, .4, .72, .95][M], minf(1, dt * .5)); etat.pluie = lerpf(etat.pluie, [0.0, 0.0, .5, .85][M], minf(1, dt * .6)); etat.vent = lerpf(etat.vent, [.05, .08, .1, .26][M], minf(1, dt * .6))
 	etat.couvert = _couv; etat.eclair = false
 	if M == 3 and etat.pluie > .5:
@@ -65,4 +67,10 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float) -> Dictionary:
 		for j in 16: var e := .7 + Monde.h(j, 3) * .9; _nuages.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * e), Vector3(c.x + fmod(Monde.h(j, 1) * 160 + t * (1 + etat.vent * 12), 160) - 80, 15 + Monde.h(j, 2) * 9, c.z + Monde.h(j, 4) * 160 - 80)))
 		_mn.albedo_color = bas.lerp(Color.WHITE, .55 * (1 - _couv * .6))
 	_pluie.visible = etat.pluie > .03; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
+	return etat
+## Sous terre : ni soleil ni pluie, une pénombre violette et la lanterne du joueur
+func _dessous() -> Dictionary:
+	_couv = 0.0; etat.merge({"nuit": 1.0, "vent": 0.0, "pluie": 0.0, "eclair": false, "couvert": 0.0}, true)
+	soleil.visible = false; appoint.light_energy = .3; _dome.visible = false; _nuages.visible = false; _pluie.visible = false; var n := Color("1b1430")
+	env.ambient_light_color = Color("9a8fd0"); env.ambient_light_energy = .62; env.background_color = n; env.fog_light_color = n; env.fog_depth_begin = 62; env.fog_depth_end = 130
 	return etat
