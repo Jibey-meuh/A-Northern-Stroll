@@ -10,7 +10,7 @@ var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
 var _recharge := 0.0; var _sort := 0.0; var _son_pose := 0.0; var _garde := 0.0; var _en_main := 0; var _en_main_t := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
-var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO; var _repos := 0.0; var _renverses := {}
+var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO; var _repos := 0.0; var _renverses := {}; var _repete := false; var _troupeau := 0.0; var _cri := 5.0
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false); _lire(); Langue.choisir(P.fr); add_child(rendu); add_child(son); reseau.name = "Reseau"; add_child(reseau); add_child(ui); ui.preparer(self); _reglages(); ui.rafraichir()
@@ -119,10 +119,11 @@ func fabriquer(r: Dictionary) -> void:
 ## Potion ou pierre, depuis le sac
 func utiliser_objet(k: String) -> void:
 	if moi.ko or not peut({k: 1}): return
-	if k == "potion" and moi.pv >= 10: ui.panneau.visible = false; ui.dire("Tu es déjà en pleine forme.", 1.5); return
+	if k != "retour" and moi.pv >= 10: ui.panneau.visible = false; ui.dire("Tu es déjà en pleine forme.", 1.5); return
 	payer({k: 1}); ui.panneau.visible = false; ui.rafraichir()
 	match k:
 		"potion": moi.pv = 10; son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1); ui.dire("Tous tes cœurs sont revenus.", 1.5)
+		"oeuf", "lait": moi.pv = mini(10, moi.pv + Donnees.SOINS[k]); son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1)
 		"retour": _voyager(chez_moi()); rendu.poussiere("magie", moi.p, .6); ui.dire("Te revoilà à la maison.", 1.5)
 	sauver()
 ## Là où le joueur se réveille : son lit dans son propre monde, sinon le village
@@ -218,6 +219,9 @@ func agir() -> void:
 	elif Donnees.TOOLS[outil].id == "baton": _ensorceler()
 	else: batir_en(devant())
 func _trancher() -> void:
+	if not _repete and not betes.any(func(m): return m.p.distance_to(moi.p) < 2.2):   # un nouvel appui, sans monstre tout près : s'occuper d'un animal passe avant le décor, s'il est plus proche
+		var g := devant(.7); var an := animal_vise(g, .95); var dc = _viser(g)
+		if an and (dc == null or Monde.centre(dc).distance_to(g) > an.p.distance_to(g)): soigner(an); return
 	var f := devant(.7); var dmg: int = Donnees.EPEES[clampi(P.epee, 0, 2)]; var touche := false; var fort := dmg * (2 if chance("epeiste", .05) else 1)
 	for m in betes.duplicate():
 		if m.p.distance_to(f) >= m.def().r + .85 or w.separe(moi.p, m.p): continue
@@ -229,6 +233,78 @@ func _toucher_bete(m: Betes.Bete, dmg: int, d: Vector2, fort := false) -> void:
 	m.flash = .22; ui.flotter("-%d" % dmg + (" !" if fort else ""), m.p, Color("ff9a4c") if fort else Color("ffe08a")); pratiquer("epeiste", 1.5)
 	if reseau.hote(): frapper(m.id, dmg, d)
 	else: reseau.envoyer("frappe", [m.id, dmg, d], 1)
+# ---------- animaux ----------
+## Animal le plus proche d'un point, ou null
+func animal_vise(f: Vector2, l: float) -> Animaux.Animal:
+	var r: Animaux.Animal = null
+	for m in w.animaux: var d: float = m.p.distance_to(f) - m.def().r; if d < l and not w.separe(moi.p, m.p): l = d; r = m
+	return r
+## Un seul geste : ramasser ce qu'il donne, sinon le nourrir, sinon ouvrir sa fiche
+func soigner(m: Animaux.Animal) -> void:
+	_agir = -1; _recharge = .3; moi.coup = 1.0; moi.nb += 1; moi.a = atan2(m.p.x - moi.p.x, m.p.y - moi.p.y); var M := m.def()
+	if m.pret(w.t): demander(m.id, "prendre")
+	elif m.faim(w.t) and peut({M.aime: 1}): offrir(m)
+	elif m.ami(): ui.ouvrir_animal(m)
+	elif m.s == 3: ui.dire("Il mange… Encore un peu de patience.", 1.5)
+	else: ui.dire(tr("%s sauvage. Sa nourriture préférée : %s.") % [tr(M.n), tr(Donnees.ITEMS[M.aime]).to_lower()], 2.5)
+func offrir(m: Animaux.Animal) -> void:
+	var k: String = m.def().aime; if not m.faim(w.t) or not peut({k: 1}): return
+	payer({k: 1}); ui.rafraichir(); pratiquer("fermier", 1); demander(m.id, "nourrir")
+## Passe par l'hôte, qui décide. quoi : nourrir, prendre, caresser, suivre, rester, nommer, liberer
+func demander(id: int, quoi: String, arg := "") -> void:
+	if reseau.hote(): _soigner(id, quoi, arg, moi.id)
+	else: reseau.envoyer("soin", [id, quoi, arg], 1)
+func _soigner(id: int, quoi: String, arg: String, de: int) -> void:
+	var m := Animaux.trouver(w, id); if not m: return
+	match quoi:
+		"nourrir":
+			var r := Animaux.nourrir(w, m); if r == "": _animal_dit(m, "non"); _merci(de, ["rendu", m.def().aime]); return
+			_animal_dit(m, "miam"); if r in ["ami", "petit", "confiance"]: _merci(de, [r, m.k])
+			if r == "petit": var b: Animaux.Animal = w.animaux[-1]; _fiche(b); _animal_dit(b, "coeur")
+		"prendre":
+			if not m.pret(w.t): return
+			var D: Array = m.def().donne; var n := randi_range(D[1], D[2]) * (2 if w.enclos(m.p) else 1); m.repas = -1.0; m.saut = .5; _animal_dit(m, "coeur"); _merci(de, ["produit", m.k, n, m.p])
+		"caresser": _animal_dit(m, "coeur")
+		"suivre", "rester": if m.ami(): m.suit = de if quoi == "suivre" else 0; m.base = m.p; _animal_dit(m, "coeur")
+		"nommer": if m.ami() and arg.strip_edges(): m.nom = arg.strip_edges().left(14)
+		"liberer": if m.ami(): m.prive = 0; m.nom = ""; m.suit = 0; m.repas = -1.0
+	_fiche(m)
+func _fiche(m: Animaux.Animal) -> void: if autres: reseau.envoyer("animal", m.fiche())
+## Petit signe de l'animal, vu et entendu par tous : miam, coeur, non, saute
+func _animal_dit(m: Animaux.Animal, quoi: String) -> void:
+	if autres: reseau.envoyer("signe", [m.id, quoi])
+	_signe(m, quoi)
+func _signe(m: Animaux.Animal, quoi: String) -> void:
+	var loin: float = moi.p.distance_to(m.p); if loin > 16: return
+	match quoi:
+		"miam": son.jouer("croque", 1, loin); get_tree().create_timer(.18).timeout.connect(son.jouer.bind("croque", 1.1, loin)); rendu.poussiere("coeurs", m.p, .9); m.saut = .5
+		"coeur": crier(m); rendu.poussiere("coeurs", m.p, .9); m.saut = .5
+		"saute": rendu.poussiere("poussiere", m.p, .2)
+		"non": crier(m)
+func crier(m: Animaux.Animal) -> void: son.crier(m.k, 1.55 - .55 * m.age(w.t), moi.p.distance_to(m.p))
+## Réponse de l'hôte à celui qui s'est occupé de l'animal
+func _merci(de: int, d: Array) -> void:
+	if de == moi.id: _remercier(d)
+	else: reseau.envoyer("merci", d, de)
+func _remercier(d: Array) -> void:
+	match d[0]:
+		"rendu": P.inv[d[1]] = P.inv.get(d[1], 0) + 1; ui.rafraichir()
+		"confiance": ui.dire("Il te fait un peu plus confiance. Donne-lui encore à manger.", 2)
+		"ami": compter("ami"); pratiquer("fermier", 5); son.jouer("quete"); ui.dire("Il est à toi ! Touche-le pour lui donner un nom ou lui demander de te suivre.", 4)
+		"petit": compter("petit"); pratiquer("fermier", 5); son.jouer("victoire"); ui.dire("Un petit est né !", 3)
+		"produit": gagner(Donnees.ANIMAUX[d[1]].donne[0], d[2], d[3]); pratiquer("fermier", 2); compter("produit")
+## Hôte : fait vivre les animaux et applique ce qu'ils font
+func _paitre(dt: float) -> void:
+	var J := [moi] + autres.values()
+	for f in Animaux.simuler(w, J, betes, dt):
+		match f[0]:
+			"broute": poser(f[2], w.sol(f[2]), "tonte", w.t); f[1].repas = w.t; _fiche(f[1])
+			"saute": _animal_dit(f[1], "saute")
+			"mord": f[1].saut = .5; son.jouer("jappe", 1.2, moi.p.distance_to(f[1].p)); frapper(f[2].id, f[1].def().croc, (f[2].p - f[1].p).normalized() * .4)
+	_troupeau -= dt
+	if autres and _troupeau < 0:
+		_troupeau = .2; var T := PackedFloat32Array(); for m in w.animaux: T.append_array([m.id, m.p.x, m.p.y, m.a, m.s])
+		reseau.envoyer("troupeau", T)
 ## Case du décor la plus proche du point visé, parmi celles qui réagissent, ou null
 func _viser(f: Vector2):
 	var best = null; var bd := 1.06; var c0 := Monde.case_de(f)
@@ -555,6 +631,7 @@ func _toucher(e: Vector2) -> void:
 	var p = rendu.sous_doigt(e); if p == null or moi.ko: return
 	if moi.roule > 0 or moi.fonce > 0: return
 	var d: Vector2 = p - moi.p; moi.a = atan2(d.x, d.y)
+	var an := animal_vise(p, .8); if an and not moi.forme and an.p.distance_to(moi.p) < 2.6: soigner(an); return
 	if Donnees.TOOLS[outil].id in ["epee", "baton"] or moi.forme: agir()
 	elif _recharge <= 0: _recharge = .2; moi.coup = 1.0; moi.nb += 1; batir_en(p, true)
 
@@ -580,7 +657,9 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 	match sujet:   # tout ce qui vient du réseau est vérifié avant usage
 		"bonjour":
 			if not reseau.hote(): return
-			if d == Reseau.VERSION: reseau.envoyer("monde", var_to_bytes(w.exporter()).compress(FileAccess.COMPRESSION_DEFLATE), de)
+			if d == Reseau.VERSION:
+				reseau.envoyer("monde", var_to_bytes(w.exporter()).compress(FileAccess.COMPRESSION_DEFLATE), de)
+				for m in w.animaux: if not m.ami(): reseau.envoyer("animal", m.fiche(), de)
 			else: reseau.envoyer("refus", 0, de)
 		"refus": if de == 1: reseau.quitter(); _coupe("Vos versions du jeu sont différentes. Mettez le jeu à jour.")
 		"monde":
@@ -595,6 +674,21 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 		"sort": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 12: rendu.trait_magique(d[0], d[1]); son.jouer("sort", 1, moi.p.distance_to(d[0]))
 		"frappe": if reseau.hote() and d is Array and d.size() == 3 and d[0] is int and d[1] is int and d[2] is Vector2: frapper(d[0], d[1], d[2])
 		"butin": if de == 1 and d is Array and d.size() == 2 and Donnees.MOBS.has(d[0]) and d[1] is Vector2: _butin(d[0], d[1])
+		"soin": if reseau.hote() and d is Array and d.size() == 3 and d[0] is int and d[1] is String and d[2] is String: _soigner(d[0], d[1], d[2], de)
+		"animal":
+			if de != 1: return
+			var m := Animaux.lire(d); var v := Animaux.trouver(w, m.id) if m else null
+			if v: for x in ["k", "nom", "prive", "ne", "repas", "petit", "suit", "base"]: v.set(x, m.get(x))
+			elif m: w.animaux.append(m)
+		"signe": if de == 1 and d is Array and d.size() == 2 and d[0] is int and d[1] is String: var m := Animaux.trouver(w, d[0]); if m: _signe(m, d[1])
+		"merci": if de == 1 and d is Array and ((d.size() == 2 and d[0] in ["rendu", "confiance", "ami", "petit"] and d[1] is String and (d[0] != "rendu" or Donnees.ITEMS.has(d[1]))) or (d.size() == 4 and d[0] == "produit" and Donnees.ANIMAUX.has(d[1]) and d[2] is int and d[2] > 0 and d[2] < 20 and d[3] is Vector2)): _remercier(d)
+		"troupeau":
+			if de != 1 or not d is PackedFloat32Array or d.size() % 5: return
+			var vus := {}
+			for i in range(0, d.size(), 5): vus[int(d[i])] = i
+			for i in range(w.animaux.size() - 1, -1, -1):
+				var m := w.animaux[i]; if not vus.has(m.id): w.animaux.remove_at(i); continue
+				var n: int = vus[m.id]; var q := Vector2(d[n + 1], d[n + 2]); if q.is_finite() and is_finite(d[n + 3]): m.but = q; m.a = d[n + 3]; m.s = clampi(int(d[n + 4]), 0, 4)
 		"appel": if reseau.hote(): _appeler_boss()
 		"dodo": if reseau.hote(): _matin()
 		"etat": if d is Array and d.size() >= 12 and d[0] is String and d[1] is int and d[2] is Vector2 and d[9] is String and (d[9] == "" or Donnees.FORMES.has(d[9])) and d[10] is int: _etat(d, de)
@@ -618,6 +712,7 @@ func _etat(d: Array, de: int) -> void:
 		m.but = a[2]; m.hp = a[3]; m.maxi = maxi(1, a[4]); m.s = a[5]; m.a = a[6]; betes.append(m)
 func _synchro(dt: float) -> void:
 	for j in autres.values(): if j.has("but"): var d: float = j.p.distance_to(j.but); j.marche = d > .06; j.p = j.but if d > 6 else j.p.lerp(j.but, minf(1, dt * 11)); j.a = j.ba; j.coup = maxf(0, j.coup - dt * 3.4); j.roule = maxf(0, j.roule - dt)
+	if not reseau.hote(): for m in w.animaux: m.p = m.but if m.p.distance_to(m.but) > 6 else m.p.lerp(m.but, minf(1, dt * 7))
 	if not reseau.hote(): for m in betes: m.p = m.but if m.p.distance_to(m.but) > 6 else m.p.lerp(m.but, minf(1, dt * 11))
 	_envoi -= dt; if _envoi > 0: return
 	_envoi = .07; var e := [P.nom, P.c, moi.p, moi.a, moi.nb, moi.epee, moi.ko > 0, moi.touche, null, moi.forme, 1 if moi.roule > 0 else 2 if moi.fonce > 0 else 0, moi.equip]; if reseau.hote(): e[8] = [w.t, w.boss1, betes.map(func(m): return [m.id, m.k, m.p, m.hp, m.maxi, m.s, m.a])]
@@ -641,6 +736,7 @@ func objectif_atteint(q: int) -> bool:
 		12: return n.has("coffre")
 		13: return n.has("armurerie") and n.has("magie")
 		14: return n.has("toit") and n.has("escalier")
+		15: return n.has("ami")
 	return false
 
 # ---------- boucle ----------
@@ -655,8 +751,12 @@ func _process(dt: float) -> void:
 	elif actif: _marcher(dt)
 	if reseau.en_ligne() and actif: _synchro(dt)
 	if reseau.hote() and actif:
-		_spawn -= dt; if _spawn < 0: _spawn = 1.6; Betes.apparaitre(w, betes, joueurs())
-		betes.append_array(Betes.simuler(w, betes, joueurs(), dt))
+		_spawn -= dt; if _spawn < 0: _spawn = 1.6; Betes.apparaitre(w, betes, joueurs()); for m in Animaux.apparaitre(w, joueurs()): _fiche(m)
+		betes.append_array(Betes.simuler(w, betes, joueurs(), dt)); _paitre(dt)
+	for m in w.animaux: m.saut = maxf(0, m.saut - dt)
+	_cri -= dt
+	if actif and _cri < 0:   # de temps en temps, un animal proche donne de la voix
+		_cri = randf_range(5, 12); var L := w.animaux.filter(func(m): return m.s != 4 and m.p.distance_to(moi.p) < 10); if L: crier(L.pick_random())
 	for m in betes: if m.s == 3 and m.p.distance_to(moi.p) < m.def().r + .28 and not w.separe(m.p, moi.p): _blesser(m.def().dmg, m.p)
 	while actif and objectif_atteint(P.q):
 		P.q += 1; son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2)
@@ -684,4 +784,4 @@ func _marcher(dt: float) -> void:
 		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); var p0: Vector2 = moi.p; moi.p = w.bouger(p0, v * 3.7 * (1 + bonus("vite")) * (1 + .015 * niveau("coureur")) * (Donnees.FORMES[moi.forme].v if moi.forme else 1.0) * dt, .25)[0]; pratiquer("coureur", minf(.1, p0.distance_to(moi.p) * .1)); _fouler(v.x)
 	moi.p = w.suivre_niveau(moi.p)
 	if moi.rec != Vector2.ZERO: moi.p = w.bouger(moi.p, moi.rec * dt, .25)[0]; moi.rec *= pow(.0001, dt); if moi.rec.length() < .3: moi.rec = Vector2.ZERO
-	if _agir >= 0: agir()
+	if _agir >= 0: _repete = true; agir(); _repete = false

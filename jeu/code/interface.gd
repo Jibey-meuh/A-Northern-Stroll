@@ -122,7 +122,16 @@ func _dessiner_calque() -> void:
 	var f := calque.get_theme_default_font(); var R: Rendu = jeu.rendu
 	for j in jeu.autres.values(): if Monde.au_sol(j.p).distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(j.p, 1.95), j.nom, Color.WHITE, 14)
 	for m in jeu.betes: if m.hp < m.maxi and not m.def().has("boss") and m.p.distance_to(jeu.moi.p) < Rendu.LOIN: var p := R.ecran(m.p, 1.7); calque.draw_rect(Rect2(p - Vector2(19, 4), Vector2(38, 7)), PRUNE); calque.draw_rect(Rect2(p - Vector2(17, 2), Vector2(34.0 * maxi(0, m.hp) / m.maxi, 3)), ROSE)
+	for m in w_animaux(): _bulle(f, R, m)
 	for a in textes: _ecrire(f, R.ecran(a.p, a.h), a.s, Color(a.c, minf(1, a.v * 2.5)), 15)
+func w_animaux() -> Array: return jeu.w.animaux.filter(func(m): return m.p.distance_to(jeu.moi.p) < 11)
+## Au-dessus d'un animal : ce qu'il a à donner, ou de tout près ce qu'il aime manger, sa confiance et son nom
+func _bulle(f: Font, R: Rendu, m: Animaux.Animal) -> void:
+	var M := m.def(); var pret := m.pret(jeu.w.t); var pres: bool = m.p.distance_to(jeu.moi.p) < 2.8; var p := R.ecran(m.p, 1.25 if m.k in ["vache", "mouton"] else 1.0)
+	if pres and m.ami(): _ecrire(f, p, m.nom, Color.WHITE, 13); p.y -= 16
+	if not pret and not (pres and m.faim(jeu.w.t)): return
+	p.y -= 14 + sin(R.t * 4 + m.id) * 2; calque.draw_circle(p, 15, Color(1, 1, 1, .95) if pret else Color(PRUNE, .85)); calque.draw_texture_rect(img[M.donne[0] if pret else M.aime], Rect2(p - Vector2(11, 11), Vector2(22, 22)), false)
+	if not m.ami(): for i in M.amis: calque.draw_circle(p + Vector2((i - (M.amis - 1) / 2.0) * 10, 20), 3.5, ROSE if i < m.prive else Color(PRUNE, .7))
 func _ecrire(f: Font, p: Vector2, s: String, c: Color, t: int) -> void: p -= Vector2(100, 0); calque.draw_string_outline(f, p, s, 1, 200, t, 6, Color(PRUNE, c.a)); calque.draw_string(f, p, s, 1, 200, t, c)
 
 # ---------- menus ----------
@@ -196,6 +205,21 @@ func ouvrir_etabli(k: String) -> void:
 		b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
+## Fiche d'un animal apprivoisé
+func ouvrir_animal(m: Animaux.Animal) -> void:
+	jeu._lacher(); var M := m.def(); var v := _panneau("animal"); var t: float = jeu.w.t; var id := m.id; var ferme := func(): panneau.visible = false
+	var n := LineEdit.new(); n.text = m.nom; n.max_length = 14; n.custom_minimum_size.y = 46; n.name = "nom"; v.add_child(n); n.text_submitted.connect(func(s): jeu.demander(id, "nommer", s))
+	n.focus_exited.connect(func(): if n.text != m.nom: jeu.demander(id, "nommer", n.text))
+	_texte(v, tr(M.n) + (tr(" · petit, il grandit") if m.age(t) < 1 else ""), 14, OR)
+	_texte(v, "Encore trop jeune pour donner quelque chose." if m.age(t) < 1 else tr("A faim. Aime : %s. Il broute aussi l’herbe tout seul.") % tr(Donnees.ITEMS[M.aime]).to_lower() if m.repas < 0 else tr("Bien nourri. Bientôt : %s.") % tr(Donnees.ITEMS[M.donne[0]]).to_lower(), 14)
+	if m.age(t) >= 1: _texte(v, "Dans un enclos fermé : il donne deux fois plus." if jeu.w.enclos(m.p) else "Dans un enclos fermé par des clôtures et un portillon, il donnerait deux fois plus. Deux adultes nourris côte à côte ont un petit.", 13, Color(1, 1, 1, .7))
+	if M.has("croc"): _texte(v, "Quand il te suit, il mord les monstres.", 13, Color(1, 1, 1, .7))
+	var suit: bool = m.suit == jeu.moi.id; _bouton(v, "Caresser", func(): ferme.call(); jeu.demander(id, "caresser")).name = "caresser"
+	_bouton(v, "Reste ici" if suit else "Suis-moi", func(): ferme.call(); jeu.demander(id, "rester" if suit else "suivre"), true).name = "suivre"
+	var b: Button = _bouton(v, "Rendre sa liberté", func(): pass, true); b.name = "liberer"; b.pressed.connect(func():
+		if b.has_meta("sur"): ferme.call(); jeu.demander(id, "liberer")
+		else: b.set_meta("sur", 1); b.text = "Touche encore pour le laisser partir")
+	_bouton(v, "Fermer", ferme, true)
 ## Menu Bâtir : toutes les pièces, rangées par rayon
 func ouvrir_batir() -> void:
 	var v := _panneau("batir"); _texte(v, "Bâtir", 20); _texte(v, "Choisis une pièce : elle se range dans la barre du bas. Retouche-la pour changer sa couleur.", 13, Color(1, 1, 1, .7))

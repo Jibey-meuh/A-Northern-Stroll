@@ -17,10 +17,13 @@ static func apparaitre(w: Monde, L: Array[Bete], joueurs: Array[Vector2]) -> voi
 	for i in range(L.size() - 1, -1, -1):
 		var loin := 60 if L[i].def().has("boss") else 20; if joueurs.all(func(j): return j.distance_to(L[i].p) > loin): L.remove_at(i)
 	var ou: Vector2 = joueurs.pick_random() if joueurs else Vector2.ZERO; var dessous := Monde.sous_terre(ou); var nuit := w.est_nuit() or dessous; var maxi := mini(40, joueurs.size() * (5 if nuit else 3))
-	if joueurs.is_empty() or L.size() >= maxi or L.any(func(m): return m.def().has("boss") and m.p.distance_to(ou) < 60): return
+	if not dessous and joueurs and L.filter(func(m): return m.def().has("fuit")).size() < mini(6, joueurs.size() * 2) and randf() < .2:   # du gibier, à part des monstres
+		var g: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(10, 13.5); var sorte := Donnees.MOBS.keys().filter(func(k): return Donnees.MOBS[k].has("fuit") and Donnees.MOBS[k].biome == w.biome(g))
+		if sorte and w.sol(Monde.case_de(g)) == 0 and w.libre(g, .25, true) and joueurs.all(func(j): return j.distance_to(g) > 8): L.append(nouvelle(sorte.pick_random(), g))
+	if joueurs.is_empty() or L.filter(func(m): return not m.def().has("fuit")).size() >= maxi or L.any(func(m): return m.def().has("boss") and m.p.distance_to(ou) < 60): return
 	var p: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(9.5, 13.5)
 	if w.solide(p, true) or Monde.plancher(w.sol(Monde.case_de(p))) or w.brut(Monde.case_de(p)) != "" or w.feu_proche(p, 7.2) != null or joueurs.any(func(j): return j.distance_to(p) < 8): return
-	var ok := Donnees.MOBS.keys().filter(func(k): var m = Donnees.MOBS[k]; return not m.has("boss") and m.biome == w.biome(p) and not (dessous and m.has("vole")) and (nuit or not m.has("nuit")))
+	var ok := Donnees.MOBS.keys().filter(func(k): var m = Donnees.MOBS[k]; return not m.has("boss") and not m.has("fuit") and m.biome == w.biome(p) and not (dessous and m.has("vole")) and (nuit or not m.has("nuit")))
 	if ok: L.append(nouvelle(ok.pick_random(), p))
 
 ## Renvoie les renforts appelés par le boss
@@ -36,6 +39,15 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 			if m.rec.length() < .3: m.rec = Vector2.ZERO
 		var feu = null if boss or m.s > 2 else w.feu_proche(m.p, 3.3)
 		if feu != null: _va(w, m, (m.p - feu).normalized(), M.v, vole, dt); m.s = 0; continue
+		if M.has("fuit"):   # 1 se sauve, 5 reprend son souffle
+			match m.s:
+				0, 2, 3:
+					if m.c <= 0: m.c = randf_range(1, 3); m.d = Vector2.ZERO if randf() < .5 else Vector2.from_angle(randf() * TAU) * .25
+					_va(w, m, m.d, M.v, false, dt); if dist < M.vue: m.s = 1; m.c = 1.6; m.d = Vector2.ZERO
+				1: if not _va(w, m, -u.rotated(sin(m.id * 7.0 + m.c * 4) * .4 + m.d.x), M.v, false, dt): m.d.x += dt * (9 if m.id % 2 else -9)   # contre un obstacle, il tourne
+			if m.s in [1, 4] and m.c <= 0: m.c = .9 if m.s == 1 else 1.4; m.s = 5 if m.s == 1 else 1; m.d = Vector2.ZERO
+			elif m.s == 5 and m.c <= 0: m.s = 0
+			continue
 		match m.s:
 			0:
 				if m.c <= 0: m.c = randf_range(1, 3); m.d = Vector2.ZERO if randf() < .4 else Vector2.from_angle(randf() * TAU) * .4
