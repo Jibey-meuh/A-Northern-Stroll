@@ -1,16 +1,18 @@
 class_name Monde extends RefCounted
 ## LE MONDE : fabriqué par morceaux (blocs de 16 x 16 cases) à partir d'une graine, plus la liste des modifications.
 ## Seules la graine et les modifications sont sauvées et envoyées aux copains. La graine s'écrit en trois mots (codes.gd).
-## Sols : 0 herbe, 1 eau, 2 labour, 3 chemin, 4 plancher, 5 dalle de donjon, 6 vide, 16 et plus : plancher de matière m sous un tapis p, 16 + m + 4p (p = 0 : sans tapis).
+## Sols : 0 herbe, 1 eau, 2 labour, 3 chemin, 4 plancher, 5 dalle de donjon, 6 vide, 7 glace, 16 et plus : plancher de matière m sous un tapis p, 16 + m + 4p (p = 0 : sans tapis).
 ## Étages : la case au-dessus de c est c + (0, HAUT). Tout le reste (collisions, sauvegarde, réseau) marche donc pareil à chaque niveau ; au_sol() et niveau() font la traduction.
 ## Génération : ni sin() ni cos(), pour que tous les appareils fabriquent exactement le même monde. La changer change tous les mondes déjà partagés.
 
 const B := 16
 const TAILLE := 1024        ## largeur de l'île en cases
+const NORD := 512           ## l'île des Monts gelés va de y = -NORD à 0, au nord de la grande île
+const PLAFOND := 1088       ## au-delà de ce y commencent les étages (la case la plus au nord, montée d'un étage, arrive en HAUT - NORD)
 const DX := 1280            ## les donjons sont rangés au-delà de la mer, un tous les DPAS cases
 const DPAS := 128
 const DCOTE := 64
-const NB_DONJONS := 10      ## 0 à 3 : prairie, 4 à 7 : mines du nord, 8 et 9 : marais
+const NB_DONJONS := 12      ## 0 à 3 : prairie, 4 à 7 : mines du nord, 8 et 9 : marais, 10 et 11 : monts
 const HAUT := 2048          ## écart en y entre deux niveaux d'une maison (multiple de B)
 const DESSUS := Vector2i(0, HAUT)
 const BORD_H := Vector2i(4096, 0)    ## bord nord de la case c : c + BORD_H. Murs, fenêtres et portes y sont rangés, entre deux cases
@@ -28,6 +30,9 @@ var vaincus := {}          ## boss vaincus après le premier : nom -> true
 var rune := Vector2i.ZERO   ## pierre runique, où dort le Roi des Aulnes
 var isba := Vector2i.ZERO   ## maison à pattes de poule, au cœur du marais
 var porte2 := Vector2i.ZERO ## passage de la Forêt-Noire au marais
+var ygg := Vector2i.ZERO    ## racine d'Yggdrasil, au cœur des Monts gelés
+var quais: Array[Vector2i] = []   ## les deux drakkars : au nord du marais, puis au sud des monts
+var route_nord := 0         ## à partir de ce numéro, les chemins sont dans les Monts gelés
 var secs := {}              ## blocs du marais sans étangs : on y avait bâti avant la 0.11
 var habite := false         ## quelqu'un vivait déjà dans le marais avant la 0.11 : il reste ouvert
 var nage := false           ## vrai pendant le pas d'un joueur qui sait nager (forme de grenouille)
@@ -69,13 +74,13 @@ func _init(g := 1) -> void:
 			c = Vector2i(x, _de(n, f + 50, 900) if i < 4 else _de(n, 110, f - 50))
 			if terre(c) and terre(c + Vector2i(0, 9)) and terre(c - Vector2i(0, 9)) and centre(c).distance_to(depart) > 80 and entrees.all(func(e): return Vector2(e - c).length() > 90): break
 		entrees.append(c)
-	_tracer_marais(v)
+	_tracer_marais(v); _tracer_monts()
 	for e in entrees: clairs.append([centre(e), 4.0, 8.0])
 	_chemin(v, v + Vector2i(0, 8 - v.y + rune.y), 1); _chemin(v, autel + Vector2i(-cote * 4, 0), 2); _chemin(v, entrees[0] + Vector2i(0, 2), 3)
 	# chaque donjon est relié au lieu déjà relié le plus proche de son biome : on peut donc toujours y aller à pied
 	var nord := Vector2i(porte2.x, front2(porte2.x) - 6); _chemin(rune + Vector2i(2, -2), nord, 20); _chemin(nord, isba + Vector2i(0, 3), 21)
 	var relies := [[v, autel + Vector2i(0, 3), entrees[0] + Vector2i(0, 2)], [rune + Vector2i(0, 2)], [nord, isba + Vector2i(0, 3)]]
-	for i in range(1, NB_DONJONS):
+	for i in range(1, 10):
 		var e := entrees[i] + Vector2i(0, 2); var L: Array = relies[biome(centre(e))]; var pres: Vector2i = L[0]
 		for q in L: if Vector2(q - e).length() < Vector2(pres - e).length(): pres = q
 		_chemin(pres, e, 3 + i); L.append(e)
@@ -92,6 +97,23 @@ func _init(g := 1) -> void:
 	for e in entrees: _imposes[e] = [0, "entree"]
 	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
 	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
+	_relier_monts()
+## Les Monts gelés sont une autre île, au nord de la mer (y négatif) : rien ne change donc sur la grande île, sauf le chemin du drakkar
+func _tracer_monts() -> void:
+	var a := Vector2i(isba.x, isba.y - 12); while a.y > 5 and not _au_large(a): a.y -= 1
+	var b := Vector2i(512 + _de(5000, -50, 50), -24); while b.y > -120 and not range(1, 5).all(func(i): return not _mer_nord(b.x, b.y - i, bruit(b.x / 64.0, (b.y - i) / 64.0, graine + 11), bruit(b.x / 16.0, (b.y - i) / 16.0, graine + 12))): b.y -= 1
+	quais = [a, b]; ygg = Vector2i(512 + _de(5001, -60, 60), -335 + _de(5002, -15, 15))
+	for i in 2: entrees.append(Vector2i(512 + (1 if i else -1) * _de(5003 + i, 125, 200), -250 + _de(5005 + i, -55, 45)))
+	clairs.append([centre(ygg), 8.5, 11.0]); clairs.append([centre(b - Vector2i(0, 7)), 4.0, 5.0])
+func _au_large(c: Vector2i) -> bool: return range(3).all(func(i): return _mer(c.x, c.y - i, bruit(c.x / 64.0, (c.y - i) / 64.0, graine + 11), bruit(c.x / 16.0, (c.y - i) / 16.0, graine + 12)))
+func _relier_monts() -> void:
+	_chemin(isba + Vector2i(4, -5), quais[0] + Vector2i(0, 1), 29); route_nord = routes.size(); var q := quais[1] - Vector2i(0, 2); var pied := ygg + Vector2i(0, 3)
+	_chemin(q, pied, 30); for i in 2: var e := entrees[10 + i] + Vector2i(0, 2); _chemin(q if Vector2(q - e).length() < Vector2(pied - e).length() else pied, e, 31 + i)
+	for i in range(route_nord, routes.size()):   # des cairns le long des chemins, pour ne pas se perdre dans la neige
+		var L := routes[i]; for k in range(20, L.size() - 12, 36): var n := (L[k + 1] - L[k - 1]).orthogonal().normalized() * (4.5 if k % 72 == 20 else -4.5); _decor(Vector2i((L[k] + n).round()), "cairn")
+	for c in quais: for y in range(-4, 1) if c == quais[0] else range(0, 5): for x in range(-4, 5): _imposes[c + Vector2i(x, y)] = [1, "" if y or absi(x) > 1 else "drakkar_bord" if x else "drakkar"]
+	for e in entrees: _imposes[e] = [0, "entree"]
+	for y in range(-1, 2): for x in range(-1, 2): _imposes[ygg + Vector2i(x, y)] = [0, "ygg_bord" if x or y else "ygg"]
 ## Le marais, tout au nord : sa frontière passe loin des mines, et en laisse au moins une dans la forêt. Puis l'isba et les deux kourganes
 func _tracer_marais(v: Vector2i) -> void:
 	var base := 260; var note := -1e9; var ys := range(4, 8).map(func(i): return entrees[i].y)
@@ -152,18 +174,21 @@ func _chemin(a: Vector2i, b: Vector2i, s: int) -> void:
 
 func front(x: int) -> int: return _front[clampi(x, 0, TAILLE - 1)]   ## frontière de la Forêt-Noire, au nord
 func front2(x: int) -> int: return _front2[clampi(x, 0, TAILLE - 1)]   ## frontière du Marais slave, plus au nord encore
+func monts_ouverts() -> bool: return vaincus.has("yaga")
+static func _mer_nord(x: int, y: int, g64: float, g16: float) -> bool: return y > -10 or y < 10 - NORD or Vector2((x - 512) / 360.0, (y + 260) / 200.0).length() > .9 + (g64 - .5) * .3 + (g16 - .5) * .08
 func marais_ouvert() -> bool: return habite or vaincus.has("roi")
 static func _mer(x: int, y: int, g64: float, g16: float) -> bool: return mini(mini(x, y), TAILLE - 1 - maxi(x, y)) < 6 or Vector2(x - 512, y - 512).length() / 512 > .74 + (g64 - .5) * .42 + (g16 - .5) * .07
 ## Terre ou eau, sans fabriquer le bloc (pour la carte et le choix des lieux)
-func terre(c: Vector2i) -> bool: return not (bruit(c.x / 32.0, c.y / 32.0, graine + 13) < .15 or _mer(c.x, c.y, bruit(c.x / 64.0, c.y / 64.0, graine + 11), bruit(c.x / 16.0, c.y / 16.0, graine + 12)))
+func terre(c: Vector2i) -> bool: return not _mer_nord(c.x, c.y, bruit(c.x / 64.0, c.y / 64.0, graine + 11), bruit(c.x / 16.0, c.y / 16.0, graine + 12)) if c.y < 0 else not (bruit(c.x / 32.0, c.y / 32.0, graine + 13) < .15 or _mer(c.x, c.y, bruit(c.x / 64.0, c.y / 64.0, graine + 11), bruit(c.x / 16.0, c.y / 16.0, graine + 12)))
 
 static func bloc_de(c: Vector2i) -> Vector2i: return Vector2i(c.x >> 4, c.y >> 4)
 func _bloc(k: Vector2i) -> Bloc:
 	var b: Bloc = _blocs.get(k); if b: return b
 	if _blocs.size() > 220: for vieux in _blocs.keys().slice(0, 90): _blocs.erase(vieux)   # les blocs quittés depuis longtemps se refabriquent au besoin
 	b = Bloc.new(); b.s.resize(B * B); b.o.resize(B * B); b.d.resize(B * B)
-	if k.y >= HAUT / B or k.x >= BORD_H.x / B: b.s.fill(6)
+	if k.y >= PLAFOND / B or k.x >= BORD_H.x / B: b.s.fill(6)
 	elif k.x >= (DX - DPAS / 2) >> 4: _bloc_donjon(k, b)
+	elif k.y < 0: _bloc_monts(k, b)
 	else: _bloc_ile(k, b)
 	if modifs:
 		for i in B * B:
@@ -204,6 +229,29 @@ func _case_marais(b: Bloc, i: int, r: float, creux: float, g16: float, net: bool
 	elif r > .975: b.o[i] = "rocher"
 	elif r > .93: b.o[i] = "herbe"
 	elif r > .895: b.o[i] = "canneberge" if r > .905 else "champi"
+
+## Monts gelés : neige, lacs pris par la glace, pics, épicéas et bouleaux, cristaux de givre, plaquebières
+func _bloc_monts(k: Vector2i, b: Bloc) -> void:
+	if k.x < 0 or k.x >= TAILLE / B or k.y < -NORD / B: b.s.fill(1); return
+	var g64 := grille(k, 64, graine + 11); var g16 := grille(k, 16, graine + 12); var g32 := grille(k, 32, graine + 13); var g8 := grille(k, 8, graine + 7); var bois := grille(k, 32, graine + 14)
+	var mil := Vector2(k * B) + Vector2(8, 8); var pres := clairs.filter(func(l): return l[0].distance_to(mil) < 12 + l[2])
+	for x in B:
+		var gx := k.x * B + x
+		for y in B:
+			var gy := k.y * B + y; var j := y * 17 + x; var i := y * B + x; var sec := false; var net := false
+			for l in pres: var dist: float = l[0].distance_to(Vector2(gx + .5, gy + .5)); if dist < l[2]: sec = true; net = net or dist < l[1]
+			var v = _imposes.get(Vector2i(gx, gy)); if v and v[0] >= 0: b.s[i] = v[0]; b.o[i] = v[1]; continue
+			if not sec and not v and _mer_nord(gx, gy, g64[j], g16[j]): b.s[i] = 1; continue
+			var r := h(gx, gy, graine)
+			if g32[j] + (g8[j] - .5) * .12 < .24 and not sec and not v: b.s[i] = 7; b.o[i] = "cristal" if r > .988 else ""; continue
+			if net: b.o[i] = "herbe" if r > .96 else "plaquebiere" if r > .945 else ""; continue
+			if r < .14 and g32[j] > .68 and not v: b.o[i] = "pic"
+			elif r < (.03 + g8[j] * .24) * (.25 + bois[j]): b.o[i] = "bouleau" if g16[j] > .62 else "epicea"
+			elif r > .982: b.o[i] = "rocher"
+			elif r > .966: b.o[i] = "cristal"
+			elif r > .94: b.o[i] = "herbe"
+			elif r > .918: b.o[i] = "plaquebiere"
+			elif r > .9176: b.o[i] = "bonhomme"
 
 # ---------- donjons ----------
 static func sous_terre(p: Vector2) -> bool: return p.x >= DX - DPAS / 2.0
@@ -276,16 +324,16 @@ func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 		if o == "socle": socles[c - SOCLE] = clampf(d, -.1, 4)
 		else: socles.erase(c - SOCLE)
 	elif c.x >= BORD_H.x: _ranger(aretes, c, o != "")
-	elif c.y >= HAUT: _ranger(hauts, c, o != "" or s != 6)
+	elif c.y >= PLAFOND: _ranger(hauts, c, o != "" or s != 6)
 static func _ranger(D: Dictionary, c: Vector2i, plein: bool) -> void:
 	var k := bloc_de(au_sol_c(c))
 	if plein: D.get_or_add(k, {})[c] = true
 	elif D.has(k): D[k].erase(c); if D[k].is_empty(): D.erase(k)
 
 # ---------- niveaux et constructions ----------
-static func niveau(p: Vector2) -> int: return clampi(floori(p.y / HAUT), 0, Donnees.ETAGES + 1)
+static func niveau(p: Vector2) -> int: return clampi(floori((p.y + HAUT - PLAFOND) / HAUT), 0, Donnees.ETAGES + 1)
 static func au_sol(p: Vector2) -> Vector2: return Vector2(p.x, p.y - niveau(p) * HAUT)
-static func niveau_c(c: Vector2i) -> int: return clampi(c.y >> 11, 0, Donnees.ETAGES + 1)
+static func niveau_c(c: Vector2i) -> int: return clampi((c.y + HAUT - PLAFOND) >> 11, 0, Donnees.ETAGES + 1)
 static func au_sol_c(c: Vector2i) -> Vector2i: return Vector2i(c.x & 4095 if c.x >= BORD_H.x else c.x, c.y - niveau_c(c) * HAUT)
 static func plancher(s: int) -> bool: return s == 4 or s >= 16
 static func matiere(s: int) -> int: return s & 3 if s >= 16 else 0
@@ -376,14 +424,15 @@ func suivre_niveau(p: Vector2) -> Vector2:
 static func case_de(p: Vector2) -> Vector2i: return Vector2i(floori(p.x), floori(p.y))
 static func centre(c: Vector2i) -> Vector2: return Vector2(c) + Vector2(.5, .5)
 func biome(p: Vector2) -> int:
-	p = au_sol(p); if sous_terre(p): return num_donjon(p) / 4
+	p = au_sol(p); if sous_terre(p): return 3 if num_donjon(p) >= 10 else num_donjon(p) / 4
+	if p.y < 0: return 3
 	return 0 if p.y >= front(floori(p.x)) else 1 if p.y >= front2(floori(p.x)) else 2
 ## Nom du lieu, pour l'affichage
 func lieu(p: Vector2) -> String: return (Donnees.DONJONS if sous_terre(p) else Donnees.BIOMES)[biome(p)]
 
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
-	if s == 1: return bete or not nage or mini(c.x, c.y) < 8 or maxi(c.x, c.y) > TAILLE - 8
+	if s == 1: return bete or not nage or c.x < 8 or maxi(c.x, c.y) > TAILLE - 8 or absi(c.y) < 8 or c.y < 8 - NORD
 	var k := objet(c)
 	if k == "escalier" or k == "tremie":   # deux rampes sur les côtés ; fermé derrière en bas, devant en haut
 		var m := _marches(p); return bete or m.y > .36 or (m.x > .8 if k == "escalier" else m.x < .12)
@@ -445,4 +494,4 @@ func noter_vaincus(L) -> bool:
 ## Numéro du donjon dont c'est le coffre, ou -1
 func donjon_du_coffre(c: Vector2i) -> int: var i := num_donjon(centre(c)); return i if sous_terre(centre(c)) and plan(i).coffre == c else -1
 const VIEUX_DEPART := Vector2i(36, 50)
-static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and ((v[0] >= 0 and v[0] <= 6) or (v[0] >= 16 and v[0] < 44)) and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int) and is_finite(v[2])
+static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and ((v[0] >= 0 and v[0] <= 7) or (v[0] >= 16 and v[0] < 44)) and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int) and is_finite(v[2])

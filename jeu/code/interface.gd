@@ -33,7 +33,7 @@ func _touche(parent: Control, s: Vector2, a: Callable) -> Touche: var b := Touch
 static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.content_margin_left = m + 2; s.content_margin_right = m + 2; s.content_margin_top = m - 2; s.content_margin_bottom = m - 2; return s
 
 func preparer(j: Node) -> void:
-	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
+	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "epee3": "epee3", "houe": "i_houe", "marteau": "i_marteau"}
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k)
 	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.PAROIS else Donnees.modele(o.id, 0)
 	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
@@ -386,4 +386,4 @@ func ouvrir_carte() -> void:
 		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
 	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Vert d’eau : Yggdrasil. Rouge : drakkars. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
