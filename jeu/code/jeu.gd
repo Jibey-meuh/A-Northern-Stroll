@@ -5,7 +5,7 @@ const FICHIER := "user://northern_stroll.save"
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "fr": false, "image": 3}
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3}
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0}
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
 var _recharge := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
@@ -55,7 +55,7 @@ func _notification(n: int) -> void:
 		if ui.panneau.visible: ui.panneau.visible = false; if not actif: ui.fermer_mondes()
 		elif actif: ui.ouvrir_sac()
 		else: get_tree().quit()
-func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; Langue.choisir(P.fr); _qualite()
+func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite()
 func _qualite() -> void:
 	P.image = clampi(P.image, 0, 3); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_2X if P.image == 3 else Viewport.MSAA_DISABLED; v.scaling_3d_scale = [.55, .7, .85, 1.0][P.image]; rendu.ciel.soleil.shadow_enabled = P.image > 0
 func changer_image() -> void: P.image = (P.image + 1) % 4; _reglages(); ui.rafraichir()
@@ -68,6 +68,8 @@ func _surveiller(dt: float) -> void:
 func changer_langue() -> void: P.fr = not P.fr; son.jouer("clic"); _reglages(); ui.rafraichir(); for b in ui.touches: b.queue_redraw()
 func changer_eco() -> void: P.eco = not P.eco; _reglages(); ui.rafraichir()
 func changer_son() -> void: P.muet = not P.muet; _reglages(); ui.rafraichir()
+## Volume « ambiance » ou « bruits », de 0 à 5 ; un petit son fait entendre le résultat
+func changer_volume(cle: String, de: int) -> void: P.muet = false; P[cle] = clampi(P[cle] + de, 0, 5); _reglages(); son.jouer("oiseau" if cle == "ambiance" else "pose")
 
 # ---------- sac ----------
 func peut(c: Dictionary) -> bool: return c.keys().all(func(k): return P.inv.get(k, 0) >= c[k])
@@ -352,6 +354,6 @@ func _marcher(dt: float) -> void:
 	if moi.marche:
 		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); moi.p = w.bouger(moi.p, v * 3.7 * dt, .25)[0]; var c := Monde.case_de(moi.p)
 		if c != _frole and not P.n.has("donjon") and w.entrees.any(func(e): return maxi(absi(e.x - c.x), absi(e.y - c.y)) < 4): ui.dire("Un passage sous la colline ! Frappe l’entrée pour descendre.", 2)
-		if c != _frole: _frole = c; if w.objet(c) in ["herbe", "navet"]: rendu.reagir(c, "frole", signf(v.x + .01)); son.jouer("feuilles", 1.6)
+		if c != _frole: _frole = c; if w.objet(c) in ["herbe", "navet"]: rendu.reagir(c, "frole", signf(v.x + .01)); son.jouer("feuilles", 1.6, 4)
 	if moi.rec != Vector2.ZERO: moi.p = w.bouger(moi.p, moi.rec * dt, .25)[0]; moi.rec *= pow(.0001, dt); if moi.rec.length() < .3: moi.rec = Vector2.ZERO
 	if _agir >= 0: agir()

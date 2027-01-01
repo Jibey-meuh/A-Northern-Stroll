@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "fr": false, "image": 3}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3}; J._reglages(); J.ui.rafraichir()
 	J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -41,6 +41,11 @@ func solo() -> void:
 	doigt(0, o.get_global_rect().get_center(), true); glisse(0, o.get_global_rect().get_center() - Vector2(80, 0), Vector2(-80, 0)); doigt(0, Vector2.ZERO, false); ok("barre glissée sans choisir", J.ui.defile < -50 and J.outil == 0)
 	J._mes_t = 5; J._mes_n = 50; J._surveiller(0); J._mes_t = 5; J._mes_n = 50; J._surveiller(0); ok("image allégée si ça rame", J.P.image == 2 and is_equal_approx(root.scaling_3d_scale, .85))
 	J.changer_langue(); ok("français", J.tr("Bois") == "Bois"); J.changer_langue(); ok("anglais", J.tr("Bois") == "Wood")
+	J.ui.ouvrir_sac(); var va: Control = J.ui.panneau.find_child("vol_ambiance", true, false); var vb: Control = J.ui.panneau.find_child("vol_bruits", true, false)
+	for i in 5: va.get_child(0).pressed.emit()
+	for i in 2: vb.get_child(0).pressed.emit()
+	ok("volumes séparés", J.son.vol_ambiance == 0 and is_equal_approx(J.son.vol_bruits, .6) and not J.son.muet and vb.get_child(1).text == "Sound effects: 60%"); var nv: int = J.son._n; J.son.jouer("oiseau"); ok("ambiance coupée seule", J.son._n == nv); J.son.jouer("pas"); ok("bruitage au bon volume", J.son._n != nv and is_equal_approx(J.son._voix[nv].volume_db, linear_to_db(.6)))
+	J.sauver(); J.P.ambiance = 5; J.P.bruits = 5; J._lire(); ok("volumes gardés", J.P.ambiance == 0 and J.P.bruits == 3); J.ui.panneau.visible = false; J.P.muet = true; J._reglages()
 	J.sauver(); var m2 := w().exporter(); J._lire(); ok("sauvegarde relue", J.w.exporter().hash() == m2.hash())
 	# donjon : entrer, ouvrir le coffre, ressortir
 	J.betes.clear(); var e0 := w().entrees[0]; var q := w().plan(0); J._utiliser(e0); ok("descente au donjon", Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25) and w().lieu(J.moi.p) == Donnees.DONJONS[0])

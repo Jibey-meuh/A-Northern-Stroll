@@ -12,6 +12,11 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - A map that turns with the view, and roads to every dungeon. / Une carte qui tourne avec la vue, et des chemins vers chaque donjon.
 - The game remembers where you were. / Le jeu se souvient de l'endroit où tu étais.
 
+## 0.2.2 (2027-01-01)
+
+- Footsteps are much quieter. / Les bruits de pas sont bien plus discrets.
+- Two volume settings in the Bag menu: ambience (rain, thunder, birds, crickets) and sound effects. / Deux réglages de volume dans le menu Sac : l'ambiance (pluie, tonnerre, oiseaux, grillons) et les bruitages.
+
 ## 0.2.1 (2027-01-01)
 
 - The version number and its date now show on the title screen. / Le numéro de version et sa date s'affichent sur l'écran d'accueil.
