@@ -12,6 +12,7 @@ A cute co-op game for Android, somewhere between Animal Crossing, Stardew Valley
 
 - Chop trees, mine rocks, till, sow and harvest.
 - Build a home with walls, floors, doors, a bed and a campfire.
+- Build a forge, an armoury and a magic table to craft weapons, tools, armour, a magic staff and potions.
 - Fight korrigans and will-o'-the-wisps, then call the boss Twrch Trwyth to open the Black Forest.
 - Explore a large island made from a three-word code: share the code and a friend gets the same world, dungeons included.
 - Go down into eight small dungeons, find the chest, and check the map to find your way.

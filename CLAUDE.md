@@ -1,7 +1,7 @@
 # A Northern Stroll (Godot 4.7.2, GDScript)
 Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouvrir que le fichier utile.
 ## Où modifier quoi (`jeu/code/`)
-- `donnees.gd` : monstres, objets, cultures, outils, objectifs. Ajouter du contenu = ajouter une ligne ici.
+- `donnees.gd` : monstres, objets, cultures, outils, objectifs, compétences, transformations (`FORMES`), établis et recettes (`ETABLIS`, `RECETTES`). Ajouter du contenu = ajouter une ligne ici.
 - `langue.gd` : anglais (par défaut) ; le texte français du code est la clé. Tout nouveau texte y a sa ligne.
 - `modeles.gd` : modèles 3D faits de formes simples. `son.gd` : bruitages fabriqués par le code.
 - `monde.gd` : cases, génération par blocs de 16 (île de 1024 x 1024, donjons rangés au-delà de x = 1280), collisions, sauvegarde. `codes.gd` : codes des mondes, trois mots. `betes.gd` : comportement des monstres.
@@ -19,5 +19,5 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Humour (jeux de mots, allitérations, clins d'œil de linguiste) : à proposer à Jibey, jamais ajouté sans son accord, et drôle en anglais comme en français.
 ## Commandes
 - Installer : `bash outils/installer.sh`. Fabriquer l'application : `bash outils/fabriquer.sh` -> `export/northern-stroll.apk`.
-- Essais, depuis `jeu/` : `godot --headless --script res://test/essai.gd -- solo` ; `mondes 0` (20 graines en lançant 0, 5, 10, 15 ensemble) ; `vitesse` ; `hote` et `invite` ensemble (avec `XDG_DATA_HOME` différent) ; `photos` sous `xvfb-run` avec `--rendering-driver opengl3`.
+- Essais, depuis `jeu/` : `godot --headless --script res://test/essai.gd -- solo` ; `mondes 0` (20 graines en lançant 0, 5, 10, 15 ensemble) ; `vitesse` ; `heros` et `etablis` (dans `solo`) ; `photos_heros` et `photos_etablis` ; `hote` et `invite` ensemble (avec `XDG_DATA_HOME` différent) ; `photos` sous `xvfb-run` avec `--rendering-driver opengl3`.
 - `outils/test.keystore` signe les versions d'essai. Jamais dans le dépôt ; la garder, sinon il faut désinstaller pour mettre à jour.

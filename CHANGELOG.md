@@ -3,6 +3,23 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.5.0 (2027-01-01)
+
+- Three workbenches to build: the forge (weapons and tools), the armoury (armour and equipment) and the magic table. Tap one to craft. / Trois établis à construire : la forge (armes et outils), l'armurerie (armures et équipements) et la table de magie. Touche-les pour fabriquer.
+- Forge: the stone and fairy swords move here from the Bag, and an axe and a pickaxe come out by themselves on trees and rocks. / Forge : les épées de pierre et féérique quittent le Sac pour la forge ; une hache et une pioche sortent toutes seules devant les arbres et les rochers.
+- Armoury: breastplates, helmets and clogs, seen on your character and by your friends. Armour avoids part of the damage, clogs make you faster. / Armurerie : plastrons, casques et sabots, visibles sur ton personnage et par tes copains. L'armure évite une part des dégâts, les sabots font marcher plus vite.
+- Magic table: a staff that casts bolts from afar using stamina, a healing potion, and a stone that takes you home. / Table de magie : un bâton qui lance des traits de loin avec de l'endurance, une potion de soin et une pierre qui ramène à la maison.
+- Embers rise from the forge and sparks from the cauldron. / Des braises montent de la forge et des étincelles du chaudron.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
+## 0.4.0 (2027-01-01)
+
+- Five skills grow as you practise them: woodcutter, farmer, swordfighter, builder and runner. See them in the Bag. / Cinq compétences montent quand tu les pratiques : bûcheron, fermier, épéiste, bâtisseur et coureur. Elles se voient dans le Sac.
+- Stamina, and a dodge roll that nothing can hurt. / De l'endurance, et une roulade d'esquive pendant laquelle rien ne te blesse.
+- Defeating Twrch Trwyth gives you its power: become a boar, faster and tougher, whose charge knocks monsters over and fells trees. If you had already defeated it, the power is yours too. / Vaincre Twrch Trwyth te donne son pouvoir : deviens un sanglier, plus rapide et plus résistant, dont la charge renverse les monstres et abat les arbres. Si tu l'avais déjà vaincu, le pouvoir est aussi à toi.
+- Transforming raises a whirl of leaves and a gust of wind that shakes the trees around you. / La transformation soulève un tourbillon de feuilles et une rafale qui secoue les arbres autour de toi.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.3.1 (2027-01-01)
 
 - The phone's back button now opens a menu: resume, save, or save and quit. Pressing back again saves and quits. Back also closes the Bag and the map, which it failed to do before. / Le bouton retour du téléphone ouvre maintenant un menu : reprendre, sauvegarder, ou sauvegarder et quitter. Un deuxième appui sauvegarde et quitte. Retour ferme aussi le Sac et la carte, ce qui ne marchait pas.
