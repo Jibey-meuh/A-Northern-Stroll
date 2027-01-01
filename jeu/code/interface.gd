@@ -238,7 +238,7 @@ func _vestiaire() -> void:
 	_texte(v, "Métier à tisser" if metier else "Vêtements", 20); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
 	var im := TextureRect.new(); im.texture = _mannequin.v.get_texture(); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; im.custom_minimum_size = Vector2(126, 168); h.add_child(im)
 	var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(q); _texte(q, D[k].n, 17)
-	if a_moi: _texte(q, "Tu le portes." if _onglet == "bonnet" else "Tu la portes.", 13, gris)
+	if a_moi: _texte(q, "Sur toi en ce moment.", 13, gris)
 	else:
 		_texte(q, ", ".join(D[k].cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), D[k].cost[a], tr(Donnees.ITEMS[a]).to_lower()])), 14, OR)
 		var b := _bouton(q, "Coudre", jeu.coudre.bind(_onglet, k)); b.name = "coudre"; b.disabled = not jeu.peut(D[k].cost)

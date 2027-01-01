@@ -506,7 +506,7 @@ func _studio(t_: Vector2i, large: float, oeil: Vector3, mode: SubViewport.Update
 	return v
 ## Le joueur vu de près dans le vestiaire : {v : studio, g : personnage, m : [corps, tête, jambe, jambe]}. Le studio ne tourne que quand on le regarde (voir Interface.maj)
 func mannequin() -> Dictionary:
-	var v := _studio(Vector2i(264, 352), 2.1, Vector3(0, 1.1, 4), SubViewport.UPDATE_DISABLED); var g := Node3D.new(); g.position.y = -.82; v.add_child(g); var L := []
+	var v := _studio(Vector2i(264, 352), 2.3, Vector3(0, 1.1, 4), SubViewport.UPDATE_DISABLED); var g := Node3D.new(); g.position.y = -1.0; v.add_child(g); var L := []
 	for p in [Vector3.ZERO, Vector3(0, .68, 0), Vector3(-.12, .22, 0), Vector3(.12, .22, 0)]: L.append(_maille("jambe", g, p, "", _mat_sol))
 	return {"v": v, "g": g, "m": L}
 ## Icônes photographiées depuis les modèles 3D ; « modèle#couleur » donne sa couleur à un vêtement

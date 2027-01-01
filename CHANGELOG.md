@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.9.0 (2027-01-01)
+
+- New loom (Build menu): sew nine outfits, from striped pyjamas to a travelling cape, and twelve hats: a nightcap, boar, bunny, bear, fox, sheep, Highland cow, hen, deer, cat, frog and owl. Tap one to try it on before sewing it. / Nouveau métier à tisser (menu Bâtir) : couds neuf tenues, du pyjama rayé à la cape de voyage, et douze bonnets : bonnet de nuit, sanglier, lapin, ours, renard, mouton, vache des Highlands, poule, cerf, chat, grenouille et hibou. Touche-les pour les essayer avant de les coudre.
+- Flowers can be picked and grow back. Their petals dye your clothes in fourteen colours. / Les fleurs se cueillent et repoussent. Leurs pétales teignent tes vêtements en quatorze couleurs.
+- Change clothes anywhere from your bag. Friends see them, and your boar form keeps its hat on. / Change-toi partout depuis ton sac. Tes copains voient tes vêtements, et le sanglier garde ton bonnet sur la tête.
+- Clothes hide the armour underneath, which still protects you. A button shows the armour instead. / Les vêtements cachent l'armure portée dessous, qui protège toujours. Un bouton permet de montrer l'armure à la place.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.8.1 (2027-01-01)
 
 - Long menus now scroll when you swipe anywhere, even on a button: Build, colours, bag, workbenches and kitchen. / Les longs menus défilent quand tu glisses le doigt n'importe où, même sur un bouton : Bâtir, couleurs, sac, établis et cuisine.
