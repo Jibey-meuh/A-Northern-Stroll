@@ -124,6 +124,7 @@ func _accueil() -> void:
 	_couleurs(h); _bouton(v, "Jouer seul", func(): jeu.entrer(nom.text)); _texte(v, "Avec des copains, sur le même Wi-Fi", 14, OR); village.placeholder_text = "Nom du village (ou adresse)"; village.max_length = 24; village.custom_minimum_size.y = 46; v.add_child(village)
 	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 8); v.add_child(g); for a in [["Héberger", jeu.heberger], ["Rejoindre", jeu.rejoindre]]: _bouton(g, a[0], func(): a[1].call(nom.text, village.text), true).size_flags_horizontal = 3
 	_bouton(v, LANGUE, jeu.changer_langue)
+	_texte(v, "v%s · %s" % [ProjectSettings.get_setting("application/config/version"), ProjectSettings.get_setting("application/config/date", "")], 12, Color(1, 1, 1, .6)).horizontal_alignment = 1
 	l_etat = _texte(v, "", 13, OR); l_etat.visible = false
 func _couleurs(h: HBoxContainer) -> void:
 	for i in 6:

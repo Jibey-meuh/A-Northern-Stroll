@@ -6,7 +6,7 @@ A cute co-op game for Android, somewhere between Animal Crossing, Stardew Valley
 
 **[Download the Android app (APK)](https://github.com/Jibey-meuh/A-Northern-Stroll/raw/apk/northern-stroll.apk)** · Android 7 or newer, allow apps from this source when asked.
 
-**Status:** early prototype (0.2), not yet tested on many phones.
+**Status:** early prototype, not yet tested on many phones. See [what changed in each version](CHANGELOG.md).
 
 ## What you can do
 
