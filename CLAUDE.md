@@ -6,7 +6,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - `modeles.gd` : modèles 3D faits de formes simples. `son.gd` : bruitages fabriqués par le code.
 - `monde.gd` : cases, génération par blocs de 16 (île de 1024 x 1024, donjons rangés au-delà de x = 1280), collisions, sauvegarde. `codes.gd` : codes des mondes, trois mots. `betes.gd` : comportement des monstres.
 - `rendu.gd` : terrain, décor groupé, animations, caméra. `ciel.gd` : soleil, météo. `*.gdshader` : vent, secousses, eau.
-- `interface.gd` : boutons, menus. `reseau.gd` : jeu à plusieurs. `jeu.gd` : joueur, actions, commandes, règles.
+- `carte.gd` : carte de la zone et du monde, doigts, zoom. `interface.gd` : boutons, menus. `reseau.gd` : jeu à plusieurs. `jeu.gd` : joueur, actions, commandes, règles.
 ## Règles
 - Priorité aux téléphones anciens : rendu `gl_compatibility`, MultiMesh, peu de polygones, pas d'effet plein écran. Quatre qualités d'image, baisse automatique.
 - L'hôte décide (monstres, temps) ; tout message réseau reçu est vérifié. Changer un message = changer `Reseau.VERSION`.

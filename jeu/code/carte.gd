@@ -20,7 +20,7 @@ var _im := Image.create(N, N, false, Image.FORMAT_RGBA8); var _tex: ImageTexture
 var _doigts := {}; var _trajet: Tween; var _front := PackedVector2Array(); var _manque := true; var _t := 0.0
 
 func _init(j: Node) -> void:
-	jeu = j; w = j.w; custom_minimum_size = Vector2(COTE, COTE); clip_contents = true; texture_repeat = TEXTURE_REPEAT_ENABLED
+	jeu = j; w = j.w; custom_minimum_size = Vector2(COTE, COTE); clip_contents = true; texture_repeat = TEXTURE_REPEAT_ENABLED; texture_filter = TEXTURE_FILTER_NEAREST
 	size_flags_horizontal = SIZE_SHRINK_CENTER; size_flags_vertical = SIZE_SHRINK_BEGIN
 	_im.fill(Color(TEINTES[0], 0)); _tex = ImageTexture.create_from_image(_im); mil = _borner(ou(j.moi.p)); w.change.connect(_change)
 	for x in range(0, Monde.TAILLE, 16): if w.terre(Vector2i(x, w.front(x))): _front.append(Vector2(x, w.front(x)))
