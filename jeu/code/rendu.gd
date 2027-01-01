@@ -3,7 +3,7 @@ class_name Rendu extends Node3D
 
 const B := Monde.B
 const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "sol", "tapis", "tonte", "gravats", "fleur", "champi", "paroi"]
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -13,10 +13,10 @@ var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
 var suivi := 0.0                 ## vue rapprochée : angle ajouté aux quarts de tour pour passer derrière le joueur
 var _cap := NAN; var _quart := 0  ## dernière direction de marche, à rejoindre même après l'arrêt ; oubliée si on tourne la vue au bouton
-var _blocs := {}                 ## Vector2i -> {n: Node3D, lots: {modèle: MultiMesh}, place: {case: [modèle, index, souplesse, type]}, vivant}
+var _blocs := {}                 ## Vector2i -> {n: Node3D, lots: {modèle: MultiMesh}, place: {case: [modèle, index] ou ["", pied du mur]}, fixes: {clé: [modèles, positions]}, murs: {clé: maillage}, vivant}
 var abri := false; var _etage := 0   ## le joueur est sous un toit ou un étage ; niveau où il se trouve
 var _sales := {}; var _reliefs := {}; var _hauteurs := {}; var _effets := []
-var _mat_sol := StandardMaterial3D.new(); var _mat := ShaderMaterial.new(); var _eau := MeshInstance3D.new(); var _mat_perso := StandardMaterial3D.new()
+var _mat_sol := StandardMaterial3D.new(); var _mat := ShaderMaterial.new(); var _mat_maison := ShaderMaterial.new(); var _eau := MeshInstance3D.new(); var _mat_perso := StandardMaterial3D.new()
 var _persos := {}; var _betes := {}; var _flammes := {}; var _lampes: Array[OmniLight3D] = []; var _curseur := MeshInstance3D.new(); var _curseur_mur := MeshInstance3D.new()
 var _vols := []; var _part := {}; var _papillons := []; var _tic := 0.0; var _tic_etabli := 0.0; var _traits := []; var _mat_trait := StandardMaterial3D.new(); var t := 0.0
 var rafale := 0.0; var _phase := 0.0   ## coup de vent qui retombe vite ; balancement des arbres cumulé
@@ -27,7 +27,7 @@ func _ready() -> void:
 	for m in [_mat_sol, _mat_perso]: m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 1; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	# silhouette visible derrière les arbres et les murs
 	_mat_perso.stencil_mode = BaseMaterial3D.STENCIL_MODE_XRAY; _mat_perso.stencil_color = Color("b9a6e0")
-	_mat.shader = load("res://code/decor.gdshader")
+	_mat.shader = load("res://code/decor.gdshader"); _mat_maison.shader = load("res://code/maison.gdshader")
 	var p := PlaneMesh.new(); p.size = Vector2(700, 700); _eau.mesh = p; _eau.position.y = -.2; _eau.cast_shadow = 0; var me := ShaderMaterial.new(); me.shader = load("res://code/eau.gdshader"); _eau.material_override = me; add_child(_eau)
 	for i in 3: var l := OmniLight3D.new(); l.omni_range = 7 if i < 2 else 5; l.light_color = Color("ff9a4c") if i < 2 else Color("ffd9a0"); l.omni_attenuation = 1.2; l.light_specular = 0; add_child(l); _lampes.append(l)
 	var q := TorusMesh.new(); q.inner_radius = .56; q.outer_radius = .68; q.rings = 4; q.ring_segments = 4; _curseur.mesh = q; _curseur.scale.y = .2; _curseur.rotation.y = PI / 4; _curseur.cast_shadow = 0
@@ -68,6 +68,7 @@ func _case_change(c: Vector2i) -> void:
 	if c.x >= Monde.SOCLE.x or Monde.est_arete(c):   # un mur touche aussi les cases voisines ; un sol aplani change le relief autour
 		for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s + Vector2i(x, y)); _sales[k] = true; if c.x >= Monde.SOCLE.x: _hauteurs.erase(k); _reliefs[k] = true
 	elif c != s: for x in [-3, 3]: for y in [-3, 3]: _sales[Monde.bloc_de(s + Vector2i(x, y))] = true   # un toit change la pente de ses voisins
+	if c != s: for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s) + Vector2i(x, y); if _blocs.has(k) and not _sales.has(k) and _blocs[k].etages.values().any(func(e): return e.has("dedans")): _sales[k] = false   # une pièce à cheval sur deux blocs peut s'ouvrir
 func tout_salir() -> void: for k in _blocs: _sales[k] = true
 
 # ---------- terrain ----------
@@ -124,14 +125,14 @@ func _terrain(k: Vector2i) -> MeshInstance3D:
 func _remplir(k: Vector2i, toits := true) -> void:
 	var b: Dictionary
 	if _blocs.has(k): b = _blocs[k]
-	else: b = {"n": Node3D.new(), "lots": {}, "place": {}, "vivant": false, "etablis": [], "etages": {}}; b.n.position = Vector3(k.x * B, 0, k.y * B); b.terrain = _terrain(k); b.n.add_child(b.terrain); add_child(b.n); _blocs[k] = b; _reliefs.erase(k)
+	else: b = {"n": Node3D.new(), "lots": {}, "place": {}, "vivant": false, "etablis": [], "etages": {}, "murs": {}, "meubles": []}; b.n.position = Vector3(k.x * B, 0, k.y * B); b.terrain = _terrain(k); b.n.add_child(b.terrain); add_child(b.n); _blocs[k] = b; _reliefs.erase(k)
 	if _reliefs.has(k): _reliefs.erase(k); b.terrain.queue_free(); b.terrain = _terrain(k); b.n.add_child(b.terrain)
-	var L := {}; b.place = {}; b.vivant = false; b.etablis = []
+	var L := {}; b.place = {}; b.fixes = {}; b.closes = {}; b.vivant = false; b.etablis = []
 	for y in B:
 		for x in B:
 			var c := k * B + Vector2i(x, y); var s := w.sol(c); var o := w.objet(c)
 			if s == 2: _plus(L, b, "labour", c, 0, 1, -.04, false)
-			elif Monde.plancher(s): _planches(L, b, c, s)
+			elif Monde.plancher(s): _planches(b, c, s)
 			if o == "": if w.brut(c) != "": b.vivant = true
 			if o == "": continue
 			var d: Dictionary = Donnees.OBJ[o]; if d.has("regrow") or d.has("crop"): b.vivant = true
@@ -139,24 +140,33 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o == "porte" or o == "cloture") and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "souche2": "souche"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
-	_murs(L, b, k)
+	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
+	_souder(b)
 	for n in b.lots: if not L.has(n): b.lots[n].visible = false
 	for n in L:
 		var mi: MultiMeshInstance3D = b.lots.get(n)
-		if not mi: mi = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Modeles.maillage(n.get_slice("|", 0)); mi.multimesh = mm; mi.material_override = _mat; mi.cast_shadow = 0 if n.get_slice(":", 0) in PLATS or n == "herbe" or n.begins_with("navet") else 1; (b.etages[int(n.get_slice("|", 1))].n if n.contains("|") else b.n).add_child(mi); b.lots[n] = mi
+		if not mi: mi = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Modeles.maillage(n.get_slice("|", 0)); mi.multimesh = mm; mi.material_override = _mat; mi.cast_shadow = 0 if n.get_slice(":", 0) in PLATS or n == "herbe" or n.begins_with("navet") else 1; _ranger(b, mi, n); b.lots[n] = mi
 		mi.visible = true; mi.multimesh.instance_count = L[n].size()
 		for i in L[n].size(): mi.multimesh.set_instance_transform(i, L[n][i]); mi.multimesh.set_instance_color(i, Color.WHITE); mi.multimesh.set_instance_custom_data(i, _custom(n, 0, 0))
-func _planches(L: Dictionary, b: Dictionary, c: Vector2i, s: int) -> void:
-	_plus(L, b, "sol:%d" % Monde.matiere(s), c, 0, 1, -.06, false)
-	if Monde.tapis(s): _plus(L, b, "tapis:%d" % mini(Monde.tapis(s) - 1, 5), c, 0, 1, 0, false)
+func _planches(b: Dictionary, c: Vector2i, s: int) -> void:
+	var p := Vector3((c.x & 15) + .5, _base(Monde.centre(c)), (c.y & 15) + .5); var cle := Monde.niveau_c(c) * 2; _fixe(b, "sol:%d" % Monde.matiere(s), cle, Transform3D(Basis(), p - Vector3(0, .06, 0)))
+	if Monde.tapis(s): _fixe(b, "tapis:%d" % mini(Monde.tapis(s) - 1, 5), cle, Transform3D(Basis(), p))
 func _etage_de(b: Dictionary, n: int) -> void: if n and not b.etages.has(n): b.etages[n] = {"n": Node3D.new(), "toit": null}; b.n.add_child(b.etages[n].n)
+## Sous un toit, les meubles ne font d'ombre que si on est entré ; à l'étage, dans une pièce close, ils ne sont même pas dessinés
+func _ranger(b: Dictionary, mi: MultiMeshInstance3D, n: String) -> void:
+	var niv := int(n.get_slice("|", 1)) if n.contains("|") else 0; var ou: Node3D = b.etages[niv].n if niv else b.n
+	if n.ends_with("|d"):
+		if niv: if not b.etages[niv].has("dedans"): b.etages[niv].dedans = Node3D.new(); ou.add_child(b.etages[niv].dedans)
+		if niv: ou = b.etages[niv].dedans
+		elif mi.cast_shadow: b.meubles.append(mi); mi.cast_shadow = 0
+	ou.add_child(mi)
 ## Murs posés entre les cases, avec un poteau aux angles et aux changements de matière
-func _murs(L: Dictionary, b: Dictionary, k: Vector2i) -> void:
+func _murs(b: Dictionary, k: Vector2i) -> void:
 	var coins := {}
 	for e in w.aretes.get(k, {}):
 		var n := Monde.niveau_c(e); _etage_de(b, n); var m := Monde.milieu(Monde.au_sol_c(e) + (Monde.BORD_V if Monde.debout(e) else Monde.BORD_H)) - Vector2(k * B)
-		_poser_lot(L, b, Donnees.modele("pan_" + w.brut(e), Monde.teinte(w.date(e))), e, PI / 2 if Monde.debout(e) else 0.0, Vector3(m.x, _pied(e), m.y), n)
+		_poser_mur(b, Donnees.modele("pan_" + w.brut(e), Monde.teinte(w.date(e))), e, PI / 2 if Monde.debout(e) else 0.0, Vector3(m.x, _pied(e), m.y), n)
 	for q in [k, k + Vector2i.LEFT, k + Vector2i.UP]:
 		for e in w.aretes.get(q, {}):
 			var c := Monde.deux_cotes(e)[0]
@@ -167,17 +177,30 @@ func _murs(L: Dictionary, b: Dictionary, k: Vector2i) -> void:
 			h = maxf(h, _pied(e)); if w.brut(e) == "porte": continue
 			var t_ := Monde.teinte(w.date(e)); change = change or (mat >= 0 and mat != t_); mat = t_
 		if E.size() == 2 and Monde.debout(E[0]) == Monde.debout(E[1]) and not change: continue
-		_poser_lot(L, b, Donnees.modele("poteau", maxi(mat, 0)), Vector2i(-1, -1), 0, Vector3(c.x & 15, h, c.y & 15), Monde.niveau_c(c))
+		_poser_mur(b, Donnees.modele("poteau", maxi(mat, 0)), Vector2i(-1, -1), 0, Vector3(c.x & 15, h, c.y & 15), Monde.niveau_c(c))
 ## Hauteur du pied d'un mur : celle du plancher qu'il borde, sinon le plus haut des deux côtés
 func _pied(e: Vector2i) -> float:
 	var nu := -9.0; var sol := -9.0
 	for s in Monde.deux_cotes(e): var h := _base(Monde.centre(s)); nu = maxf(nu, h); if Monde.plancher(w.sol(s)): sol = maxf(sol, h)
 	return sol if sol > -9 else nu
-func _poser_lot(L: Dictionary, b: Dictionary, n: String, e: Vector2i, r: float, p: Vector3, niv: int) -> void:
-	if niv: n += "|%d" % niv
-	if not L.has(n): L[n] = []
-	if e.x >= 0: b.place[e] = [n, L[n].size()]
-	L[n].append(Transform3D(Basis(Vector3.UP, r), p))
+func _poser_mur(b: Dictionary, n: String, e: Vector2i, r: float, p: Vector3, niv: int) -> void:
+	if e.x >= 0: b.place[e] = ["", p]
+	_fixe(b, n, niv * 2 + 1, Transform3D(Basis(Vector3.UP, r), p))
+func _fixe(b: Dictionary, n: String, cle: int, tr: Transform3D) -> void: var F: Array = b.fixes.get_or_add(cle, [[], []]); F[0].append(n); F[1].append(tr)
+## Murs d'un côté, planchers et tapis de l'autre (sans ombre) : soudés en un seul maillage par niveau, quels que soient les modèles et les couleurs. Clé = niveau x 2, + 1 pour les murs
+static var _patrons := {}
+func _souder(b: Dictionary) -> void:
+	for cle in b.murs: b.murs[cle].visible = b.fixes.has(cle)
+	for cle in b.fixes:
+		var F: Array = b.fixes[cle]; var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var V := PackedVector2Array()
+		for i in F[0].size():
+			var n: String = F[0][i]; var tr: Transform3D = F[1][i]; if not _patrons.has(n): _patrons[n] = Modeles.maillage(n).surface_get_arrays(0)
+			var a: Array = _patrons[n]; P.append_array(tr * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)); N.append_array(Transform3D(tr.basis) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)); C.append_array(a[Mesh.ARRAY_COLOR])
+			var u := PackedVector2Array(); u.resize(a[Mesh.ARRAY_VERTEX].size()); u.fill(Vector2(tr.origin.x, tr.origin.z)); U.append_array(u); u.fill(Vector2(tr.origin.y, cle & 1)); V.append_array(u)
+		var g := []; g.resize(Mesh.ARRAY_MAX); g[Mesh.ARRAY_VERTEX] = P; g[Mesh.ARRAY_NORMAL] = N; g[Mesh.ARRAY_COLOR] = C; g[Mesh.ARRAY_TEX_UV] = U; g[Mesh.ARRAY_TEX_UV2] = V
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, g); var mi: MeshInstance3D = b.murs.get(cle)
+		if not mi: mi = MeshInstance3D.new(); mi.material_override = _mat_maison; mi.cast_shadow = cle & 1; _etage_de(b, cle / 2); (b.etages[cle / 2].n if cle > 1 else b.n).add_child(mi); b.murs[cle] = mi
+		mi.mesh = m
 ## Un niveau au-dessus du sol : planchers, murs, meubles et toit, rangés à part pour pouvoir les cacher
 func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_toit: bool) -> void:
 	_etage_de(b, n)
@@ -185,7 +208,7 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 	for c in w.hauts.get(k, {}):
 		if Monde.niveau_c(c) != n: continue
 		var s := w.sol(c); var o := w.objet(c)
-		if s != 6: _planches(L, b, c, s)
+		if s != 6: _planches(b, c, s)
 		if o == "toit": toits.append(c)
 		elif o != "" and o != "tremie":
 			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else PI / 2 if o == "cloture" and _debout(c) else 0.0
@@ -229,16 +252,23 @@ func _toiture(k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = _mat_sol; return i
 ## À l'intérieur, on ne voit ni le toit ni les étages du dessus, autour du joueur
 func _cacher_etages(cb: Vector2i) -> void:
-	for k in _blocs: for n in _blocs[k].etages: _blocs[k].etages[n].n.visible = not _cache(n, k, cb)
+	for k in _blocs:
+		var b: Dictionary = _blocs[k]; var ombre := int(_cache(1, k, cb)); for m in b.meubles: if m.cast_shadow != ombre: m.cast_shadow = ombre
+		for n in b.etages: b.etages[n].n.visible = not _cache(n, k, cb); if b.etages[n].has("dedans"): b.etages[n].dedans.visible = _cache(n + 1, k, cb)
 func _cache(n: int, k: Vector2i, cb: Vector2i) -> bool: return abri and n > _etage and maxi(absi(k.x - cb.x), absi(k.y - cb.y)) < 2
 ## Vrai si ce point est à un étage caché
 func _invisible(p: Vector2) -> bool: return _cache(Monde.niveau(p), Monde.bloc_de(Monde.case_de(Monde.au_sol(p))), Monde.bloc_de(Monde.case_de(_centre)))
-func _custom(n: String, x: float, z: float) -> Color: n = n.get_slice(":", 0); return Color(x, SOUPLES.get(n, 0.0), z, 1.0 if n in SOLIDES_HAUTS else 2.0 if n in ["mur", "porte", "poteau"] or n.begins_with("pan_") else 0.0)
+func _custom(n: String, x: float, z: float) -> Color: n = n.get_slice(":", 0); return Color(x, SOUPLES.get(n, 0.0), z, 1.0 if n in SOLIDES_HAUTS else 2.0 if n in ["mur", "porte"] else 0.0)
 func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: float, dy: float, suivi: bool) -> void:
-	if c.y >= Monde.HAUT: n += "|%d" % Monde.niveau_c(c)
+	var niv := Monde.niveau_c(c); var dedans := suivi and w.couvert(Monde.centre(c)) and (niv == 0 or _close(b, c))
+	if niv or dedans: n += "|%d" % niv + ("|d" if dedans else "")
 	if not L.has(n): L[n] = []
 	if suivi: b.place[c] = [n, L[n].size()]
 	L[n].append(Transform3D(Basis(Vector3.UP, r).scaled(Vector3.ONE * e), Vector3((c.x & 15) + .5, _base(Monde.centre(c)) + dy, (c.y & 15) + .5)))
+## Vrai si une pièce d'étage ne se voit pas du dehors : murs tout autour, pas de porte, couverte partout
+func _close(b: Dictionary, c: Vector2i) -> bool:
+	if not b.closes.has(c): var L := w.piece(c); var v := not L.is_empty() and not w.a_porte(L) and L.all(func(x): return w.couvert(Monde.centre(x))); b.closes[c] = v; for x in L: b.closes[x] = v
+	return b.closes[c]
 func _bati(c: Vector2i) -> bool: return w.brut(c) in ["mur", "fenetre", "porte", "cloture"]
 func _debout(c: Vector2i) -> bool: return (_bati(c + Vector2i.UP) or _bati(c + Vector2i.DOWN)) and not (_bati(c + Vector2i.LEFT) or _bati(c + Vector2i.RIGHT))
 
@@ -247,6 +277,7 @@ func reagir(c: Vector2i, genre: String, sens := 1.0, retard := 0.0) -> void:
 	for e in _effets: if e.c == c and e.g == genre and genre == "frole" and e.t < .5: return
 	_effets.append({"c": c, "g": genre, "t": -retard, "s": sens})
 func _animer_decor(dt: float) -> void:
+	var choc := Vector4(0, -99, 0, 0); var penche := 0.0
 	for i in range(_effets.size() - 1, -1, -1):
 		var e: Dictionary = _effets[i]; e.t += dt; if e.t < 0: continue
 		var b = _blocs.get(Monde.bloc_de(Monde.au_sol_c(e.c))); var fini: bool = e.t > .9
@@ -257,7 +288,9 @@ func _animer_decor(dt: float) -> void:
 			"coup": x = sin(e.t * 34) * .13 * q * e.s; z = -sin(e.t * 30) * .07 * q
 			"rebond": z = -cos(e.t * 20) * .45 * q
 			"frole": x = sin(e.t * 12) * .5 * q * e.s
+		if p[0] == "": var q0: Vector3 = b.n.position + p[1]; choc = Vector4(q0.x, q0.y, q0.z, z); penche = x; continue   # un seul mur bouge à la fois
 		b.lots[p[0]].multimesh.set_instance_custom_data(p[1], _custom(p[0], x, z))
+	_mat_maison.set_shader_parameter("choc", choc); _mat_maison.set_shader_parameter("penche", penche)
 
 # ---------- personnages ----------
 func _maille(n: String, parent: Node3D, p := Vector3.ZERO, teinte := "", m: Material = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = Modeles.maillage(n, teinte); i.material_override = m if m else _mat_perso; i.position = p; parent.add_child(i); return i
@@ -386,7 +419,8 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
 	var c := ciel.maj(w, t, dt, ici, incl, abri); var tc := fmod(t, 3600)
 	rafale *= exp(-1.6 * dt); var vent: float = c.vent + rafale; _phase = fmod(_phase + (1.6 + vent * 9) * dt, TAU)
-	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", vent); _mat.set_shader_parameter("phase", _phase); _mat.set_shader_parameter("joueur", ici); _mat.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); _mat.set_shader_parameter("horizon", incl); _mat.set_shader_parameter("dedans", 1.0 if Monde.plancher(w.sol(Monde.case_de(moi.p))) else 0.0); _mat.set_shader_parameter("nuit", c.nuit)
+	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", vent); _mat.set_shader_parameter("phase", _phase); _mat.set_shader_parameter("horizon", incl); var dedans := 1.0 if Monde.plancher(w.sol(Monde.case_de(moi.p))) else 0.0
+	for m in [_mat, _mat_maison]: m.set_shader_parameter("joueur", ici); m.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); m.set_shader_parameter("dedans", dedans); m.set_shader_parameter("nuit", c.nuit)
 	_eau.visible = not Monde.sous_terre(p); _eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2)
 	_joueur(moi, dt); for j in autres: if Monde.au_sol(j.p).distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
