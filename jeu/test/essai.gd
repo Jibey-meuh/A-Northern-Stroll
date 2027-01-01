@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -77,7 +77,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); retour()   # à garder en dernier : le jeu se ferme
 ## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
 func batir() -> void:
 	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
@@ -195,6 +195,41 @@ func retour() -> void:
 	J.ui.panneau.visible = false; J.ui.ouvrir_sac(); appui.call(); ok("retour ferme le sac", J.actif and not J.ui.panneau.visible); appui.call(); ok("retour ouvre le menu", J.actif and J.ui.panneau.visible)
 	J.P.inv.bois = 71; bouton.call("Save"); ok("menu : sauvegardé", ecrit.call() == 71 and J.actif and not J.ui.panneau.visible and J.ui.l_dire.text == "Game saved.")
 	appui.call(); bouton.call("Resume"); ok("menu : reprendre", J.actif and not J.ui.panneau.visible); appui.call(); J.P.inv.bois = 72; appui.call(); ok("deux retours : sauvegarde et quitte", ecrit.call() == 72 and not J.actif)
+## Vêtements : fleurs, couture, teinture, armure cachée ou montrée, copains, sauvegarde
+func habits() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); J.moi.ko = 0.0; J.moi.forme = ""; outil("epee"); J.P.vetements = {}; J.P.habit = "tunique"; J.P.bonnet = "pointu"; J.P.equip = {}; J.P.inv = {"bois": 60, "graine": 9}; J.moi.p = w().depart; var U := J.ui
+	var bouton := func(n: String) -> Button: for b in U.panneau.find_children(n, "Button", true, false): if not b.is_queued_for_deletion(): return b
+		return null
+	var clic := func(n: String): var b: Button = bouton.call(n); if b and not b.disabled: b.pressed.emit()
+		await process_frame; await process_frame
+	var noms := Donnees.HABITS.keys() + Donnees.BONNETS.keys(); var unique := {}; for k in noms: unique[k] = 1
+	ok("listes : noms uniques, numéros transmissibles", unique.size() == noms.size() and Donnees.HABITS.size() <= 32 and Donnees.BONNETS.size() <= 32 and Donnees.TEINTURES.size() <= 15)
+	var c := vide(); w().poser(c, 0, "fleur"); pres(c); await frapper(1); ok("fleur cueillie", J.P.inv.get("petale", 0) > 0 and w().brut(c) == "tige"); w().t += 250; ok("elle repousse", w().objet(c) == "fleur"); w().poser(c, 0, "")
+	outil("metier"); J.construire(c); ok("métier posé", w().objet(c) == "metier"); outil("epee"); J._recharge = 0; J.agir(); await process_frame; await process_frame; ok("vestiaire ouvert", U._vest != null and bouton.call("v_lapin") != null)
+	await clic.call("v_lapin"); ok("essayé, pas porté", J.P.bonnet == "pointu" and U._essai.bonnet == "lapin" and bouton.call("coudre").disabled and U._mannequin.m[1].mesh == Modeles.maillage("tete>b_lapin", Donnees.BONNETS.lapin.c)); J.coudre("bonnet", "lapin"); ok("sans laine, rien", not J.P.vetements.has("lapin"))
+	J.P.inv.merge({"laine": 99, "petale": 4, "bois": 60, "pierre": 20, "graine": 20, "poudre": 9, "oeuf": 2, "lait": 2, "champignon": 2}, true); U.rafraichir(); await process_frame; await process_frame; await clic.call("coudre"); ok("bonnet lapin cousu et porté", J.P.bonnet == "lapin" and J.P.inv.laine == 97 and J.P.n.couture == 1)
+	await clic.call("c_5"); ok("teint", J.teinture("lapin") == 5 and J.P.inv.petale == 2); await clic.call("c_5"); ok("même teinte : gratuit", J.P.inv.petale == 2); await att(.1); var R: Dictionary = J.rendu._persos[J.moi.id]; ok("visible sur la tête", R.tete.mesh == Modeles.maillage("tete>b_lapin", Donnees.TEINTURES[4]))
+	await clic.call("c_0"); ok("couleur d'origine offerte", J.teinture("lapin") == 0 and J.P.inv.petale == 2); J.P.inv.petale = 20
+	for g in Jeu.GARDE_ROBE:
+		await clic.call("o_" + g); for k in Jeu.GARDE_ROBE[g]: J.P.inv.petale = 9; await clic.call("v_" + k); await clic.call("coudre")
+	ok("tout cousu par les vrais boutons", noms.all(func(k): return J.a_vetement("habit" if Donnees.HABITS.has(k) else "bonnet", k)) and J.P.habit == "cape" and J.P.bonnet == "hibou")
+	J.P.habit = "pyjama_raye"; J.P.bonnet = "ours"; J.P.equip = {"plastron": 2, "casque": 1, "sabots": 1}; ok("armure cachée, qui protège encore", J.tenue() & 63 == 0 and J.bonus("pare") > .4); U.rafraichir(); await process_frame; await process_frame; await clic.call("armure"); ok("armure montrée", J.P.armure_vue and J.tenue() & 63 == 2 | 1 << 2 | 1 << 4); J.P.armure_vue = false
+	J.P.bonnet = "pointu"; ok("casque visible si aucun bonnet choisi", J.tenue() >> 2 & 3 == 1); J.P.bonnet = "ours"; J.P.vetements.ours = 3; await att(.1); var eq: int = J.moi.equip; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; U.panneau.visible = false; J.transformer(); await att(.1); ok("bonnet sur le sanglier", R.animal.bonnet.mesh == Modeles.maillage("b_ours", Donnees.TEINTURES[2])); J.transformer()
+	for x in [-1, 1 << 40, 0x7fffffff]: Rendu.mailles_habit(x, "#ffffff")
+	ok("nombre reçu abîmé : sans danger", true); J.sauver(); J.P.habit = "tunique"; J.P.vetements = {}; J._lire(); J.rendu.charger(w()); ok("vêtements sauvés", J.P.habit == "pyjama_raye" and J.P.vetements.ours == 3 and J.tenue() == eq)
+	U.ouvrir_sac(); await clic.call("vestiaire"); ok("depuis le sac : se changer seulement", U._vest != null and bouton.call("v_renard") != null and bouton.call("c_1") == null); await clic.call("v_renard"); ok("changé", J.P.bonnet == "renard"); U.panneau.visible = false; await att(.1); ok("mannequin au repos", U._mannequin.v.render_target_update_mode == SubViewport.UPDATE_DISABLED); J._spawn = 0
+## Défilé : tous les vêtements, de face puis de dos, puis les écrans
+func photos_habits() -> void:
+	var dessin := func(n: String): print("  ", n, " : triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 18; w().t = 60; Ciel.forcee = 0; J.P.inv = {"laine": 7, "petale": 6, "bois": 20, "pierre": 9, "navet": 3, "lait": 1}
+	for y in range(-9, 9): for x in range(-9, 10): if w().sol(V(x, y)) != 1 and w().objet(V(x, y)) != "": w().poser(V(x, y), 0, "")
+	J.P.c = 1; w().poser(V(4, 1), 0, "metier"); J.moi.p = w().depart + Vector2(0, 1.5); J.ui.f_dire.visible = false; J.ui.rafraichir(); await photo("v_seul"); dessin.call("seul"); var H := Donnees.HABITS.keys(); var B := Donnees.BONNETS.keys(); var D := Vector2(1, 1).normalized(); var L := Vector2(1, -1).normalized(); J.rendu.cam.fov = 13
+	for i in 14: J.P.vetements = {}; J.autres[i + 2] = {"id": i + 2, "nom": "", "c": i % 6, "p": w().depart + L * (i % 5 - 2) * 1.15 + D * (i / 5 - 1) * 1.5, "a": PI / 4, "epee": 0, "equip": J.tenue(H[i % 10], B[i]), "marche": false, "coup": 0.0, "touche": false, "ko": false, "forme": "", "roule": 0.0, "fonce": 0.0}
+	J.moi.p = w().depart + Vector2(3, 3); await photo("v_face"); dessin.call("avec 14 copains"); for j in J.autres.values(): j.a = PI * 1.25
+	await photo("v_dos"); J.autres.clear(); J.P.vetements = {"lapin": 13, "nuit": 0, "ours": 0, "pyjama_raye": 0, "pyjama_etoile": 0, "sanglier": 0}; J.P.habit = "pyjama_etoile"; J.P.bonnet = "sanglier"; J.P.equip = {"casque": 1}; J.rendu.cam.fov = 24; J.changer_langue()
+	J.ui.ouvrir_vestiaire(true); await photo("v_metier"); J.ui._onglet = "habit"; J.ui._essayer("habit", "robe"); await photo("v_tenues"); J.ui.ouvrir_vestiaire(false); await photo("v_sac"); J.ui.panneau.visible = false; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.P.bonnet = "lapin"; J.transformer(); J.rendu.horizon = true; J.moi.a = .6; await att(2); J.ui.f_dire.visible = false; await photo("v_forme")
+	root.size = Vector2i(1600, 720); J.ui.ouvrir_vestiaire(true); await photo("v_couche")
 ## Établis : pose, ouverture, recettes, effets de l'équipement, objets à utiliser
 func etablis() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -214,7 +249,7 @@ func etablis() -> void:
 		J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); ok("retour ferme l'établi", J.actif and not J.ui.panneau.visible)
 	ok("tout l'équipement fabriqué", J.P.epee == 2 and J.P.equip == {"hache": 1, "pioche": 1, "plastron": 2, "casque": 2, "sabots": 1, "baton": 1}); ok("bâton dans la barre", J.ui.outils[1].visible); var i0: int = J.P.inv.bois; J.fabriquer(rec.call("Hache")); ok("pas de double achat", J.P.inv.bois == i0)
 	J.P.inv.bois = 0; J.P.equip.erase("hache"); J.fabriquer(rec.call("Hache")); ok("sans matériaux, rien", not J.P.equip.has("hache")); J.P.equip.hache = 1
-	w().poser(c, 0, "", 0); await att(.1); ok("armure visible", J.rendu._persos[J.moi.id].pieces.size() == 4); ok("pare 60 %", is_equal_approx(J.bonus("pare"), .6)); J.moi.pv = 10
+	w().poser(c, 0, "", 0); await att(.1); ok("armure visible", J.rendu._persos[J.moi.id].corps.mesh == Modeles.maillage("corps>plastron2", Modeles.COULEURS[J.P.c]) and J.rendu._persos[J.moi.id].jg.mesh == Modeles.maillage("jambe>sabot", Modeles.COULEURS[J.P.c])); ok("pare 60 %", is_equal_approx(J.bonus("pare"), .6)); J.moi.pv = 10
 	for i in 5: J.moi.inv = 0; J._blesser(1, J.moi.p + Vector2.UP)
 	ok("5 coups de 1 : 2 blessures", J.moi.pv == 8); J.moi.rec = Vector2.ZERO
 	# hache et pioche

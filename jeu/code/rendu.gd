@@ -139,7 +139,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
-			_plus(L, b, {"portail": "ronce", "souche2": "souche", "mousse": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
+			_plus(L, b, {"portail": "ronce", "souche2": "souche", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
@@ -294,11 +294,11 @@ func _animer_decor(dt: float) -> void:
 
 # ---------- personnages ----------
 func _maille(n: String, parent: Node3D, p := Vector3.ZERO, teinte := "", m: Material = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = Modeles.maillage(n, teinte); i.material_override = m if m else _mat_perso; i.position = p; parent.add_child(i); return i
-## Corps d'animal d'un joueur transformé, avec son bonnet
-func _animal(g: Node3D, forme: String, col: String) -> Dictionary:
-	var b := Node3D.new(); g.add_child(b); _maille(forme, b); _maille("s_bonnet", b, Vector3(0, .82, .4), col); var L := []
+## Corps d'animal d'un joueur transformé ; son bonnet est posé par _habiller
+func _animal(g: Node3D, forme: String) -> Dictionary:
+	var b := Node3D.new(); g.add_child(b); _maille(forme, b); var L := []
 	for p in [Vector3(-.2, .28, .26), Vector3(.2, .28, .26), Vector3(-.2, .28, -.38), Vector3(.2, .28, -.38)]: L.append(_maille("s_patte", b, p))
-	return {"b": b, "pattes": L}
+	return {"b": b, "pattes": L, "bonnet": _maille("s_bonnet", b, Vector3.ZERO, "#ffffff")}
 func _joueur_animal(P: Dictionary, j: Dictionary) -> void:
 	var fonce: bool = j.fonce > 0; var v := 24.0 if fonce else 15.0; var b: Node3D = P.animal.b; var m := 1.0 if j.marche or fonce else 0.0
 	for i in 4: P.animal.pattes[i].rotation.x = sin(t * v + (0.0 if i in [0, 3] else PI)) * .8 * m
@@ -313,15 +313,15 @@ func _joueur(j: Dictionary, dt: float) -> void:
 	var P = _persos.get(j.id)
 	if P and P.c != j.c: P.g.queue_free(); P = null
 	if not P:
-		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); var col: String = Modeles.COULEURS[clampi(j.c, 0, 5)]; add_child(g); var main := Node3D.new(); b.add_child(main)
-		P = {"g": g, "b": b, "c": j.c, "e": -1, "eq": 0, "pieces": [], "jg": _maille("jambe", b, Vector3(-.12, .22, 0)), "jd": _maille("jambe", b, Vector3(.12, .22, 0)), "corps": _maille("corps", b, Vector3.ZERO, col), "tete": _maille("tete", b, Vector3(0, .68, 0), col), "main": main, "lame": null, "pas": 0.0, "ph": randf() * 9, "f": "", "animal": null, "n": -9.0}; _persos[j.id] = P
+		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var main := Node3D.new(); b.add_child(main)
+		P = {"g": g, "b": b, "c": j.c, "e": -1, "eq": -1, "jg": _maille("jambe", b, Vector3(-.12, .22, 0)), "jd": _maille("jambe", b, Vector3(.12, .22, 0)), "corps": _maille("corps", b, Vector3.ZERO, "#ffffff"), "tete": _maille("tete", b, Vector3(0, .68, 0)), "main": main, "lame": null, "pas": 0.0, "ph": randf() * 9, "f": "", "animal": null, "n": -9.0}; _persos[j.id] = P
 	if P.f != j.forme:
 		P.f = j.forme; P.n = t; P.b.visible = j.forme == ""; if P.animal: P.animal.b.queue_free(); P.animal = null
-		if j.forme != "": P.animal = _animal(P.g, j.forme, Modeles.COULEURS[clampi(j.c, 0, 5)])
+		if j.forme != "": P.animal = _animal(P.g, j.forme); P.eq = -1
 	var ne: float = t - P.n; var gr := 1 - exp(-6 * ne) * cos(ne * 15) * .8; P.g.scale = Vector3(2 - gr, gr, 2 - gr) if ne < 1 else Vector3.ONE   # rebond en changeant de forme
 	if P.e != j.epee: P.e = j.epee; if P.lame: P.lame.queue_free()
 	if not is_instance_valid(P.lame) or P.lame.is_queued_for_deletion(): P.lame = _maille(Donnees.LAMES[clampi(j.epee, 0, Donnees.LAMES.size() - 1)], P.main)
-	if P.eq != j.get("equip", 0): P.eq = j.equip; _habiller(P)
+	if P.eq != j.get("equip", 0): P.eq = j.get("equip", 0); _habiller(P)
 	var s := sin(t * 13) if j.marche else 0.0; P.g.position = pos3(j.p); P.g.rotation.y = lerp_angle(P.g.rotation.y, j.a, minf(1, dt * 16))
 	P.jg.rotation.x = s * .9; P.jd.rotation.x = -s * .9; P.b.position.y = absf(s) * .07; var r := 1 + sin(t * 2.4 + P.ph) * .015 - (absf(cos(t * 13)) - .5) * (.07 if j.marche else 0.0)
 	P.corps.scale = Vector3(2 - r, r, 2 - r); P.tete.position.y = .68 * r; P.tete.rotation = Vector3(0, 0 if j.marche else sin(t * .7 + P.ph) * .22, s * .07)   # respire et regarde autour de lui
@@ -333,13 +333,18 @@ func _joueur(j: Dictionary, dt: float) -> void:
 		P.pas += dt
 		if P.pas > (.11 if j.fonce > 0 else .24): P.pas = 0.0; pas.emit(j.id, j.p)
 signal pas(id, p: Vector2)
-## Armure, casque et sabots portés : 2 bits par pièce (voir Jeu.tenue)
+## Vêtements et armure portés, d'après un seul nombre (voir Jeu.tenue). Tout est soudé au corps, à la tête et aux jambes : s'habiller n'ajoute aucun appel de dessin
 func _habiller(P: Dictionary) -> void:
-	for n in P.pieces: n.queue_free()
-	P.pieces = []; var a: int = P.eq & 3; var c: int = P.eq >> 2 & 3
-	if a: P.pieces.append(_maille("plastron%d" % mini(a, 2), P.corps))
-	if c: P.pieces.append(_maille("casque%d" % mini(c, 2), P.tete))
-	if P.eq >> 4 & 3: for j in [P.jg, P.jd]: P.pieces.append(_maille("sabot", j))
+	var col: String = Modeles.COULEURS[clampi(P.c, 0, 5)]; var M := mailles_habit(P.eq, col); P.corps.mesh = M[0]; P.tete.mesh = M[1]; P.jg.mesh = M[2]; P.jd.mesh = M[2]
+	if not P.animal: return
+	var v := _bonnet_de(P.eq); var n: MeshInstance3D = P.animal.bonnet; var simple: bool = v.m == "bonnet"; n.visible = v.m != "b_aucun"   # le même bonnet, en petit, sur la tête de l'animal
+	n.mesh = Modeles.maillage("s_bonnet" if simple else v.m, Donnees.couleur_habit(v, P.eq >> 20 & 15, col)); n.position = Vector3(0, .82, .4) if simple else Vector3(0, .53, .38); n.scale = Vector3.ONE * (1.0 if simple else .62)
+static func _vetement(D: Dictionary, i: int) -> Dictionary: return D.values()[i if i < D.size() else 0]
+static func _bonnet_de(eq: int) -> Dictionary: return _vetement(Donnees.BONNETS, eq >> 15 & 31)
+## [corps, tête, jambe] d'un joueur habillé
+static func mailles_habit(eq: int, col: String) -> Array:
+	var H := _vetement(Donnees.HABITS, eq >> 6 & 31); var B := _bonnet_de(eq); var a := mini(eq & 3, 2); var c := mini(eq >> 2 & 3, 2); var ch := Donnees.couleur_habit(H, eq >> 11 & 15, col)
+	return [Modeles.maillage(H.m + (">plastron%d" % a if a else ""), ch), Modeles.maillage("tete>" + B.m + (">casque%d" % c if c else ""), Donnees.couleur_habit(B, eq >> 20 & 15, col)), Modeles.maillage(H.get("jambe", "jambe") + (">sabot" if eq >> 4 & 3 else ""), ch)]
 func _bete(m: Betes.Bete, dt: float) -> void:
 	var M := m.def(); var boss := M.has("boss"); var P = _betes.get(m.id)
 	if not P:
@@ -493,14 +498,23 @@ func sous_doigt(e: Vector2):
 	while l < 90: l += .25; var q := o + d * l; if q.y < _base(Vector2(q.x, q.z) + n): return Vector2(q.x, q.z) + n
 	return null
 
-## Icônes photographiées depuis les modèles 3D
+## Petit studio photo à fond transparent
+func _studio(t_: Vector2i, large: float, oeil: Vector3, mode: SubViewport.UpdateMode) -> SubViewport:
+	var v := SubViewport.new(); v.size = t_; v.transparent_bg = true; v.own_world_3d = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = mode; add_child(v)
+	var k := Camera3D.new(); k.projection = Camera3D.PROJECTION_ORTHOGONAL; k.size = large; v.add_child(k); k.look_at_from_position(oeil, Vector3.ZERO); var l := DirectionalLight3D.new(); v.add_child(l); l.look_at_from_position(Vector3(-2, 4, 4), Vector3.ZERO); l.light_energy = .75
+	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = 2; e.ambient_light_color = Color("f5e6ee"); e.ambient_light_energy = .6; k.environment = e
+	return v
+## Le joueur vu de près dans le vestiaire : {v : studio, g : personnage, m : [corps, tête, jambe, jambe]}. Le studio ne tourne que quand on le regarde (voir Interface.maj)
+func mannequin() -> Dictionary:
+	var v := _studio(Vector2i(264, 352), 2.1, Vector3(0, 1.1, 4), SubViewport.UPDATE_DISABLED); var g := Node3D.new(); g.position.y = -.82; v.add_child(g); var L := []
+	for p in [Vector3.ZERO, Vector3(0, .68, 0), Vector3(-.12, .22, 0), Vector3(.12, .22, 0)]: L.append(_maille("jambe", g, p, "", _mat_sol))
+	return {"v": v, "g": g, "m": L}
+## Icônes photographiées depuis les modèles 3D ; « modèle#couleur » donne sa couleur à un vêtement
 func icones(noms: Dictionary) -> Dictionary:
 	var out := {}
 	for id in noms:
-		var v := SubViewport.new(); v.size = Vector2i(128, 128); v.transparent_bg = true; v.own_world_3d = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v)
-		var k := Camera3D.new(); k.projection = Camera3D.PROJECTION_ORTHOGONAL; k.size = 1.5; v.add_child(k); k.look_at_from_position(Vector3(3, 3, 4), Vector3.ZERO); var l := DirectionalLight3D.new(); v.add_child(l); l.look_at_from_position(Vector3(-2, 4, 4), Vector3.ZERO); l.light_energy = .75
-		var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = 2; e.ambient_light_color = Color("f5e6ee"); e.ambient_light_energy = .6; k.environment = e
-		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(noms[id]); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
+		var v := _studio(Vector2i(128, 128), 1.5, Vector3(3, 3, 4), SubViewport.UPDATE_ONCE); var nc: PackedStringArray = noms[id].split("#")
+		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(nc[0], "#" + nc[1] if nc.size() > 1 else ""); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
 		if noms[id] == "i_sanglier": o.rotation = Vector3(.35, .35, 0); z *= 1.15
 		if noms[id] in Donnees.LAMES: o.rotation = Vector3(-1, .2, .9); z *= 1.5
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
