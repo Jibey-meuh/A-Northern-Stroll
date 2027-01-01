@@ -6,10 +6,10 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3}
-var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0}
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3}
+var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0}
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
-var _recharge := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
+var _recharge := 0.0; var _sort := 0.0; var _garde := 0.0; var _en_main := 0; var _en_main_t := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
 var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO
 
 func _ready() -> void:
@@ -87,9 +87,32 @@ func gagner(k: String, n: int, de: Vector2, rang := 0) -> void:
 	if n <= 0: return
 	P.inv[k] = P.inv.get(k, 0) + n; rendu.butin(k, de, n); ui.flotter("+%d %s" % [n, tr(Donnees.ITEMS[k])], moi.p + Vector2(0, -.01 * rang)); ui.rafraichir()
 func choisir(i: int) -> void: outil = i; son.jouer("clic"); ui.rafraichir()
-func forger() -> void:
-	var N: Dictionary = Donnees.EPEES[P.epee + 1]; if not peut(N.cost): return
-	payer(N.cost); P.epee += 1; son.jouer("victoire"); rendu.poussiere("etoiles", moi.p, 1); ui.dire(tr("%s : forgée !") % tr(N.n), 2.5); ui.rafraichir(); sauver()
+## Niveau possédé d'un équipement : 0 = pas encore fabriqué
+func niveau(f: String) -> int: return P.epee if f == "epee" else int(P.equip.get(f, 0))
+## Ce que l'équipement porté ajoute : "pare" ou "vite"
+func bonus(cle: String) -> float:
+	var s := 0.0; for r in Donnees.RECETTES: if r.has(cle) and niveau(r.f) == r.niv: s += r[cle]
+	return s
+## Tenue visible par les copains, en un seul nombre : 2 bits par pièce
+func tenue() -> int: return clampi(niveau("plastron"), 0, 2) | clampi(niveau("casque"), 0, 2) << 2 | clampi(niveau("sabots"), 0, 1) << 4
+func fabriquer(r: Dictionary) -> void:
+	if moi.ko or not peut(r.cost) or (r.has("f") and niveau(r.f) != r.niv - 1): return
+	payer(r.cost); son.jouer({"forge": "enclume", "armurerie": "pose", "magie": "sort"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
+	if r.has("donne"): P.inv[r.donne[0]] = P.inv.get(r.donne[0], 0) + r.donne[1]
+	elif r.f == "epee": P.epee = r.niv
+	else: P.equip[r.f] = r.niv
+	ui.dire(tr("%s : c’est fabriqué !") % tr(r.n), 2); ui.defiler(0); ui.rafraichir(); sauver()
+## Potion ou pierre, depuis le sac
+func utiliser_objet(k: String) -> void:
+	if moi.ko or not peut({k: 1}): return
+	if k == "potion" and moi.pv >= 10: ui.panneau.visible = false; ui.dire("Tu es déjà en pleine forme.", 1.5); return
+	payer({k: 1}); ui.panneau.visible = false; ui.rafraichir()
+	match k:
+		"potion": moi.pv = 10; son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1); ui.dire("Tous tes cœurs sont revenus.", 1.5)
+		"retour": _voyager(chez_moi()); rendu.poussiere("magie", moi.p, .6); ui.dire("Te revoilà à la maison.", 1.5)
+	sauver()
+## Là où le joueur se réveille : son lit dans son propre monde, sinon le village
+func chez_moi() -> Vector2: return P.lit if reseau.hote() and P.lit is Vector2 else w.depart
 func manger() -> void:
 	if moi.pv >= 10: ui.dire("Tu n’as pas faim.", 1.2); return
 	if not peut({"navet": 1}): return
@@ -116,12 +139,13 @@ func _matin() -> void: if w.est_nuit(): w.t = ceilf(w.t / Donnees.JOUR) * Donnee
 # ---------- actions ----------
 func devant(d := .8) -> Vector2: return moi.p + Vector2(sin(moi.a), cos(moi.a)) * d
 func agir() -> void:
-	if not actif or moi.ko or _recharge > 0: return
+	if not actif or moi.ko or _recharge > 0 or (Donnees.TOOLS[outil].id == "baton" and _sort > 0): return
 	_recharge = .36; moi.coup = 1.0; moi.nb += 1
 	if Donnees.TOOLS[outil].id == "epee": _trancher()
+	elif Donnees.TOOLS[outil].id == "baton": _ensorceler()
 	else: construire(Monde.case_de(devant()))
 func _trancher() -> void:
-	var f := devant(.7); var dmg: int = Donnees.EPEES[P.epee].dmg; var touche := false
+	var f := devant(.7); var dmg: int = Donnees.EPEES[clampi(P.epee, 0, 2)]; var touche := false
 	for m in betes.duplicate():
 		if m.p.distance_to(f) >= m.def().r + .85: continue
 		var d: Vector2 = (m.p - moi.p).normalized(); touche = true; m.flash = .22; ui.flotter("-%d" % dmg, m.p, Color("ffe08a"))
@@ -132,16 +156,40 @@ func _trancher() -> void:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var c := c0 + Vector2i(x, y); var k := w.objet(c); if k == "": continue
-			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "entree", "sortie", "coffre"]): continue
+			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "entree", "sortie", "coffre"] or Donnees.ETABLIS.has(k)): continue
 			var d := Monde.centre(c).distance_to(f); if d < bd: bd = d; best = c
 	if best == null: son.jouer("vent"); return
 	if _utiliser(best): return
-	var c: Vector2i = best; var k := w.objet(c); var o: Dictionary = Donnees.OBJ[k]; var n: int = _coups.get(c, 0) + dmg; var p := Monde.centre(c); var sens := 1.0 if p.x > moi.p.x else -1.0
+	var c: Vector2i = best; var k := w.objet(c); var o: Dictionary = Donnees.OBJ[k]; var plus := _outil_pour(k); var n: int = _coups.get(c, 0) + dmg + plus[0]; var p := Monde.centre(c); var sens := 1.0 if p.x > moi.p.x else -1.0
 	_effet_coup(c, k, sens); reseau.envoyer("secoue", [c, k, sens])
 	if n >= o.hp:
 		_coups.erase(c); poser(c, w.sol(c), o.next, w.t); if k != "herbe": son.jouer("craque"); rendu.poussiere("poussiere", p, .2); rendu.reagir(c, "rebond")
-		for i in o.drop.size(): var q := randi_range(o.drop[i][1], o.drop[i][2]); gagner(o.drop[i][0], q, p, i); if o.drop[i][0] == "bois": compter("bois", q)
+		for i in o.drop.size(): var q: int = randi_range(o.drop[i][1], o.drop[i][2]) + plus[1]; gagner(o.drop[i][0], q, p, i); if o.drop[i][0] == "bois": compter("bois", q)
 	else: _coups[c] = n
+## Hache ou pioche : sort toute seule du sac. Renvoie [force en plus, butin en plus]
+func _outil_pour(k: String) -> Array:
+	for r in Donnees.RECETTES: if r.has("coupe") and k in r.coupe[0] and niveau(r.f) >= r.niv: _en_main = Donnees.LAMES.find(r.img); _en_main_t = .7; return [r.coupe[1], r.coupe[2]]
+	return [0, 0]
+## Bâton : un trait file vers le monstre le plus proche devant soi, sinon tout droit
+func _ensorceler() -> void:
+	_sort = Donnees.SORT.recharge; var f := devant(1) - moi.p; var cible: Betes.Bete = null; var bd: float = Donnees.SORT.portee
+	for m in betes: var v: Vector2 = m.p - moi.p; if v.length() < bd and (v.length() < 1 or absf(f.angle_to(v)) < .8) and _degage(moi.p, m.p): bd = v.length(); cible = m
+	var vers := moi.p as Vector2
+	if cible: vers = cible.p; moi.a = atan2(vers.x - moi.p.x, vers.y - moi.p.y)
+	else: for i in 12: if _degage(moi.p, vers + f * .5): vers += f * .5
+	son.jouer("sort"); rendu.trait_magique(moi.p, vers); reseau.envoyer("sort", [moi.p, vers])
+	if cible: get_tree().create_timer(bd / Donnees.SORT.v).timeout.connect(_sort_arrive.bind(cible.id, (vers - moi.p).normalized()))
+func _sort_arrive(id: int, d: Vector2) -> void:
+	for m in betes.duplicate():
+		if not actif or m.id != id: continue
+		var dmg: int = Donnees.SORT.dmg; m.flash = .22; ui.flotter("-%d" % dmg, m.p, Color("d9c2ff")); son.jouer("coup", 1.3, moi.p.distance_to(m.p))
+		if reseau.hote(): frapper(id, dmg, d)
+		else: reseau.envoyer("frappe", [id, dmg, d], 1)
+## Rien de solide entre a et b ; l'eau n'arrête pas un sort
+func _degage(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / .3)
+	for i in range(1, n): var q := a.lerp(b, i / float(n)); if w.sol(Monde.case_de(q)) != 1 and w.solide(q): return false
+	return true
 ## L'arbre tremble et perd des feuilles, la pierre fait des éclats
 func _effet_coup(c: Vector2i, k: String, sens: float) -> void:
 	var p := Monde.centre(c); var loin: float = moi.p.distance_to(p); rendu.reagir(c, "coup", sens)
@@ -177,6 +225,7 @@ func _utiliser(c: Vector2i) -> bool:
 		"coffre":
 			if betes.any(func(m): return m.p.distance_to(Monde.centre(c)) < 7): ui.dire("Des monstres gardent le coffre : chasse-les d’abord.", 2.5)
 			else: reseau.envoyer("coffre", c); _coffre(c); poser(c, 5, "coffre_ouvert", w.t)
+		"forge", "armurerie", "magie": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_etabli(w.objet(c))
 		"rune": compter("rune"); son.jouer("quete"); ui.dire("La pierre murmure : « Le Roi des Aulnes t’attend dans une prochaine version. »", 5)
 		_: return false
 	return true
@@ -198,6 +247,7 @@ func construire(c: Vector2i) -> void:
 		elif s == 4 and k == "": poser(c, 0, ""); gagner("bois", 1, p)
 		else: return
 		son.jouer("craque"); rendu.poussiere("copeaux", p); return
+	if Donnees.ETABLIS.has(k): _utiliser(c); return
 	if s == 1: ui.dire("Pas dans l’eau !", 1.4); return
 	var libre := k in ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi"]; var champ: bool = k == "navet"
 	if O.id in ["houe", "graine"] and champ: _utiliser(c); return
@@ -218,9 +268,12 @@ func construire(c: Vector2i) -> void:
 	if O.has("ground"): poser(c, O.ground, "")
 	else: poser(c, s, O.put, w.t if O.put == "navet" else 0.0)
 	compter(O.id); son.jouer("terre" if O.id == "graine" else "pose"); rendu.poussiere("poussiere", p, .1); ui.rafraichir()
+	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire("Touche l’établi pour fabriquer.", 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
 func _blesser(n: int, de: Vector2) -> void:
 	if moi.inv > 0 or moi.ko: return
-	moi.pv = maxi(0, moi.pv - n); moi.inv = 1.0; son.jouer("aie"); ui.flotter("-%d" % n, moi.p, ui.ROSE); moi.rec = (moi.p - de).normalized() * 8
+	_garde += n * bonus("pare"); var pare := mini(int(_garde + .001), n); _garde -= pare; n -= pare; moi.inv = 1.0   # l'armure évite une part des dégâts, sans hasard
+	if n == 0: son.jouer("enclume", .8); ui.flotter(tr("Paré !"), moi.p, Color("cfe9ff")); moi.rec = (moi.p - de).normalized() * 5; return
+	moi.pv = maxi(0, moi.pv - n); son.jouer("aie"); ui.flotter("-%d" % n, moi.p, ui.ROSE); moi.rec = (moi.p - de).normalized() * 8
 	if moi.pv == 0: moi.ko = 3.2; ui.dire("Aïe ! Tu te réveilles bientôt au village. Tu ne perds rien.", 2.5)
 func _pas(id, p: Vector2) -> void: var s := w.sol(Monde.case_de(p)); son.jouer("pas_bois" if s == 4 else "pas", 1, moi.p.distance_to(p)); if id == moi.id and s != 4: rendu.poussiere("poussiere", p, .05)
 
@@ -255,11 +308,15 @@ func _input(e: InputEvent) -> void:
 			KEY_H: rendu.horizon = not rendu.horizon
 			KEY_F: manger()
 		if e.keycode >= KEY_1 and e.keycode <= KEY_9: choisir(e.keycode - KEY_1)
+## Un menu s'ouvre sous les doigts : on oublie les appuis en cours
+func _lacher() -> void:
+	for b in _tenus.values(): b.appui = false
+	_tenus.clear(); _agir = -1; _stick = -1; ui.stick.visible = false; ui.stick_v = Vector2.ZERO
 ## Toucher le décor : on se tourne vers le point, puis on construit ou on agit
 func _toucher(e: Vector2) -> void:
 	var p = rendu.sous_doigt(e); if p == null or moi.ko: return
 	var d: Vector2 = p - moi.p; moi.a = atan2(d.x, d.y)
-	if Donnees.TOOLS[outil].id == "epee": agir()
+	if Donnees.TOOLS[outil].id in ["epee", "baton"]: agir()
 	elif _recharge <= 0: _recharge = .2; moi.coup = 1.0; moi.nb += 1; construire(Monde.case_de(p))
 
 # ---------- accueil et coopération ----------
@@ -294,15 +351,16 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 		"case": if d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1)): w.poser(d[0], d[1], d[2], float(d[3])); if actif: son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.centre(d[0]))); rendu.reagir(d[0], "rebond")
 		"coffre": if d is Vector2i and w.objet(d) == "coffre": _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
+		"sort": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 12: rendu.trait_magique(d[0], d[1]); son.jouer("sort", 1, moi.p.distance_to(d[0]))
 		"frappe": if reseau.hote() and d is Array and d.size() == 3 and d[0] is int and d[1] is int and d[2] is Vector2: frapper(d[0], d[1], d[2])
 		"butin": if de == 1 and d is Array and d.size() == 2 and Donnees.MOBS.has(d[0]) and d[1] is Vector2: _butin(d[0], d[1])
 		"appel": if reseau.hote(): _appeler_boss()
 		"dodo": if reseau.hote(): _matin()
-		"etat": if d is Array and d.size() >= 9 and d[0] is String and d[1] is int and d[2] is Vector2: _etat(d, de)
+		"etat": if d is Array and d.size() >= 10 and d[0] is String and d[1] is int and d[2] is Vector2: _etat(d, de)
 func _etat(d: Array, de: int) -> void:
 	if not actif: return
 	if not autres.has(de): autres[de] = {"id": de, "p": d[2], "a": 0.0, "coup": 0.0, "nb": d[4], "touche": false, "ko": false, "marche": false}; ui.dire(tr("%s arrive au village !") % d[0].left(14), 2); son.jouer("quete")
-	var j: Dictionary = autres[de]; j.nom = d[0].left(14); j.c = clampi(d[1], 0, 5); j.but = d[2]; j.ba = float(d[3]); j.epee = int(d[5]); j.ko = bool(d[6]); j.touche = bool(d[7]); if d[4] != j.nb: j.nb = d[4]; j.coup = 1.0
+	var j: Dictionary = autres[de]; j.nom = d[0].left(14); j.c = clampi(d[1], 0, 5); j.but = d[2]; j.ba = float(d[3]); j.epee = int(d[5]); j.equip = d[9] if d[9] is int else 0; j.ko = bool(d[6]); j.touche = bool(d[7]); if d[4] != j.nb: j.nb = d[4]; j.coup = 1.0
 	if de != 1 or not d[8] is Array or d[8].size() != 3: return
 	if absf(w.t - d[8][0]) > 1.5: w.t = float(d[8][0])
 	if d[8][1] and not w.boss1: w.boss1 = true; rendu.tout_salir()
@@ -317,7 +375,7 @@ func _synchro(dt: float) -> void:
 	for j in autres.values(): if j.has("but"): var d: float = j.p.distance_to(j.but); j.marche = d > .06; j.p = j.but if d > 6 else j.p.lerp(j.but, minf(1, dt * 11)); j.a = j.ba; j.coup = maxf(0, j.coup - dt * 3.4)
 	if not reseau.hote(): for m in betes: m.p = m.but if m.p.distance_to(m.but) > 6 else m.p.lerp(m.but, minf(1, dt * 11))
 	_envoi -= dt; if _envoi > 0: return
-	_envoi = .07; var e := [P.nom, P.c, moi.p, moi.a, moi.nb, P.epee, moi.ko > 0, moi.touche, null]; if reseau.hote(): e[8] = [w.t, w.boss1, betes.map(func(m): return [m.id, m.k, m.p, m.hp, m.maxi, m.s, m.a])]
+	_envoi = .07; var e := [P.nom, P.c, moi.p, moi.a, moi.nb, moi.epee, moi.ko > 0, moi.touche, null, moi.equip]; if reseau.hote(): e[8] = [w.t, w.boss1, betes.map(func(m): return [m.id, m.k, m.p, m.hp, m.maxi, m.s, m.a])]
 	reseau.etat(e)
 
 func objectif_atteint(q: int) -> bool:
@@ -335,15 +393,17 @@ func objectif_atteint(q: int) -> bool:
 		9: return w.boss1
 		10: return n.has("rune")
 		11: return n.has("coffre")
+		12: return n.has("armurerie") and n.has("magie")
 	return false
 
 # ---------- boucle ----------
 func _process(dt: float) -> void:
 	if actif: _surveiller(dt)
-	dt = minf(dt, .06); _t += dt; w.t += dt; _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.epee = P.epee
+	dt = minf(dt, .06); _t += dt; w.t += dt; _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.equip = tenue(); _sort -= dt; _en_main_t -= dt
+	moi.epee = Donnees.LAMES.find("baton") if Donnees.TOOLS[outil].id == "baton" else _en_main if _en_main_t > 0 else P.epee
 	for m in betes: m.flash -= dt
 	if moi.ko > 0:
-		moi.ko -= dt; moi.marche = false; if moi.ko <= 0: moi.ko = 0.0; moi.pv = 10; moi.inv = 2.0; moi.p = P.lit if reseau.hote() and P.lit is Vector2 else w.depart
+		moi.ko -= dt; moi.marche = false; if moi.ko <= 0: moi.ko = 0.0; moi.pv = 10; moi.inv = 2.0; moi.p = chez_moi()
 	elif actif: _marcher(dt)
 	if reseau.en_ligne() and actif: _synchro(dt)
 	if reseau.hote() and actif:
@@ -352,7 +412,7 @@ func _process(dt: float) -> void:
 	for m in betes: if m.s == 3 and m.p.distance_to(moi.p) < m.def().r + .28: _blesser(m.def().dmg, m.p)
 	while actif and objectif_atteint(P.q): P.q += 1; son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2); ui.dire("Objectif atteint !", 1.5)
 	_sauve += dt; if _sauve > 10: _sauve = 0; sauver()
-	var O: Dictionary = Donnees.TOOLS[outil]; rendu.viser(Monde.case_de(devant()) if actif and O.id != "epee" and not moi.ko else null, peut(O.get("cost", {})))
+	var O: Dictionary = Donnees.TOOLS[outil]; rendu.viser(Monde.case_de(devant()) if actif and not O.id in ["epee", "baton"] and not moi.ko else null, peut(O.get("cost", {})))
 	var c := rendu.dessiner(moi, autres.values(), betes, dt); son.ambiance(c, dt); if c.eclair: get_tree().create_timer(.5).timeout.connect(son.jouer.bind("tonnerre"))
 	if actif: ui.maj(dt)
 func _marcher(dt: float) -> void:
@@ -360,7 +420,7 @@ func _marcher(dt: float) -> void:
 	if not OS.has_feature("mobile") and not ui.panneau.visible: v += Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	v = v.limit_length(1); moi.marche = v.length() > .12
 	if moi.marche:
-		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); moi.p = w.bouger(moi.p, v * 3.7 * dt, .25)[0]; var c := Monde.case_de(moi.p)
+		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); moi.p = w.bouger(moi.p, v * 3.7 * (1 + bonus("vite")) * dt, .25)[0]; var c := Monde.case_de(moi.p)
 		if c != _frole and not P.n.has("donjon") and w.entrees.any(func(e): return maxi(absi(e.x - c.x), absi(e.y - c.y)) < 4): ui.dire("Un passage sous la colline ! Frappe l’entrée pour descendre.", 2)
 		if c != _frole: _frole = c; if w.objet(c) in ["herbe", "navet"]: rendu.reagir(c, "frole", signf(v.x + .01)); son.jouer("feuilles", 1.6, 4)
 	if moi.rec != Vector2.ZERO: moi.p = w.bouger(moi.p, moi.rec * dt, .25)[0]; moi.rec *= pow(.0001, dt); if moi.rec.length() < .3: moi.rec = Vector2.ZERO
