@@ -13,12 +13,12 @@ var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
 var suivi := 0.0                 ## vue rapprochée : angle ajouté aux quarts de tour pour passer derrière le joueur
 var _cap := NAN; var _quart := 0  ## dernière direction de marche, à rejoindre même après l'arrêt ; oubliée si on tourne la vue au bouton
-var _blocs := {}                 ## Vector2i -> {n: Node3D, lots: {modèle: MultiMesh}, place: {case: [modèle, index] ou ["", pied du mur]}, fixes: {clé: [modèles, positions]}, murs: {clé: maillage}, vivant}
+var _blocs := {}                 ## Vector2i -> {n: Node3D, lots: {modèle: MultiMesh}, place: {case: [modèle, index] ou ["", pied du mur]}, fixes: {clé: [modèles, positions]}, murs: {clé: maillage}, echeance : heure du monde où quelque chose y poussera}
 var abri := false; var _etage := 0   ## le joueur est sous un toit ou un étage ; niveau où il se trouve
-var _sales := {}; var _reliefs := {}; var _hauteurs := {}; var _effets := []
+var _sales := {}; var _reliefs := {}; var _hauteurs := {}; var _prets := {}; var _effets := []
 var _mat_sol := StandardMaterial3D.new(); var _mat := ShaderMaterial.new(); var _mat_maison := ShaderMaterial.new(); var _eau := MeshInstance3D.new(); var _mat_perso := StandardMaterial3D.new()
 var _persos := {}; var _betes := {}; var _flammes := {}; var _lampes: Array[OmniLight3D] = []; var _curseur := MeshInstance3D.new(); var _curseur_mur := MeshInstance3D.new()
-var _vols := []; var _part := {}; var _papillons := []; var _tic := 0.0; var _tic_etabli := 0.0; var _traits := []; var _mat_trait := StandardMaterial3D.new(); var t := 0.0
+var _vols := []; var _part := {}; var _papillons := []; var _tic_etabli := 0.0; var _traits := []; var _mat_trait := StandardMaterial3D.new(); var t := 0.0
 var rafale := 0.0; var _phase := 0.0   ## coup de vent qui retombe vite ; balancement des arbres cumulé
 signal ramasse(k: String)
 
@@ -84,7 +84,7 @@ func charger(m: Monde) -> void:
 	if w and w.change.is_connected(_case_change): w.change.disconnect(_case_change)
 	w = m; w.change.connect(_case_change); _hauteurs.clear(); _effets.clear(); _sales.clear()
 	for b in _blocs.values(): b.n.queue_free()
-	_blocs.clear()
+	_blocs.clear(); _oublier_prets()
 	for L in [_persos, _betes, _flammes]:
 		for v in L.values(): (v.g if v is Dictionary else v).queue_free()
 		L.clear()
@@ -92,13 +92,16 @@ func charger(m: Monde) -> void:
 	_vols.clear(); _allures.clear(); _n_trace = 0; if _traces: _traces.visible_instance_count = 0
 	for v in _traits: v.n.queue_free()
 	_traits.clear()
+func _oublier_prets() -> void:
+	for n in _prets.values(): n.free()
+	_prets.clear()
 func _case_change(c: Vector2i) -> void:
 	var s := Monde.au_sol_c(c); _sales[Monde.bloc_de(s)] = true
 	if c.x >= Monde.SOCLE.x or Monde.est_arete(c):   # un mur touche aussi les cases voisines ; un sol aplani change le relief autour
 		for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s + Vector2i(x, y)); _sales[k] = true; if c.x >= Monde.SOCLE.x: _hauteurs.erase(k); _reliefs[k] = true
 	elif c != s: for x in [-3, 3]: for y in [-3, 3]: _sales[Monde.bloc_de(s + Vector2i(x, y))] = true   # un toit change la pente de ses voisins
 	if c != s: for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s) + Vector2i(x, y); if _blocs.has(k) and not _sales.has(k) and _blocs[k].etages.values().any(func(e): return e.has("dedans")): _sales[k] = false   # une pièce à cheval sur deux blocs peut s'ouvrir
-func tout_salir() -> void: for k in _blocs: _sales[k] = true
+func tout_salir() -> void: for k in _blocs: _blocs[k].echeance = -INF   # refaits un par image
 
 # ---------- terrain ----------
 ## Hauteurs des 17 x 17 coins d'un bloc : relief doux, aplati au village et au cercle de pierres, plage près de l'eau
@@ -140,17 +143,20 @@ func pos3(p: Vector2, h := 0.0) -> Vector3: return Vector3(p.x, altitude(p) + h,
 static var TONS := {"herbe": ["86c463", "94d06e", "79b858"], "foret": ["4c8a66", "568f6c", "437c5d"], "chemin": ["e3c68e", "d8b97f", "dcc088"], "sable": ["f1dca6", "ead29a", "f4e2b2"], "marais": ["75934f", "7f9c58", "6b8849"], "boue": ["8f7c58", "86734f", "988560"], "tourbe": ["5f7468", "677c6e", "586c60"], "dalle": ["6d6690", "746d98", "676089"], "vide": ["1b1430", "1b1430", "1b1430"], "fond": ["58a9ae", "4f9fa8", "58a9ae"], "neige": ["ccd9ea", "d5e0ef", "c3d2e6"], "glace": ["8cc6dc", "97cfe3", "82bcd5"], "galets": ["a9b3c4", "b7c0cf", "9da8bb"], "piste": ["a6b5cb", "9cacc4", "b0bed2"], "givre": ["7f93b8", "889cc0", "768aaf"]}
 static func _static_init() -> void: for k in TONS: TONS[k] = TONS[k].map(func(c): return Color(c))
 func _terrain(k: Vector2i) -> MeshInstance3D:
-	var H := _haut(k); var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var coins := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+	var H := _haut(k); var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); P.resize(B * B * 6); N.resize(B * B * 6); C.resize(B * B * 6); var j := 0
 	var G := Monde.grille(k, 8, 8); var donjon := Monde.num_donjon(Vector2(k * B)) if k.x * B >= Monde.DX - Monde.DPAS / 2 else -1; var dalle := "givre" if donjon >= 10 else "tourbe" if donjon >= 8 else "dalle"; var nord := k.y < 0
-	for y in B:
-		for x in B:
-			var gx := k.x * B + x; var gy := k.y * B + y; var s := w.sol(Vector2i(gx, gy)); var q := coins.map(func(c): return Vector3(x + c.x, H[(y + c.y) * (B + 1) + x + c.x], y + c.y)); var mn := minf(minf(q[0].y, q[1].y), minf(q[2].y, q[3].y))
+	for x in B:
+		var gx := k.x * B + x; var onde_ := sin(gx * .9) * 1.2; var f := w.front(gx) + 1; var f2 := w.front2(gx) + 1
+		for y in B:
+			var gy := k.y * B + y; var s := w.sol(Vector2i(gx, gy)); var l := y * (B + 1) + x; var q0 := Vector3(x, H[l], y); var q1 := Vector3(x + 1, H[l + 1], y); var q2 := Vector3(x, H[l + B + 1], y + 1); var q3 := Vector3(x + 1, H[l + B + 2], y + 1); var mn := minf(minf(q0.y, q1.y), minf(q2.y, q3.y))
+			var humide := gy + onde_ < f2; var nom := dalle if s == 5 else "vide" if s == 6 else "glace" if s == 7 else ("fond" if mn < -1 else "galets" if s == 1 or mn < -.2 else "piste" if s == 3 else "neige") if nord else ("fond" if mn < -1 else "boue" if humide else "sable") if s == 1 else "chemin" if s == 3 else ("boue" if humide else "sable") if mn < -.2 else "marais" if humide else "foret" if gy + onde_ < f else "herbe"
+			var tons: Array = TONS[nom]; var nuance := nom == "herbe" or nom == "foret" or nom == "marais"; j = (y * B + x) * 6
 			for n in 2:
-				var r := Monde.h(gx, gy, 20 + n); var humide := gy + sin(gx * .9) * 1.2 < w.front2(gx) + 1; var nom := dalle if s == 5 else "vide" if s == 6 else "glace" if s == 7 else ("fond" if mn < -1 else "galets" if s == 1 or mn < -.2 else "piste" if s == 3 else "neige") if nord else ("fond" if mn < -1 else "boue" if humide else "sable") if s == 1 else "chemin" if s == 3 else ("boue" if humide else "sable") if mn < -.2 else "marais" if humide else "foret" if gy + sin(gx * .9) * 1.2 < w.front(gx) + 1 else "herbe"
-				var c: Color = TONS[nom][int(r * 2.999)]
-				if nom == "herbe" or nom == "foret" or nom == "marais": c.h += (G[y * 17 + x] - .5) * .05; c.v += (r - .5) * .035
-				var tr: Array = [q[0], q[1], q[2]] if n == 0 else [q[1], q[3], q[2]]; var nn: Vector3 = (tr[2] - tr[0]).cross(tr[1] - tr[0]).normalized()
-				for v in tr: P.append(v); N.append(nn); C.append(c)
+				var r := Monde.h(gx, gy, 20 + n); var c: Color = tons[int(r * 2.999)]
+				if nuance: c.h += (G[y * 17 + x] - .5) * .05; c.v += (r - .5) * .035
+				var t0 := q0 if n == 0 else q1; var t1 := q1 if n == 0 else q3; var nn := (q2 - t0).cross(t1 - t0).normalized()
+				P[j] = t0; P[j + 1] = t1; P[j + 2] = q2; for v in 3: N[j + v] = nn; C[j + v] = c
+				j += 3
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = _mat_sol; i.cast_shadow = 0; return i
 
@@ -158,17 +164,21 @@ func _terrain(k: Vector2i) -> MeshInstance3D:
 func _remplir(k: Vector2i, toits := true) -> void:
 	var b: Dictionary
 	if _blocs.has(k): b = _blocs[k]
-	else: b = {"n": Node3D.new(), "lots": {}, "place": {}, "vivant": false, "etablis": [], "etages": {}, "murs": {}, "meubles": []}; b.n.position = Vector3(k.x * B, 0, k.y * B); b.terrain = _terrain(k); b.n.add_child(b.terrain); add_child(b.n); _blocs[k] = b; _reliefs.erase(k)
+	else: b = {"n": Node3D.new(), "lots": {}, "place": {}, "echeance": INF, "etablis": [], "etages": {}, "murs": {}, "meubles": []}; b.n.position = Vector3(k.x * B, 0, k.y * B); b.terrain = null
+	if not b.terrain:   # bloc neuf : son sol est peut-être déjà prêt (voir dessiner)
+		if _prets.has(k) and _reliefs.has(k): _prets[k].free(); _prets.erase(k)
+		b.terrain = _prets[k] if _prets.has(k) else _terrain(k); _prets.erase(k); _reliefs.erase(k); b.n.add_child(b.terrain); add_child(b.n); _blocs[k] = b
 	if _reliefs.has(k): _reliefs.erase(k); b.terrain.queue_free(); b.terrain = _terrain(k); b.n.add_child(b.terrain)
-	var L := {}; b.place = {}; b.fixes = {}; b.closes = {}; b.vivant = false; b.etablis = []
+	var L := {}; b.place = {}; b.fixes = {}; b.closes = {}; b.echeance = INF; b.etablis = []
 	for y in B:
 		for x in B:
 			var c := k * B + Vector2i(x, y); var s := w.sol(c); var o := w.objet(c)
 			if s == 2: _plus(L, b, "labour", c, 0, 1, -.04, false)
 			elif Monde.plancher(s): _planches(b, c, s)
-			if o == "": if w.brut(c) != "": b.vivant = true
 			if o == "" or o in ["isba_bord", "isba_vide", "ygg_bord", "drakkar_bord"]: continue
-			var d: Dictionary = Donnees.OBJ[o]; if d.has("regrow") or d.has("crop"): b.vivant = true
+			var d: Dictionary = Donnees.OBJ[o]
+			if d.has("regrow"): b.echeance = minf(b.echeance, w.date(c) + d.regrow[1])
+			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
@@ -501,6 +511,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	t += dt; var p := Monde.au_sol(moi.p); _centre = p; _etage = Monde.niveau(moi.p); abri = w.couvert(moi.p); var ici := pos3(moi.p); var cb := Monde.bloc_de(Monde.case_de(p)); var rayon := 3 if horizon else 2
 	# blocs : on oublie les lointains, puis on en crée un par image (les 9 plus proches d'un coup au premier affichage)
 	for k in _blocs.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _blocs[k].n.queue_free(); _blocs.erase(k)
+	for k in _prets.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _prets[k].free(); _prets.erase(k)
 	if _hauteurs.size() > 150: for k in _hauteurs.keys(): if not _blocs.has(k): _hauteurs.erase(k)
 	var neufs := 0
 	for r in range(0, rayon + 1):
@@ -508,9 +519,10 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 			for x in range(-r, r + 1):
 				var k := cb + Vector2i(x, y); if maxi(absi(x), absi(y)) != r or _blocs.has(k) or (neufs > 0 and _blocs.size() >= 9): continue
 				neufs += 1
-				if _blocs.size() < 9 or _hauteurs.has(k): _remplir(k)
-				else: _haut(k)   # travail partagé sur deux images : le relief, puis le décor
-	_tic += dt; if _tic > 1: _tic = 0.0; for k in _blocs: if _blocs[k].vivant and not _sales.has(k): _sales[k] = false
+				if _blocs.size() < 9 or _prets.has(k): _remplir(k)
+				elif _hauteurs.has(k): _prets[k] = _terrain(k)
+				else: _haut(k)   # travail partagé sur trois images : le relief, le sol, puis le décor
+	for k in _blocs: if w.t > _blocs[k].echeance and not _sales.has(k): _sales[k] = false; break   # quelque chose vient de pousser : un bloc par image, sans à-coup
 	for k in _sales: if _blocs.has(k): _remplir(k, _sales[k])
 	_sales.clear(); _cacher_etages(cb); _animer_decor(dt); _animer_vols(dt, moi.p); _animer_traits(dt); _animer_etablis(p, dt)
 	# vue rapprochée : en marchant de côté, la caméra passe lentement derrière, et finit son tour à l'arrêt ; tout droit ou à reculons, elle ne bouge pas. Vue éloignée : retour à l'angle fixe le plus proche

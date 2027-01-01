@@ -877,7 +877,7 @@ func _etat(d: Array, de: int) -> void:
 	if de != 1 or not d[8] is Array or d[8].size() != 4: return
 	if absf(w.t - d[8][0]) > 1.5: w.t = float(d[8][0])
 	if d[8][1] and not w.boss1: w.boss1 = true; rendu.tout_salir()
-	w.noter_vaincus(d[8][3])
+	if w.noter_vaincus(d[8][3]): rendu.tout_salir()
 	var anc := {}; for m in betes: anc[m.id] = m
 	betes.clear()
 	for a in d[8][2]:   # [id, sorte, position, vie, vie max, état, orientation]

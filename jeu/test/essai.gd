@@ -709,3 +709,34 @@ func doigt(i: int, p: Vector2, bas: bool) -> void: var e := InputEventScreenTouc
 func glisse(i: int, p: Vector2, r := Vector2.ZERO) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.relative = root.get_screen_transform().basis_xform(r); e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()
 func icone() -> void:
 	J.rendu.icones({"k": "korrigan"}); var v: SubViewport = J.rendu.get_child(-1); v.size = Vector2i(512, 512); v.get_child(0).look_at_from_position(Vector3(.6, 1.2, 4), Vector3.ZERO); v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; await att(.5); v.get_texture().get_image().save_png("user://icone.png")
+## Coût de chaque scène chargée, chiffres de l'ordinateur d'essai : triangles et appels de dessin (sous xvfb-run), puis temps de calcul du jeu par image, moyen et pire.
+## Une seule scène : mesures prairie (ou maison, animaux, recolte, foret, marais, monts, horizon, donjon, boss, marche)
+func mesures() -> void:
+	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
+	var lieux := {"prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
+	var A := OS.get_cmdline_user_args(); for n in lieux:
+		if lieux.keys().any(func(l): return l in A) and not n in A: continue
+		J.betes.clear(); w().animaux.clear(); J.moi.p = lieux[n]; J.rendu.horizon = n == "horizon"; J._spawn = 1e9; J.set_process(true)
+		if n == "maison":
+			J.P.inv.merge({"bois": 9000, "pierre": 9000}, true); var o := V(-3, -4)
+			for i in 6: for c in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(0, i), Vector2i.LEFT], [Vector2i(5, i), Vector2i.RIGHT], [Vector2i(i, 5), Vector2i.DOWN]]: w().poser(o + c[0], 0, ""); w().poser(Monde.arete(o + c[0], c[1]), 6, "porte" if i == 2 and c[1] == Vector2i.DOWN else "fenetre" if i % 2 else "mur", 1)
+			J._finir(w().piece(o), true); J._monter_etage(w().maison(o)); var L := ["table", "chaise", "etagere", "plante", "lanterne", "banniere", "lit", "forge", "cuisine", "metier"]
+			for i in L.size(): for e in [Vector2i.ZERO, H]: var c: Vector2i = o + Vector2i(i % 5, i / 5 * 3 + 1) + e; w().poser(c, w().sol(c), L[i], 0)
+			J.moi.p = Monde.centre(o + Vector2i(2, 2)) + Vector2(0, .4)
+		if n == "animaux": for i in 24: var z := Animaux.nouvel(Donnees.ANIMAUX.keys()[i % 7], J.moi.p + Vector2(i % 6 - 3, i / 6 + 1)); z.prive = 3; w().animaux.append(z)
+		if n == "boss": J.betes.append(Betes.nouvelle("nidhogg", J.moi.p + Vector2(0, -3))); J.betes.append(Betes.nouvelle("troll", J.moi.p + Vector2(3, 1))); J.betes.append(Betes.nouvelle("draugr", J.moi.p + Vector2(-3, 1)))
+		if n == "recolte":   # une touffe coupée dans chaque bloc autour du joueur
+			for b in range(-2, 3): for a in range(-2, 3): var k := Monde.bloc_de(Monde.case_de(J.moi.p)) * 16 + Vector2i(a, b) * 16; for i in 256: var c := k + Vector2i(i & 15, i >> 4); if w().brut(c) == "herbe": w().poser(c, 0, "tonte", w().t); break
+		var R := RenderingServer; R.render_loop_enabled = false; for i in 45: J.moi.inv = 9; await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
+		if DisplayServer.get_name() != "headless": R.render_loop_enabled = true; for i in 2: await R.frame_post_draw
+		R.render_loop_enabled = false
+		var I := []; for g in [R.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, R.VIEWPORT_RENDER_INFO_TYPE_SHADOW]: for q in [R.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME, R.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME]: I.append(R.viewport_get_render_info(root.get_viewport_rid(), g, q))
+		if "detail" in A: detail()
+		J.set_process(false); var T := []; var pas := Vector2(0, -.1) if n == "marche" else Vector2.ZERO
+		for i in 480: J.moi.inv = 9; J.moi.pv = 10; J.moi.p += pas; var d := Time.get_ticks_usec(); J._process(.0167); T.append(Time.get_ticks_usec() - d); if i % 8 == 0: await process_frame
+		var som: int = T.reduce(func(a, b): return a + b); T.sort(); print("%-9s image : %6d triangles %3d appels, ombres : %6d et %3d  |  calcul moyen %5d µs, 1 image sur 100 : %6d µs, pire %6d µs" % ([n] + I + [som / T.size(), T[-5], T[-1]]))
+	RenderingServer.render_loop_enabled = true
+## Triangles par modèle dans les blocs affichés (ajouter « detail » à mesures)
+func detail() -> void:
+	var D := {}; for b in J.rendu._blocs.values(): for m in b.lots.values(): if m.visible: var k: String = b.lots.find_key(m); var f: int = m.multimesh.mesh.surface_get_array_len(0) / 3; var e: Array = D.get_or_add(k, [0, f]); e[0] += m.multimesh.instance_count
+	var L := D.keys(); L.sort_custom(func(x, y): return D[x][0] * D[x][1] > D[y][0] * D[y][1]); print("   ", ", ".join(L.slice(0, 9).map(func(k): return "%s %d x %d" % [k, D[k][0], D[k][1]])))
