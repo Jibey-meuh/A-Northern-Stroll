@@ -12,13 +12,14 @@ const SONS := {
 	"tisse": ["t", 210, 140, .07, .35, .45], "mijote": ["s", 170, 420, .16, .3, .3], "passage": ["s", 260, 1300, .5, .25, .25, 9],
 	"hulule": ["s", 400, 350, .42, .16, .06, 6], "pic": ["t", 900, 500, .035, .1, .4], "renifle": ["s", 520, 760, .07, .16, .8], "cloche": ["s", 1180, 1165, .9, .3, .02, 7],
 	"coa": ["d", 210, 150, .24, .2, .12, 34], "glouglou": ["s", 260, 620, .12, .12, .05], "glousse": ["d", 620, 820, .5, .12, .1, 17], "cri": ["d", 900, 380, .7, .24, .25, 15], "fiole": ["c", 1500, 500, .18, .2, .45],
+	"pas_neige": ["t", 300, 190, .08, .09, .9], "tinte": ["s", 1900, 2600, .2, .16, .04], "givre": ["s", 1400, 300, .55, .26, .75, 23], "hurle": ["s", 330, 480, 1.3, .22, .06, 5], "bise": ["s", 240, 420, 2.2, .07, .93], "vague": ["s", 190, 110, 1.0, .25, .92],
 	"enclume": ["c", 1150, 900, .16, .16, .05], "sort": ["s", 620, 1750, .26, .28, .12],
 	"oiseau": ["s", 2300, 3100, .09, .07, 0], "grillon": ["c", 4100, 4150, .035, .025, 0], "goutte": ["s", 900, 1700, .05, .08, 0],
 }
 ## Sons réglés par le volume « Ambiance » (avec la pluie) ; tous les autres suivent « Bruitages »
-const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre", "hulule", "pic", "coa", "glouglou"]
+const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre", "hulule", "pic", "coa", "glouglou", "bise"]
 ## Cris des animaux : [son, retard, hauteur]
-const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]], "herisson": [["renifle", 0, 1.0], ["renifle", .13, 1.2]], "grue": [["glousse", 0, 1.0], ["glousse", .55, 1.1]]}
+const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]], "herisson": [["renifle", 0, 1.0], ["renifle", .13, 1.2]], "renne": [["meugle", 0, 1.9], ["renifle", .5, .8]], "grue": [["glousse", 0, 1.0], ["glousse", .55, 1.1]]}
 const HZ := 22050
 var _flux := {}; var _voix: Array[AudioStreamPlayer] = []; var _n := 0; var _pluie := AudioStreamPlayer.new()
 var _chant := 2.0; var muet := false; var vol_ambiance := 1.0; var vol_bruits := 1.0   # volumes de 0 à 1
@@ -58,11 +59,15 @@ func crier(k: String, hauteur: float, loin: float) -> void:
 ## Ambiance : pluie, oiseaux le jour, grillons la nuit
 func ambiance(c: Dictionary, dt: float) -> void:
 	if muet or vol_ambiance <= 0: _pluie.stop(); return
+	c = c.duplicate(); var flocons: float = c.pluie; c.pluie *= 1 - c.neige   # la neige tombe sans bruit
 	if c.pluie > .03 and not _pluie.playing: _pluie.play()
 	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * (.2 if c.abri else .5) * vol_ambiance)); _pluie.pitch_scale = lerpf(_pluie.pitch_scale, .6 if c.abri else 1.0, minf(1, dt * 6))   # sous un toit, la pluie devient un doux tambour
 	_chant -= dt
 	if _chant > 0 or c.pluie > .2: return
-	if c.foret > .5 and randf() < .35:   # dans la Forêt-Noire : chouette la nuit, pic le jour
+	if c.neige > .5 and randf() < .6:   # dans les monts : la bise, et au loin des loups la nuit
+		_chant = randf_range(1.5, 4) * (.5 if flocons > .3 else 1.0); jouer("bise", randf_range(.8, 1.3))
+		if c.nuit > .6 and randf() < .25: var g := randf_range(1.0, 1.3); for i in 2: get_tree().create_timer(i * .9).timeout.connect(jouer.bind("hurle", g * (1 + i * .12), 9))
+	elif c.foret > .5 and randf() < .35:   # dans la Forêt-Noire : chouette la nuit, pic le jour
 		_chant = randf_range(3, 7)
 		if c.nuit > .6: for l in [[0, 1.0], [.55, .94], [.75, .94]]: get_tree().create_timer(l[0]).timeout.connect(jouer.bind("hulule", l[1]))
 		else: for i in 7: get_tree().create_timer(i * .055).timeout.connect(jouer.bind("pic"))

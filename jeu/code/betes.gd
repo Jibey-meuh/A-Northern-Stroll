@@ -2,6 +2,7 @@ class_name Betes
 ## MONSTRES. Seul l'hôte de la partie les fait vivre ; les autres reçoivent leurs positions.
 ## Boss qui frappent en cercle (« onde ») : 7 prépare le cercle, 6 frappe dans le cercle. Le Roi des Aulnes : 5 disparaît dans la brume
 ## Baba Yaga : 8 prépare une fiole, 9 la fiole éclate CIBLE cases devant elle. Le drekavac crie en cercle, comme un petit boss
+## Garm enchaîne les ruées. Nidhogg : 11 inspire, 12 souffle son givre droit devant lui. 10 = gelé par le souffle d'un joueur
 ## États : 0 balade, 1 poursuite, 2 prépare l'attaque, 3 attaque (blesse au contact), 4 récupère
 
 const CIBLE := 4.0   ## distance des bonds et des fioles
@@ -12,9 +13,11 @@ class Bete:
 	func def() -> Dictionary: return Donnees.MOBS[k]
 	func brume() -> bool: return s == 5 and k == "roi"   ## caché dans la brume, rien ne le touche
 	## Vrai si cette bête blesse en ce moment quelqu'un qui est à ce point
-	func blesse(q: Vector2) -> bool: var M := def(); return (s == 3 and not M.has("saute") and q.distance_to(p) < M.r + .28) or (s == 6 and M.has("onde") and q.distance_to(p) < M.onde) or (s == 9 and q.distance_to(cible()) < M.onde)
+	func blesse(q: Vector2) -> bool: var M := def(); return (s == 3 and not M.has("saute") and q.distance_to(p) < M.r + .28) or (s == 6 and M.has("onde") and q.distance_to(p) < M.onde) or (s == 9 and q.distance_to(cible()) < M.onde) or (s == 12 and Betes.dans_souffle(p, a, M.souffle, q))
 	func cible() -> Vector2: return p + Vector2(sin(a), cos(a)) * CIBLE   ## où tombe la fiole
 
+const ANGLE := .5   ## demi-ouverture d'un souffle, en radians
+static func dans_souffle(p: Vector2, a_: float, l: float, q: Vector2) -> bool: var v := q - p; return v.length() < l and (v.length() < .8 or absf(Vector2(sin(a_), cos(a_)).angle_to(v)) < ANGLE)
 static var _id := 0
 static func nouvelle(k: String, p: Vector2, bonus := 1.0) -> Bete:
 	var m := Bete.new(); _id += 1; m.id = _id; m.k = k; m.p = p; m.but = p; m.hp = roundi(Donnees.MOBS[k].hp * bonus); m.maxi = m.hp
@@ -41,6 +44,9 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 		var dist := 1e9; var cible := Vector2.ZERO
 		for i in joueurs.size(): var q: float = joueurs[i].distance_to(m.p); if q < dist and (boss or discrets.is_empty() or q < M.vue * discrets[i]): dist = q; cible = joueurs[i]
 		var u := (cible - m.p).normalized() if dist < 1e8 else Vector2.ZERO
+		if m.s == 10:   # gelé
+			m.rec = Vector2.ZERO; if m.c <= 0: m.s = 1; m.c = .4; m.d = Vector2.ZERO
+			continue
 		if m.rec != Vector2.ZERO:
 			m.p = w.bouger(m.p, m.rec * dt, .25, true)[0]; m.rec *= pow(.0001, dt)
 			if m.rec.length() < .3: m.rec = Vector2.ZERO
@@ -78,8 +84,10 @@ static func _appeler(w: Monde, m: Bete, L: Array[Bete], renforts: Array[Bete]) -
 ## Krampus : bondit 4 cases devant lui, ou tape du sabot si on est tout près. Roi des Aulnes : se fond dans la brume et reparaît à côté de toi, ou file tout droit
 static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, L: Array[Bete], renforts: Array[Bete]) -> void:
 	var M := m.def(); var roi := m.k == "roi"; var faible := m.hp < m.maxi / 2.0
-	if m.k == "drekavac": _crier(w, m, u, dist, dt); return
+	if not M.has("boss"): _crier(w, m, u, dist, dt); return
 	if m.k == "yaga" and _sorciere(w, m, u, dist, dt, faible): return
+	if m.k == "garm" and _molosse(w, m, u, dist, dt, faible): return
+	if m.k == "nidhogg" and _dragon(w, m, u, dist, dt, faible): return
 	match m.s:
 		1:
 			if dist > .8: _va(w, m, u, M.v, roi, dt)
@@ -102,6 +110,41 @@ static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: floa
 			else: m.n = 0; m.s = 4; m.c = 1.1 if faible else 1.6
 		7: if m.c <= 0: m.s = 6; m.c = .2
 		4: if m.c <= 0: m.s = 1; m.c = .6; _appeler(w, m, L, renforts)
+## Garm fonce tout droit, deux ou trois fois de suite, et hurle en cercle si on est tout près
+static func _molosse(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, faible: bool) -> bool:
+	match m.s:
+		1:
+			if dist > .9: _va(w, m, u, m.def().v, false, dt)
+			if dist > m.def().vue * 1.7: m.s = 0
+			elif m.c <= 0 and dist < 7:
+				m.d = u; if u != Vector2.ZERO: m.a = atan2(u.x, u.y)
+				if dist < 2.1: m.s = 7; m.c = .8
+				else: m.s = 2; m.c = .75; m.n = 2 if faible else 1
+		3:
+			var libre := _va(w, m, m.d, 9.5, false, dt); if m.c > 0 and libre: return true
+			if m.n > 0 and dist < 9: m.n -= 1; m.s = 2; m.c = .6; m.d = u; m.a = atan2(u.x, u.y)
+			else: m.n = 0; m.s = 4; m.c = 1.2 if libre else 1.8   # étourdi s'il a heurté quelque chose
+		_: return false
+	return true
+## Nidhogg plane à distance et souffle son givre, balaie de la queue si on est tout près, ou pique tout droit
+static func _dragon(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, faible: bool) -> bool:
+	match m.s:
+		1:
+			if dist > 3.6 or dist < 2.6: _va(w, m, u if dist > 3 else -u, m.def().v, true, dt)   # il garde ses distances
+			if dist > m.def().vue * 1.7: m.s = 0
+			elif m.c <= 0 and dist < 8:
+				m.d = u; if u != Vector2.ZERO: m.a = atan2(u.x, u.y)
+				if dist < 2.3 and randf() < .6: m.s = 7; m.c = .9
+				elif dist < 5.4 and randf() < .75: m.s = 11; m.c = 1.05; m.n = 1 if faible else 0
+				else: m.s = 2; m.c = .85
+		3:
+			_va(w, m, m.d, 9.0, true, dt); if m.c <= 0: m.s = 4; m.c = 1.3
+		11: if m.c <= 0: m.s = 12; m.c = .45
+		12: if m.c <= 0:
+			if m.n > 0 and dist < 7: m.n -= 1; m.s = 11; m.c = .8; m.a = atan2(u.x, u.y)
+			else: m.n = 0; m.s = 4; m.c = 1.4
+		_: return false
+	return true
 ## Il s'approche, gonfle la poitrine, puis crie
 static func _crier(w: Monde, m: Bete, u: Vector2, dist: float, dt: float) -> void:
 	match m.s:

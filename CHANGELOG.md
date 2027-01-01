@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.12.0 (2027-01-01)
+
+- The Frozen Mountains: a whole new island beyond the northern sea. Once Baba Yaga is at peace, a longship waits on the shore north of her hut. Snow that falls and keeps your footprints, frozen lakes where you slide, snowy spruces, golden birches, and the northern lights at night. / Les Monts gelés : une île toute neuve, au-delà de la mer du nord. Une fois Baba Yaga apaisée, un drakkar attend sur le rivage, au nord de sa maison. La neige tombe et garde tes traces, les lacs gelés glissent, les épicéas sont enneigés, les bouleaux dorés, et des aurores boréales éclairent la nuit.
+- New creatures: the Draugr, the Mara on dark nights, and the big Troll, which turns to stone at sunrise (and can be mined). Snow hares run away; reindeer love cloudberries and give antlers once tamed. / Nouvelles créatures : le Draugr, la Mara les nuits sombres, et le gros Troll, qui se change en pierre au lever du jour (et se casse à la pioche). Les lièvres des neiges s'enfuient ; les rennes adorent les plaquebières et donnent leurs bois une fois apprivoisés.
+- Garm, the hound, guards the chests of two draugar barrows. Beat him to win the wolf form: very fast, and it never slips on ice. / Garm, le chien de garde, veille sur les coffres de deux tertres. Bats-le pour gagner la forme du loup : très rapide, elle ne glisse jamais sur la glace.
+- Nidhogg gnaws at the roots of Yggdrasil. When he breathes in, get out from in front of him! His dragon form breathes frost that freezes monsters for 3 seconds, and Yggdrasil, once at peace, heals you. / Nidhogg ronge les racines d'Yggdrasil. Quand il inspire, sors de devant lui ! Sa forme de dragon souffle un givre qui gèle les monstres 3 secondes, et Yggdrasil, une fois apaisé, te soigne.
+- Also new: a frost blade, a reindeer helmet, spiked boots that grip the ice, cloudberry cream, cloudberries to plant, two trophies and four goals. / Aussi : une lame de givre, un casque de renne, des bottes à crampons qui accrochent la glace, une crème aux plaquebières, des plaquebières à planter, deux trophées et quatre objectifs.
+- In worlds already started, only a path and a mooring appear on the swamp's north shore. What you built does not move. / Dans les mondes déjà commencés, seuls un chemin et un drakkar apparaissent sur le rivage nord du marais. Tes constructions ne bougent pas.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.11.0 (2027-01-01)
 
 - The Slavic Swamp opens far to the north, beyond the Black Forest, once the Erlking is at peace. Ponds with water lilies, reeds, weeping willows, golden mist, dragonflies, bubbles and frogs that answer each other. / Le Marais slave s'ouvre tout au nord, derrière la Forêt-Noire, une fois le Roi des Aulnes apaisé. Étangs à nénuphars, roseaux, saules pleureurs, brume dorée, libellules, bulles et grenouilles qui se répondent.

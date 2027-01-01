@@ -34,6 +34,11 @@ const ITEMS := {
 	"plume": "Plume de grue",
 	"tasse": "Tasse du Vodianoï",
 	"pilon": "Pilon de Baba Yaga",
+	"givre": "Cristal de givre",
+	"plaquebiere": "Plaquebières",
+	"ramure": "Bois de renne",
+	"collier": "Collier de Garm",
+	"ecaille": "Écaille de Nidhogg",
 	"soupe": "Soupe de navet",
 	"ragout": "Ragoût de gibier",
 	"omelette": "Omelette aux champignons",
@@ -44,17 +49,19 @@ const ITEMS := {
 	"tarte": "Tarte aux myrtilles",
 	"kissel": "Kissel aux canneberges",
 	"philtre": "Philtre de légèreté",
+	"creme": "Crème aux plaquebières",
 }
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre"]
+const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme"]
 ## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus
 const PLATS := {
 	"soupe": {"coeurs": 6, "t": 300.0, "souffle": 40}, "ragout": {"coeurs": 8, "t": 300.0, "force": 1}, "omelette": {"coeurs": 6, "t": 300.0, "vite": .15}, "crepes": {"coeurs": 4, "t": 300.0, "vie": 12.0},
 	"oreilles": {"coeurs": 4, "t": 300.0, "pare": .2}, "queue_rotie": {"coeurs": 8, "t": 300.0, "force": 1, "pare": .1}, "aile_flambee": {"coeurs": 6, "t": 300.0, "vite": .15, "souffle": 30},
 	"tarte": {"coeurs": 8, "t": 300.0, "pare": .15, "vie": 20.0},
 	"kissel": {"coeurs": 6, "t": 300.0, "force": 1, "souffle": 30}, "philtre": {"coeurs": 0, "t": 300.0, "vite": .25, "souffle": 40},
+	"creme": {"coeurs": 8, "t": 300.0, "vie": 12.0, "souffle": 30},
 }
-const SOINS := {"oeuf": 3, "lait": 5, "myrtille": 1, "canneberge": 1}   ## demi-cœurs rendus quand on les mange
+const SOINS := {"oeuf": 3, "lait": 5, "myrtille": 1, "canneberge": 1, "plaquebiere": 1}   ## demi-cœurs rendus quand on les mange
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
 ## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture, plein = occupe toute la case, tourne = regarde le joueur qui le pose
@@ -86,6 +93,22 @@ const OBJ := {
 	"roseau_nu": {"regrow": ["roseau", 200]},
 	"canneberge": {"hp": 1, "drop": [["canneberge", 1, 3]], "next": "canneberge_nu"},
 	"canneberge_nu": {"regrow": ["canneberge", 240]},
+	"epicea": {"solid": 1, "hp": 4, "drop": [["bois", 3, 5]], "next": "souche5"},
+	"souche5": {"regrow": ["epicea", 260]},
+	"bouleau": {"solid": 1, "hp": 3, "drop": [["bois", 2, 4]], "next": "souche6"},
+	"souche6": {"regrow": ["bouleau", 240]},
+	"cristal": {"solid": 1, "hp": 4, "drop": [["givre", 1, 2]], "next": "eclats_givre"},
+	"eclats_givre": {"regrow": ["cristal", 320]},
+	"plaquebiere": {"hp": 1, "drop": [["plaquebiere", 1, 3]], "next": "plaquebiere_nu"},
+	"plaquebiere_nu": {"regrow": ["plaquebiere", 240]},
+	"pic": {"solid": 1, "plein": 1},
+	"cairn": {"solid": 1},
+	"bonhomme": {"solid": 1},
+	"troll_pierre": {"solid": 1, "hp": 5, "drop": [["pierre", 4, 6]], "next": ""},
+	"ygg": {"solid": 1, "plein": 1},
+	"ygg_bord": {"solid": 1, "plein": 1},
+	"drakkar": {"solid": 1, "plein": 1},
+	"drakkar_bord": {"solid": 1, "plein": 1},
 	"autel": {"solid": 1},
 	"entree": {"solid": 1},
 	"sortie": {"solid": 1},
@@ -135,7 +158,7 @@ const TEINTES := {
 	"toits": [{"n": "Chaume", "c": ["#e0bd6a"]}, {"n": "Gazon", "c": ["#7fb45a"]}, {"n": "Tuile", "c": ["#cf6a4c"], "cost": {"pierre": 1}}, {"n": "Ardoise", "c": ["#66749a"], "cost": {"pierre": 1}}],
 	"tissus": [{"n": "Rouge", "c": ["#d9576a", "#ffd9b8"]}, {"n": "Bleu", "c": ["#4b8fc0", "#e3f1ff"]}, {"n": "Vert", "c": ["#5a9f72", "#eaf5d2"]}, {"n": "Jaune", "c": ["#eab04a", "#fff3cf"]}, {"n": "Violet", "c": ["#8b6cc7", "#eadfff"]}, {"n": "Crème", "c": ["#f2e4cb", "#c98f6a"]}],
 	"passages": [{"n": "Violet", "c": ["#b18cff", "#e3d4ff"]}, {"n": "Bleu", "c": ["#5fb4f0", "#d3ecff"]}, {"n": "Vert", "c": ["#6fd08a", "#d8f7df"]}, {"n": "Jaune", "c": ["#ffc94d", "#fff0c4"]}, {"n": "Rouge", "c": ["#ff7a86", "#ffdbde"]}, {"n": "Turquoise", "c": ["#4fd0c4", "#d2f7f3"]}],
-	"trophees": [{"n": "Korrigan", "c": ["#b5484f"], "cost": {"bois": 2, "poudre": 4}}, {"n": "Kobold", "c": ["#8fa8c9"], "cost": {"bois": 2, "corne": 1}}, {"n": "Sanglier", "c": ["#9a6a74"], "cost": {"bois": 2, "defense": 1}}, {"n": "Krampus", "c": ["#6d5057"], "cost": {"aulne": 2, "cloche": 1}}, {"n": "Roi des Aulnes", "c": ["#ffd166"], "cost": {"aulne": 2, "couronne": 1}}, {"n": "Vodianoï", "c": ["#5f9a6a"], "cost": {"roseau": 3, "tasse": 1}}, {"n": "Baba Yaga", "c": ["#8a5a42"], "cost": {"roseau": 3, "pilon": 1}}],
+	"trophees": [{"n": "Korrigan", "c": ["#b5484f"], "cost": {"bois": 2, "poudre": 4}}, {"n": "Kobold", "c": ["#8fa8c9"], "cost": {"bois": 2, "corne": 1}}, {"n": "Sanglier", "c": ["#9a6a74"], "cost": {"bois": 2, "defense": 1}}, {"n": "Krampus", "c": ["#6d5057"], "cost": {"aulne": 2, "cloche": 1}}, {"n": "Roi des Aulnes", "c": ["#ffd166"], "cost": {"aulne": 2, "couronne": 1}}, {"n": "Vodianoï", "c": ["#5f9a6a"], "cost": {"roseau": 3, "tasse": 1}}, {"n": "Baba Yaga", "c": ["#8a5a42"], "cost": {"roseau": 3, "pilon": 1}}, {"n": "Garm", "c": ["#4f5878"], "cost": {"bois": 2, "collier": 1}}, {"n": "Nidhogg", "c": ["#7fc8e0"], "cost": {"bois": 2, "ecaille": 1}}],
 }
 ## Pièces posées sur un bord de case (voir Monde.arete) : elles se remplacent l'une l'autre sans rien démonter
 const PAROIS := ["mur", "fenetre", "porte"]
@@ -176,6 +199,7 @@ const TOOLS := [
 	{"id": "portillon", "n": "Portillon", "cat": "atelier", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
 	{"id": "myrtillier", "n": "Myrtillier", "cat": "atelier", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
 	{"id": "canneberge", "n": "Canneberge", "cat": "atelier", "cost": {"canneberge": 3}, "put": "canneberge_nu", "d": "Elle donne des canneberges, encore et encore. On en trouve dans le marais."},
+	{"id": "plaquebiere", "n": "Plaquebière", "cat": "atelier", "cost": {"plaquebiere": 3}, "put": "plaquebiere_nu", "d": "Elle donne des plaquebières, encore et encore. On en trouve dans les Monts gelés."},
 	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
@@ -195,7 +219,7 @@ static func modele(o: String, teinte: int) -> String:
 const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
 
 ## Dégâts de chaque niveau d'épée
-const EPEES := [1, 2, 3]
+const EPEES := [1, 2, 3, 4]
 const SORT := {"dmg": 3, "portee": 7.0, "recharge": 1.1, "cout": 15.0, "v": 14.0}   ## bâton : dégâts, portée, secondes entre deux sorts, endurance, vitesse du trait
 
 ## Établis : titre et phrase d'accueil
@@ -211,15 +235,18 @@ const ETABLIS := {
 const RECETTES := [
 	{"chez": "forge", "f": "epee", "niv": 1, "n": "Épée de pierre", "d": "2 dégâts par coup", "img": "epee1", "cost": {"bois": 5, "pierre": 8}},
 	{"chez": "forge", "f": "epee", "niv": 2, "n": "Épée féérique", "d": "3 dégâts par coup", "img": "epee2", "cost": {"pierre": 10, "poudre": 6}},
-	{"chez": "forge", "f": "hache", "niv": 1, "n": "Hache", "d": "Coupe plus vite, 1 bois de plus par arbre", "img": "hache", "cost": {"bois": 4, "pierre": 6}, "coupe": [["arbre", "sapin", "aulne", "saule"], 1, 1]},
-	{"chez": "forge", "f": "pioche", "niv": 1, "n": "Pioche", "d": "Casse plus vite, 1 pierre de plus par rocher", "img": "pioche", "cost": {"bois": 4, "pierre": 8}, "coupe": [["rocher"], 1, 1]},
+	{"chez": "forge", "f": "epee", "niv": 3, "n": "Lame de givre", "d": "4 dégâts par coup", "img": "epee3", "cost": {"givre": 8, "pierre": 10, "poudre": 6}},
+	{"chez": "forge", "f": "hache", "niv": 1, "n": "Hache", "d": "Coupe plus vite, 1 bois de plus par arbre", "img": "hache", "cost": {"bois": 4, "pierre": 6}, "coupe": [["arbre", "sapin", "aulne", "saule", "epicea", "bouleau"], 1, 1]},
+	{"chez": "forge", "f": "pioche", "niv": 1, "n": "Pioche", "d": "Casse plus vite, 1 pierre de plus par rocher", "img": "pioche", "cost": {"bois": 4, "pierre": 8}, "coupe": [["rocher", "cristal", "troll_pierre"], 1, 1]},
 	{"chez": "armurerie", "f": "plastron", "niv": 1, "n": "Plastron de bois", "d": "Évite un quart des dégâts", "img": "plastron1", "cost": {"bois": 15}, "pare": .25},
 	{"chez": "armurerie", "f": "plastron", "niv": 2, "n": "Plastron de pierre", "d": "Évite 40 % des dégâts", "img": "plastron2", "cost": {"bois": 8, "pierre": 20}, "pare": .4},
 	{"chez": "armurerie", "f": "plastron", "niv": 3, "n": "Plastron d’aulne", "d": "Évite la moitié des dégâts", "img": "plastron3", "cost": {"aulne": 12, "pierre": 6, "poudre": 4}, "pare": .5},
 	{"chez": "armurerie", "f": "casque", "niv": 1, "n": "Casque de bois", "d": "Évite 10 % des dégâts", "img": "casque1", "cost": {"bois": 8, "pierre": 2}, "pare": .1},
 	{"chez": "armurerie", "f": "casque", "niv": 2, "n": "Casque du sanglier", "d": "Évite 20 % des dégâts", "img": "casque2", "cost": {"pierre": 12, "defense": 1}, "pare": .2},
+	{"chez": "armurerie", "f": "casque", "niv": 3, "n": "Casque de renne", "d": "Évite 25 % des dégâts", "img": "casque3", "cost": {"ramure": 2, "laine": 2, "givre": 4}, "pare": .25},
 	{"chez": "armurerie", "f": "sabots", "niv": 1, "n": "Sabots de marche", "d": "Marche 12 % plus vite", "img": "sabots", "cost": {"bois": 10, "graine": 4}, "vite": .12},
 	{"chez": "armurerie", "f": "sabots", "niv": 2, "n": "Bottes de roseau", "d": "Marche 20 % plus vite", "img": "bottes", "cost": {"roseau": 12, "laine": 2, "poudre": 3}, "vite": .2},
+	{"chez": "armurerie", "f": "sabots", "niv": 3, "n": "Bottes à crampons", "d": "Marche 25 % plus vite, sans glisser sur la glace", "img": "bottes3", "cost": {"givre": 6, "laine": 3, "bois": 6}, "vite": .25},
 	{"chez": "magie", "f": "baton", "niv": 1, "n": "Bâton de fée", "d": "Lance un trait magique de loin, 3 dégâts", "img": "baton", "cost": {"bois": 6, "poudre": 8}},
 	{"chez": "magie", "donne": ["potion", 1], "n": "Potion de soin", "d": "Rend tous les cœurs", "img": "i_potion", "cost": {"navet": 2, "poudre": 1}},
 	{"chez": "magie", "donne": ["retour", 1], "n": "Pierre de retour", "d": "Ramène à la maison, même depuis un donjon", "img": "i_retour", "cost": {"pierre": 5, "poudre": 2}},
@@ -233,6 +260,7 @@ const RECETTES := [
 	{"chez": "cuisine", "donne": ["aile_flambee", 1], "n": "Aile flambée", "d": "3 cœurs, plus rapide et plus d’endurance", "img": "i_aile_flambee", "cost": {"aile": 1, "flamme": 1}},
 	{"chez": "cuisine", "donne": ["tarte", 1], "n": "Tarte aux myrtilles", "d": "4 cœurs, évite 15 % des dégâts et soigne peu à peu", "img": "i_tarte", "cost": {"myrtille": 4, "oeuf": 1, "lait": 1}},
 	{"chez": "cuisine", "donne": ["kissel", 1], "n": "Kissel aux canneberges", "d": "3 cœurs, 1 dégât de plus et plus d’endurance", "img": "i_kissel", "cost": {"canneberge": 4, "lait": 1}},
+	{"chez": "cuisine", "donne": ["creme", 1], "n": "Crème aux plaquebières", "d": "4 cœurs, plus d’endurance et soigne peu à peu", "img": "i_creme", "cost": {"plaquebiere": 4, "lait": 1}},
 ]
 ## Vêtements, purement décoratifs, cousus au métier à tisser. m = modèle, c = couleur d'origine ("" = couleur du joueur), jambe = modèle des jambes, cost = prix (sans prix : offert)
 ## 32 par liste au plus, et toujours ajouter à la fin : c'est le numéro qui est envoyé aux copains.
@@ -270,10 +298,11 @@ const PRIX_TEINTURE := {"petale": 2}
 ## Couleur d'un vêtement : teinture, sinon couleur d'origine, sinon celle du joueur
 static func couleur_habit(v: Dictionary, teinte: int, joueur: String) -> String: return TEINTURES[teinte - 1] if teinte > 0 and teinte <= TEINTURES.size() else v.c if v.c else joueur
 ## Modèle tenu en main, dans l'ordre envoyé aux copains
-const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton"]
+const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton", "epee3"]
 
 ## bond = portée d'une attaque en sautant, onde = rayon du cercle où le boss frappe, appelle = renforts quand il faiblit, fin = phrase de victoire
 ## saute = le boss bondit 4 cases devant lui, suite = qui prend sa place une fois battu, cache = attend dans la boue, invisible de loin
+## souffle = longueur de son souffle glacé, droit devant lui
 ## v = vitesse, r = rayon, fuit = gibier qui se sauve, vue = distance de détection, nuit = n'apparaît que la nuit, biome = index dans BIOMES
 const MOBS := {
 	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 1, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2], ["oreille", 0, 1]]},
@@ -284,6 +313,10 @@ const MOBS := {
 	"kikimora": {"n": "Kikimora", "hp": 11, "v": 2.1, "dmg": 2, "r": 0.3, "vue": 5.3, "biome": 2, "drop": [["laine", 0, 1], ["roseau", 0, 2], ["poudre", 0, 1]]},
 	"bolotnik": {"n": "Bolotnik", "hp": 15, "v": 1.2, "dmg": 3, "r": 0.36, "vue": 3.6, "bond": 3.0, "cache": 1, "biome": 2, "drop": [["canneberge", 0, 2], ["champignon", 0, 2], ["pierre", 0, 1]]},
 	"drekavac": {"n": "Drekavac", "hp": 10, "v": 2.2, "dmg": 2, "r": 0.3, "vue": 6.0, "nuit": 1, "onde": 1.7, "biome": 2, "drop": [["poudre", 1, 3], ["plume", 0, 1]]},
+	"draugr": {"n": "Draugr", "hp": 17, "v": 1.45, "dmg": 3, "r": 0.34, "vue": 5.0, "bond": 2.6, "biome": 3, "drop": [["givre", 0, 1], ["pierre", 0, 2], ["poudre", 0, 2]]},
+	"troll": {"n": "Troll", "hp": 28, "v": 1.15, "dmg": 3, "r": 0.5, "vue": 5.5, "nuit": 1, "onde": 1.9, "biome": 3, "drop": [["pierre", 2, 4], ["bois", 1, 3], ["champignon", 0, 2]]},
+	"mara": {"n": "Mara", "hp": 12, "v": 2.4, "dmg": 2, "r": 0.34, "vue": 6.0, "nuit": 1, "vole": 1, "biome": 3, "drop": [["poudre", 1, 3], ["laine", 0, 1]]},
+	"lievre_blanc": {"n": "Lièvre des neiges", "hp": 2, "v": 3.4, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 3, "fuit": 1, "drop": [["gibier", 1, 2]]},
 	"lievre": {"n": "Lièvre", "hp": 2, "v": 3.3, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 0, "fuit": 1, "drop": [["gibier", 1, 1]]},
 	"cerf": {"n": "Cerf", "hp": 6, "v": 3.1, "dmg": 0, "r": 0.4, "vue": 5.0, "biome": 1, "fuit": 1, "drop": [["gibier", 2, 3]]},
 	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 2, "r": 0.75, "vue": 28.13, "boss": 1, "appelle": "korrigan", "fin": "Twrch Trwyth est apaisé. Au nord, les ronces s’ouvrent sur la Forêt-Noire.", "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
@@ -292,6 +325,8 @@ const MOBS := {
 	"vodianoi": {"n": "Le Vodianoï", "hp": 110, "v": 1.5, "dmg": 3, "r": 0.55, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.0, "appelle": "bolotnik", "fin": "Le Vodianoï est apaisé, et sa tasse est à toi. Porte 3 roseaux et 3 canneberges à la maison sur pattes.", "drop": [["tasse", 1, 1], ["poudre", 5, 5]], "biome": -1},
 	"hutte": {"n": "La maison à pattes de poule", "hp": 70, "v": 1.9, "dmg": 3, "r": 0.8, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.3, "suite": "yaga", "fin": "La maison s’accroupit, et la porte claque : voilà Baba Yaga, dans son mortier ! Évite ses fioles.", "drop": [["bois", 3, 5]], "biome": -1},
 	"yaga": {"n": "Baba Yaga", "hp": 95, "v": 2.0, "dmg": 3, "r": 0.45, "vue": 30.0, "boss": 1, "vole": 1, "onde": 1.9, "appelle": "kikimora", "fin": "Baba Yaga est apaisée. Sa maison se rassoit, et sa table de magie t’est ouverte.", "drop": [["pilon", 1, 1], ["plume", 2, 3], ["poudre", 8, 8]], "biome": -1},
+	"garm": {"n": "Garm, le chien de garde", "hp": 125, "v": 2.1, "dmg": 3, "r": 0.55, "vue": 30.0, "boss": 1, "onde": 2.2, "appelle": "draugr", "fin": "Garm est apaisé, et son collier est à toi. Porte 3 cristaux de givre et 3 plaquebières au pied d’Yggdrasil.", "drop": [["collier", 1, 1], ["poudre", 6, 6]], "biome": -1},
+	"nidhogg": {"n": "Nidhogg, le dragon rongeur", "hp": 165, "v": 1.8, "dmg": 3, "r": 0.8, "vue": 30.0, "boss": 1, "vole": 1, "onde": 2.4, "souffle": 6.0, "appelle": "draugr", "fin": "Nidhogg est apaisé, et l’arbre-monde respire. Touche Yggdrasil quand tu es blessé : il te soigne.", "drop": [["ecaille", 1, 1], ["givre", 5, 7], ["poudre", 10, 10]], "biome": -1},
 	"reflet": {"n": "Reflet de brume", "hp": 3, "v": 1.7, "dmg": 1, "r": 0.35, "vue": 30.0, "vole": 1, "drop": [["poudre", 0, 1]], "biome": -1},
 }
 
@@ -303,19 +338,22 @@ const ANIMAUX := {
 	"renard": {"n": "Renard", "v": 1.9, "r": .22, "biomes": [0, 1], "poids": 1, "aime": "gibier", "amis": 2, "donne": ["poudre", 1, 1], "attente": 150.0, "croc": 1},
 	"herisson": {"n": "Hérisson", "v": 1.0, "r": .18, "biomes": [1], "poids": 3, "aime": "myrtille", "amis": 2, "donne": ["champignon", 1, 2], "attente": 120.0},
 	"grue": {"n": "Grue", "v": 1.4, "r": .2, "biomes": [2], "poids": 3, "groupe": 2, "aime": "canneberge", "amis": 2, "donne": ["plume", 1, 2], "attente": 120.0},
+	"renne": {"n": "Renne", "v": 1.5, "r": .28, "biomes": [3], "poids": 3, "groupe": 2, "aime": "plaquebiere", "amis": 3, "donne": ["ramure", 1, 1], "attente": 150.0},
 }
 ## Prénoms donnés au hasard ; le joueur peut les changer
 const NOMS := ["Alma", "Bruna", "Clover", "Dagny", "Elda", "Fern", "Gerda", "Hazel", "Ivar", "Juno", "Kelda", "Linnea", "Maren", "Nils", "Olaf", "Pebble", "Rowan", "Saga", "Tilda", "Una", "Viggo", "Willow", "Ylva", "Anouk", "Birk", "Edda", "Freya", "Gus", "Heather", "Iris"]
 
 ## Transformations gagnées sur les boss, une seule à la fois. boss = qui la donne, preuve = objet qui prouve la victoire dans une ancienne partie, v = vitesse, peau = dégâts en moins
 ## discret = part de la vue normale des monstres, aide = phrase quand on la gagne
-## nage = traverse l'eau ; charge : fiole = lance une potion à cette distance, elle frappe en cercle et soigne si elle touche, onde = frappe tout autour en retombant, traverse = passe à travers les monstres ; v = vitesse, t = durée, dmg = dégâts (et coups donnés aux arbres et aux rochers), cout = endurance
+## nage = traverse l'eau, griffe = ne glisse pas sur la glace ; charge : souffle = longueur d'un souffle qui gèle les monstres, fiole = lance une potion à cette distance, elle frappe en cercle et soigne si elle touche, onde = frappe tout autour en retombant, traverse = passe à travers les monstres ; v = vitesse, t = durée, dmg = dégâts (et coups donnés aux arbres et aux rochers), cout = endurance
 const FORMES := {
 	"sanglier": {"n": "Forme du sanglier", "boss": "twrch", "preuve": "defense", "v": 1.3, "peau": 1, "charge": {"v": 10.0, "t": .55, "dmg": 4, "cout": 30.0}, "aide": "Son pouvoir est à toi ! Touche la tête de sanglier pour te transformer, puis le gros bouton pour charger."},
 	"bouc": {"n": "Forme du bouc", "boss": "krampus", "preuve": "cloche", "v": 1.2, "peau": 1, "charge": {"v": 8.5, "t": .5, "dmg": 5, "cout": 30.0, "onde": 2.0}, "aide": "Nouveau pouvoir, le bond du bouc : en retombant, tu frappes tout autour. Ton sac permet de changer de pouvoir."},
 	"brume": {"n": "Forme de brume", "boss": "roi", "preuve": "couronne", "v": 1.5, "peau": 0, "discret": .35, "charge": {"v": 14.0, "t": .35, "dmg": 3, "cout": 25.0, "traverse": 1}, "aide": "Nouveau pouvoir, le pas de brume : tu cours vite, les monstres te voient à peine, et tu passes à travers eux."},
 	"grenouille": {"n": "Forme de la grenouille", "boss": "vodianoi", "preuve": "tasse", "v": 1.25, "peau": 1, "nage": 1, "charge": {"v": 10.0, "t": .5, "dmg": 4, "cout": 20.0, "onde": 1.5}, "aide": "Nouveau pouvoir, la grenouille : tu nages, tu traverses étangs et rivières, et tu sautes loin."},
 	"sorciere": {"n": "Forme de la sorcière", "boss": "yaga", "preuve": "pilon", "v": 1.35, "peau": 1, "charge": {"v": 0.0, "t": .3, "dmg": 5, "cout": 30.0, "onde": 2.0, "fiole": 3.5}, "aide": "Nouveau pouvoir, la magie des potions : lance une fiole. Si elle touche un monstre, toi et tes copains proches regagnez un demi-cœur."},
+	"loup": {"n": "Forme du loup", "boss": "garm", "preuve": "collier", "v": 1.6, "peau": 1, "griffe": 1, "charge": {"v": 12.0, "t": .45, "dmg": 5, "cout": 18.0}, "aide": "Nouveau pouvoir, le loup : tu cours très vite, sans glisser sur la glace, et ta charge fatigue peu."},
+	"dragon": {"n": "Forme du dragon", "boss": "nidhogg", "preuve": "ecaille", "v": 1.4, "peau": 2, "griffe": 1, "charge": {"v": 0.0, "t": .35, "dmg": 4, "cout": 30.0, "souffle": 4.5}, "aide": "Nouveau pouvoir, le souffle de givre : il gèle sur place les monstres devant toi, pendant 3 secondes."},
 }
 ## Compétences : elles montent quand on les pratique, jusqu'au niveau NIVEAU_MAX. Leurs effets sont dans Jeu (chercher « niveau( »).
 const COMPETENCES := {
@@ -330,10 +368,10 @@ static func seuil(n: int) -> float: return 4.0 * n * (n + 1)   ## expérience to
 const ENDURANCE := 100.0
 const ESQUIVE := {"v": 9.0, "t": .3, "cout": 25.0}
 
-const BIOMES := ["La Clairière celte", "La Forêt-Noire", "Le Marais slave"]
+const BIOMES := ["La Clairière celte", "La Forêt-Noire", "Le Marais slave", "Les Monts gelés"]
 ## Donjons : un genre par biome, et ce que contient leur coffre
-const DONJONS := ["Tumulus des korrigans", "Mine des kobolds", "Kourgane englouti"]
-const COFFRES := [[["poudre", 4, 6], ["graine", 4, 6], ["pierre", 5, 8]], [["poudre", 6, 9], ["corne", 2, 3], ["pierre", 8, 12]], [["poudre", 8, 12], ["plume", 2, 3], ["roseau", 5, 8], ["pierre", 8, 12]]]
+const DONJONS := ["Tumulus des korrigans", "Mine des kobolds", "Kourgane englouti", "Tertre des draugar"]
+const COFFRES := [[["poudre", 4, 6], ["graine", 4, 6], ["pierre", 5, 8]], [["poudre", 6, 9], ["corne", 2, 3], ["pierre", 8, 12]], [["poudre", 8, 12], ["plume", 2, 3], ["roseau", 5, 8], ["pierre", 8, 12]], [["poudre", 10, 14], ["givre", 4, 6], ["ramure", 1, 2], ["pierre", 10, 14]]]
 
 ## Objectifs guidés : la condition de chacun est dans Jeu.objectif_atteint()
 const QUETES := [
@@ -362,5 +400,9 @@ const QUETES := [
 	"Cueille 5 roseaux dans le marais, tout au nord",
 	"Ouvre un coffre dans un kourgane du marais… et bats son gardien",
 	"Réveille la maison à pattes de poule, et bats Baba Yaga",
+	"Un drakkar attend au nord de la maison sur pattes : traverse la mer",
+	"Récolte 5 cristaux de givre dans les Monts gelés",
+	"Ouvre un coffre dans un tertre des monts… et bats son gardien",
+	"Réveille Nidhogg au pied d’Yggdrasil, et bats-le",
 	"Prototype terminé. Ton village t’attend !",
 ]

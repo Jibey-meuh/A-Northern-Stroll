@@ -10,6 +10,8 @@ static var AMB := [
 const NOMS := ["Beau temps", "Nuageux", "Pluie", "Orage"]
 const BRUME := Color("b4d2c8")
 const BUEE := Color("cfc79a")   ## brume dorée du marais
+const POUDRIN := Color("dce8f6")   ## air glacé des monts
+const AURORE := Color("4fb8a8")
 const TRANCHE := 70.0   ## durée d'une météo
 
 static var forcee := -1   ## pour les essais
@@ -19,9 +21,9 @@ static func meteo(w: Monde) -> int:
 	return 0 if n < 2 or r < .5 else 1 if r < .7 else 2 if r < .9 else 3   # le premier matin est toujours beau
 
 var soleil := DirectionalLight3D.new(); var appoint := DirectionalLight3D.new(); var env := Environment.new()
-var _dome := MeshInstance3D.new(); var _pluie := MeshInstance3D.new(); var _nuages := MultiMeshInstance3D.new(); var _U: ShaderMaterial; var _UP: ShaderMaterial; var _mn: StandardMaterial3D
+var _dome := MeshInstance3D.new(); var _pluie := MeshInstance3D.new(); var _nuages := MultiMeshInstance3D.new(); var _U: ShaderMaterial; var _UP: ShaderMaterial; var _mn: StandardMaterial3D; var _neige := MeshInstance3D.new(); var _UN: ShaderMaterial; var _derive := 0.0
 var _couv := 0.0; var _eclair := 0.0; var _prochain := 4.0
-var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false, "foret": 0.0, "marais": 0.0}   ## foret, marais = part de brume, de 0 à 1 dans la Forêt-Noire et le Marais slave
+var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false, "foret": 0.0, "marais": 0.0, "neige": 0.0}   ## foret, marais, neige = part de brume, de 0 à 1 dans la Forêt-Noire, le Marais slave et les Monts gelés
 
 func _ready() -> void:
 	soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; soleil.directional_shadow_max_distance = 55; soleil.shadow_bias = .04; soleil.shadow_normal_bias = 1.2; soleil.shadow_opacity = .8
@@ -36,6 +38,11 @@ func _ready() -> void:
 	for i in 420: var p := Vector3(randf_range(-13, 13), randf() * 14, randf_range(-13, 13)); V.append(p); V.append(p); C.append(Color(0, 0, 0)); C.append(Color(1, 0, 0))
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, a)
 	_UP = _mat("res://code/pluie.gdshader"); _pluie.mesh = m; _pluie.material_override = _UP; _pluie.cast_shadow = 0; _pluie.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 20, 40)); add_child(_pluie)
+	# Neige : 380 flocons accrochés au monde, eux aussi déplacés par la carte graphique
+	V.clear(); C.clear(); var U := PackedVector2Array()
+	for i in 380: var p := Vector3(randf() * 26, randf() * 12, randf() * 26); var k := Color(randf(), randf(), 0); for u in [[0, 1], [1, -1], [-1, -1]]: V.append(p); C.append(k); U.append(Vector2(u[0], u[1]))
+	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = U; var f := ArrayMesh.new(); f.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_UN = _mat("res://code/neige.gdshader"); _neige.mesh = f; _neige.material_override = _UN; _neige.cast_shadow = 0; _neige.custom_aabb = AABB(Vector3(-14, -2, -14), Vector3(28, 16, 28)); add_child(_neige)
 func _mat(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load(f); return m
 
 func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) -> Dictionary:
@@ -43,7 +50,7 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) 
 	while i < AMB.size() - 2 and AMB[i + 1][0] <= s: i += 1
 	var A: Array = AMB[i]; var B: Array = AMB[i + 1]; var k: float = (s - A[0]) / (B[0] - A[0]); var M := meteo(w)
 	if Monde.sous_terre(Vector2(c.x, c.z)): return _dessous()
-	soleil.visible = true; appoint.light_energy = .12; var ici := w.biome(Vector2(c.x, c.z)); etat.foret = lerpf(etat.foret, float(ici == 1), minf(1, dt * .8)); etat.marais = lerpf(etat.marais, float(ici == 2), minf(1, dt * .8)); var br := maxf(etat.foret, etat.marais)
+	soleil.visible = true; appoint.light_energy = .12; var ici := w.biome(Vector2(c.x, c.z)); etat.foret = lerpf(etat.foret, float(ici == 1), minf(1, dt * .8)); etat.marais = lerpf(etat.marais, float(ici == 2), minf(1, dt * .8)); etat.neige = lerpf(etat.neige, float(ici == 3), minf(1, dt * .8)); var br := maxf(maxf(etat.foret, etat.marais), etat.neige * .8)
 	_couv = lerpf(_couv, [0.0, .4, .72, .95][M], minf(1, dt * .5)); etat.pluie = lerpf(etat.pluie, [0.0, 0.0, .5, .85][M], minf(1, dt * .6)); etat.vent = lerpf(etat.vent, [.05, .08, .1, .26][M], minf(1, dt * .6))
 	etat.couvert = _couv; etat.eclair = false
 	if M == 3 and etat.pluie > .5:
@@ -57,22 +64,25 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) 
 	var passage := minf(minf(1, absf(s - 206) / 7), (s + 2 if s < 150 else 302 - s) / 7)
 	soleil.light_color = A[3].lerp(B[3], k); soleil.light_energy = lerpf(A[4], B[4], k) * (1 + (1 - el) * .75) * (1 - _couv * .72) * passage + _eclair
 	env.ambient_light_color = A[5].lerp(B[5], k); env.ambient_light_energy = lerpf(A[6], B[6], k) * (1 - _couv * .1) + _eclair * .5
+	var aurore: float = etat.neige * etat.nuit * (1 - _couv * .8); if aurore > .01: env.ambient_light_color = env.ambient_light_color.lerp(AURORE, aurore * (.3 + sin(t * .35) * .12))
 	if soleil.shadow_enabled:   # ce moteur de rendu ajoute une lumière à ombres APRÈS conversion des couleurs : on calcule l'énergie qui donne le bon total
 		var a_: Color = env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy; var s_: Color = soleil.light_color.srgb_to_linear() * soleil.light_energy; var r := Color.BLACK
 		for n in 3: r[n] = pow(pow(a_[n] + s_[n], .4545) - pow(a_[n], .4545), 2.2)
 		var m := maxf(.0001, maxf(r.r, maxf(r.g, r.b))); soleil.light_color = Color(r.r / m, r.g / m, r.b / m).linear_to_srgb(); soleil.light_energy = m
 	var gris: Color = Color("8b93a8") * (1 - etat.nuit * .75); var haut: Color = A[1].lerp(B[1], k).lerp(gris, _couv * .8); var bas: Color = A[2].lerp(B[2], k).lerp(gris, _couv * .7)
-	_U.set_shader_parameter("haut", haut.lerp(Color.WHITE, _eclair * .5)); _U.set_shader_parameter("bas", bas); _U.set_shader_parameter("astre", d); _U.set_shader_parameter("cs", A[3].lerp(B[3], k) * (1 - _couv * .8)); _U.set_shader_parameter("nuit", etat.nuit * (1 - _couv))
-	_dome.position = Vector3(c.x, 0, c.z); _dome.visible = loin > .03; env.background_color = bas; env.fog_light_color = bas.lerp(BRUME.lerp(BUEE, etat.marais / maxf(.001, etat.foret + etat.marais)) * (1 - etat.nuit * .7), br * .7); env.fog_depth_begin = lerpf(62 - loin * 38, 25 - loin * 20, br); env.fog_depth_end = lerpf(130 - loin * (60 + etat.pluie * 20), 62 - loin * 16, br)   # la brume ne coûte rien : elle est déjà calculée partout
+	_U.set_shader_parameter("haut", haut.lerp(Color.WHITE, _eclair * .5)); _U.set_shader_parameter("bas", bas); _U.set_shader_parameter("astre", d); _U.set_shader_parameter("cs", A[3].lerp(B[3], k) * (1 - _couv * .8)); _U.set_shader_parameter("nuit", etat.nuit * (1 - _couv)); _U.set_shader_parameter("aurore", aurore); _U.set_shader_parameter("temps", fmod(t, 3600))
+	_dome.position = Vector3(c.x, 0, c.z); _dome.visible = loin > .03; env.background_color = bas; env.fog_light_color = bas.lerp(BRUME.lerp(BUEE, etat.marais / maxf(.001, etat.foret + etat.marais)).lerp(POUDRIN, etat.neige) * (1 - etat.nuit * .7), br * .7); env.fog_depth_begin = lerpf(62 - loin * 38, 25 - loin * 20, br); env.fog_depth_end = lerpf(130 - loin * (60 + etat.pluie * 20), 62 - loin * 16, br)   # la brume ne coûte rien : elle est déjà calculée partout
 	_nuages.visible = loin > .05
 	if _nuages.visible:
 		for j in 16: var e := .7 + Monde.h(j, 3) * .9; _nuages.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * e), Vector3(c.x + fmod(Monde.h(j, 1) * 160 + t * (1 + etat.vent * 12), 160) - 80, 15 + Monde.h(j, 2) * 9, c.z + Monde.h(j, 4) * 160 - 80)))
 		_mn.albedo_color = bas.lerp(Color.WHITE, .55 * (1 - _couv * .6))
-	etat.abri = abri; _pluie.visible = etat.pluie > .03 and not abri; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
+	etat.abri = abri; _pluie.visible = etat.pluie > .03 and not abri and etat.neige < .5; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
+	_neige.visible = etat.neige > .5 and not abri   # il neige toujours un peu, et beaucoup quand il pleuvrait ailleurs
+	if _neige.visible: _derive = fmod(_derive + (.4 + etat.vent * 14) * dt, 26); _neige.position = c; _UN.set_shader_parameter("c", c); _UN.set_shader_parameter("t", fmod(t, 3600)); _UN.set_shader_parameter("derive", _derive); _UN.set_shader_parameter("dense", .28 + etat.pluie * .85); _UN.set_shader_parameter("lum", 1 - etat.nuit * .4)
 	return etat
 ## Sous terre : ni soleil ni pluie, une pénombre violette et la lanterne du joueur
 func _dessous() -> Dictionary:
-	_couv = 0.0; etat.merge({"nuit": 1.0, "vent": 0.0, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false, "foret": 0.0, "marais": 0.0}, true)
-	soleil.visible = false; appoint.light_energy = .3; _dome.visible = false; _nuages.visible = false; _pluie.visible = false; var n := Color("1b1430")
+	_couv = 0.0; etat.merge({"nuit": 1.0, "vent": 0.0, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false, "foret": 0.0, "marais": 0.0, "neige": 0.0}, true)
+	soleil.visible = false; appoint.light_energy = .3; _dome.visible = false; _nuages.visible = false; _pluie.visible = false; _neige.visible = false; var n := Color("1b1430")
 	env.ambient_light_color = Color("9a8fd0"); env.ambient_light_energy = .62; env.background_color = n; env.fog_light_color = n; env.fog_depth_begin = 62; env.fog_depth_end = 130
 	return etat
