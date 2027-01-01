@@ -3,6 +3,10 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.6.1 (2027-01-01)
+
+- Houses look the same but are about half as heavy to draw, to keep older phones smooth. / Les maisons gardent le même aspect mais pèsent environ deux fois moins à l'affichage, pour rester fluides sur les téléphones anciens.
+
 ## 0.6.0 (2027-01-01)
 
 - Walls, windows and doors now go between two squares, so rooms keep all their space. / Les murs, fenêtres et portes se posent maintenant entre deux cases : la pièce garde toute sa place.

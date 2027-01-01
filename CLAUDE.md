@@ -6,6 +6,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - `modeles.gd` : modèles 3D faits de formes simples. `son.gd` : bruitages fabriqués par le code.
 - `monde.gd` : cases, génération par blocs de 16 (île de 1024 x 1024, donjons rangés au-delà de x = 1280), collisions, sauvegarde. `codes.gd` : codes des mondes, trois mots. `betes.gd` : comportement des monstres.
 - Maisons (`monde.gd`, puis « maisons » dans `jeu.gd`) : tout est une case ordinaire, rangée avec un décalage. Étage = c + `DESSUS` ; mur entre deux cases = c + `BORD_H` ou `BORD_V` (`Monde.arete`) ; sol aplani = c + `SOCLE`. Pour comparer des positions de niveaux différents : `Monde.au_sol()`. Date d'un objet construit = teinte + 16 x quart de tour (ou forme du toit).
+- Murs, planchers et tapis sont soudés en un maillage par bloc et par étage (`_souder` dans `rendu.gd`, `maison.gdshader`) : un nouveau modèle de mur ne coûte pas d'appel de dessin. Boîtes sans faces cachées : `FACES` dans `modeles.gd`.
 - `rendu.gd` : terrain, décor groupé, animations, caméra. `ciel.gd` : soleil, météo. `*.gdshader` : vent, secousses, eau.
 - `carte.gd` : carte de la zone et du monde, doigts, zoom. `interface.gd` : boutons, menus. `reseau.gd` : jeu à plusieurs. `jeu.gd` : joueur, actions, commandes, règles.
 ## Règles
