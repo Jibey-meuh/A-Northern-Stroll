@@ -1,5 +1,5 @@
 extends SceneTree
-## Essais : godot --path jeu --script res://test/essai.gd -- solo | hote | invite | photos
+## Essais : godot --path jeu --script res://test/essai.gd -- solo | retour | hote | invite | photos
 ## Joue vraiment au jeu et affiche OK / RATÉ.
 var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
@@ -76,6 +76,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
+	retour()   # à garder en dernier : le jeu se ferme
 ## Compétences, endurance, esquive, transformation et charge
 func heros() -> void:
 	ok("pouvoir gagné sur le boss", J.P.pouvoirs == ["sanglier"] and J.P.pouvoir == "sanglier" and J.ui.b_pouvoir.visible); ok("bûcheron pratiqué", J.P.xp.get("bucheron", 0) >= 3 and J.P.xp.get("epeiste", 0) > 0 and J.P.xp.get("coureur", 0) > 0)
@@ -88,6 +89,16 @@ func heros() -> void:
 	J.choisir(0); ok("outil : reprend sa forme", J.moi.forme == ""); J._recharge = 0; await att(.1); ok("modèle humain", J.rendu._persos[J.moi.id].animal == null)
 	J.transformer(); J.moi.inv = 0; J.moi.pv = 1; J._blesser(5, Vector2.ZERO); ok("tombé : forme perdue", J.moi.forme == ""); J.moi.ko = .01; await att(.1)
 	J.P.pouvoirs = []; J.P.pouvoir = ""; J.P.inv.defense = 1; J.sauver(); J._lire(); ok("ancienne partie : pouvoir rendu", J.P.pouvoirs == ["sanglier"]); J.ui.ouvrir_sac(); await att(.1); J.ui.panneau.visible = false
+## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
+func retour() -> void:
+	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if J.actif: J.sortir()
+	appui.call(); ok("accueil : demande un deuxième appui", J.ui.l_etat.visible and J.ui.l_etat.text == Jeu.ENCORE); J.ui.ouvrir_mondes(); appui.call(); ok("retour ferme les mondes", J.ui.accueil.visible and not J.ui.panneau.visible); J.entrer("Essai")
+	var bouton := func(t: String): for bt in J.ui.panneau.find_children("*", "Button", true, false): if J.tr(bt.text) == t and not bt.is_queued_for_deletion(): bt.pressed.emit()
+	var ecrit := func(): return FileAccess.open(Jeu.FICHIER, FileAccess.READ).get_var().joueur.inv.get("bois", 0)
+	J.ui.panneau.visible = false; J.ui.ouvrir_sac(); appui.call(); ok("retour ferme le sac", J.actif and not J.ui.panneau.visible); appui.call(); ok("retour ouvre le menu", J.actif and J.ui.panneau.visible)
+	J.P.inv.bois = 71; bouton.call("Save"); ok("menu : sauvegardé", ecrit.call() == 71 and J.actif and not J.ui.panneau.visible and J.ui.l_dire.text == "Game saved.")
+	appui.call(); bouton.call("Resume"); ok("menu : reprendre", J.actif and not J.ui.panneau.visible); appui.call(); J.P.inv.bois = 72; appui.call(); ok("deux retours : sauvegarde et quitte", ecrit.call() == 72 and not J.actif)
 ## Plusieurs graines : lieux atteignables à pied, donjons faisables, temps de fabrication. Option : première graine
 func mondes() -> void:
 	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
@@ -125,7 +136,7 @@ func invite() -> void:
 	await att(2); J.rejoindre("Invite", "mon village"); await att(3.5); ok("monde reçu", J.actif and not J.reseau.hote() and J.w.graine == 4242)
 	await att(3); ok("hôte vu", J.autres.has(1)); ok("mur de l'hôte reçu", w().modifs.values().any(func(m): return "mur" in m)); ok("monstre vu", J.betes.size() > 0); J.poser(V(-3, 7), 0, "porte")
 	for m in J.betes: J.reseau.envoyer("frappe", [m.id, 1, Vector2.UP], 1)
-	J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.transformer(); await att(.5); J.esquiver(); await att(1)
+	await att(4); J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.transformer(); await att(.5); J.esquiver(); await att(1.5)
 func photo(n: String) -> void:
 	RenderingServer.render_loop_enabled = false; await att(.8); RenderingServer.render_loop_enabled = true; for i in 3: await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
@@ -139,7 +150,7 @@ func photos() -> void:
 	await photo("jour"); var a := trouver("arbre"); pres(a); outil("epee"); await frapper(1); await att(.15); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://arbre.png")
 	J.moi.p = Monde.centre(w().entrees[0]) + Vector2(0, 2); await photo("entree"); J._utiliser(w().entrees[0]); await att(.7); await photo("donjon"); J.moi.p = Monde.centre(w().plan(0).coffre) + Vector2(0, 2); J.P.image = 1; J._qualite(); await photo("coffre"); J.rendu.horizon = true; await att(1); await photo("pres_donjon"); J.rendu.horizon = false; await att(1); J.ui.ouvrir_carte(); await att(4); await photo("carte"); J.ui.panneau.visible = false
 	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.rendu.horizon = true; J.moi.p = Monde.centre(w().entrees[0]) + Vector2(2, 5); await att(1.2); await photo("pres_ile"); J.rendu.horizon = false; await att(1); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
-	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac")
+	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac"); J.ui.ouvrir_menu(); await photo("menu")
 	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func photos_heros() -> void:
 	J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(0, 1); J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.P.q = 10; J.P.xp = {"bucheron": 60.0, "coureur": 20.0}; J.ui.rafraichir(); await att(3)

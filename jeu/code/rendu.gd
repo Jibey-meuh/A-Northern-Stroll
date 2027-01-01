@@ -283,6 +283,7 @@ func icones(noms: Dictionary) -> Dictionary:
 		var k := Camera3D.new(); k.projection = Camera3D.PROJECTION_ORTHOGONAL; k.size = 1.5; v.add_child(k); k.look_at_from_position(Vector3(3, 3, 4), Vector3.ZERO); var l := DirectionalLight3D.new(); v.add_child(l); l.look_at_from_position(Vector3(-2, 4, 4), Vector3.ZERO); l.light_energy = .75
 		var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = 2; e.ambient_light_color = Color("f5e6ee"); e.ambient_light_energy = .6; k.environment = e
 		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(noms[id]); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
+		if noms[id] == "i_sanglier": o.rotation = Vector3(.35, .35, 0); z *= 1.15
 		if noms[id].begins_with("epee"): o.rotation = Vector3(-1, .2, .9); z *= 1.5
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
 	return out

@@ -2,6 +2,7 @@ class_name Jeu extends Node
 ## LE JEU : joueur, actions, commandes tactiles, coopération, sauvegarde. Rendu dans rendu.gd, contenu dans donnees.gd.
 
 const FICHIER := "user://northern_stroll.save"
+const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
@@ -42,20 +43,27 @@ func changer_monde(g: int) -> bool:
 func mondes() -> Array:
 	var L := [w.graine]; for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
 	return L
-func sauver() -> void:
-	if not actif: return
+func sauver() -> bool:
+	if not actif: return false
 	if reseau.hote(): _mien = _carnet()
-	_ecrire()
-func _ecrire() -> void:
-	var x := FileAccess.open(FICHIER + ".tmp", FileAccess.WRITE); if not x: return
-	x.store_var({"joueur": P, "monde": _mien, "p": _mien.get("p")}); x.close(); var d := DirAccess.open("user://"); if FileAccess.file_exists(FICHIER): d.rename(FICHIER, FICHIER + ".avant")
-	d.rename(FICHIER + ".tmp", FICHIER)
+	return _ecrire()
+## Vrai si la partie est bien écrite ; sinon l'ancienne sauvegarde reste en place
+func _ecrire() -> bool:
+	var x := FileAccess.open(FICHIER + ".tmp", FileAccess.WRITE); if not x: return false
+	x.store_var({"joueur": P, "monde": _mien, "p": _mien.get("p")}); var faute := x.get_error(); x.close(); if faute != OK: return false
+	var d := DirAccess.open("user://"); if FileAccess.file_exists(FICHIER): d.rename(FICHIER, FICHIER + ".avant")
+	return d.rename(FICHIER + ".tmp", FICHIER) == OK
+## Sauvegarde, prévient les copains et ferme. `actif` passe à faux d'abord : un invité ne doit pas enregistrer le monde de son hôte comme le sien
+func quitter_jeu() -> void: sauver(); actif = false; reseau.quitter(); get_tree().quit()
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_WM_CLOSE_REQUEST: sauver(); if n == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if ui.panneau.visible: ui.panneau.visible = false; if not actif: ui.fermer_mondes()
-		elif actif: ui.ouvrir_sac()
-		else: get_tree().quit()
+		if ui.panneau.visible and ui.panneau.get_meta("menu", false): quitter_jeu()   # deuxième appui
+		elif ui.panneau.visible and not actif: ui.fermer_mondes()
+		elif ui.panneau.visible: ui.panneau.visible = false
+		elif actif: ui.ouvrir_menu()
+		elif ui.l_etat.text == ENCORE: get_tree().quit()
+		else: ui.etat(ENCORE)   # à l'accueil aussi, il faut deux appuis
 func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite()
 func _qualite() -> void:
 	P.image = clampi(P.image, 0, 3); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_2X if P.image == 3 else Viewport.MSAA_DISABLED; v.scaling_3d_scale = [.55, .7, .85, 1.0][P.image]; rendu.ciel.soleil.shadow_enabled = P.image > 0

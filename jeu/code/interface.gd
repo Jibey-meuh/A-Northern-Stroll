@@ -33,7 +33,7 @@ func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3"}.get(k, "i_" + k)
 	for k in ["mur", "sol", "porte", "lit", "feu", "cloture"]: N[k] = k
-	for k in Donnees.FORMES: N[k] = k
+	for k in Donnees.FORMES: N[k] = "i_" + k
 	img = R.icones(N); img.epee = img.epee0
 	var fv := FontVariation.new(); fv.base_font = load("res://police/Grandstander.ttf"); fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; var th := Theme.new(); th.default_font = fv; th.default_font_size = 16
 	th.set_stylebox("normal", "Button", _boite(OR)); th.set_stylebox("hover", "Button", _boite(OR)); th.set_stylebox("pressed", "Button", _boite(OR.darkened(.15))); th.set_stylebox("disabled", "Button", _boite(Color(1, 1, 1, .12))); th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
@@ -180,10 +180,15 @@ func _competences(v: Control, P: Dictionary) -> void:
 		for s in [["background", Color(1, 1, 1, .15)], ["fill", Color("8fdc8a")]]: var f := StyleBoxFlat.new(); f.bg_color = s[1]; f.set_corner_radius_all(4); b.add_theme_stylebox_override(s[0], f)
 		q.add_child(b); _texte(q, C.d, 12, Color(1, 1, 1, .7))
 
-## Vide le panneau et le rouvre sous un autre genre : sac, carte ou mondes
+## Menu du bouton retour du téléphone ; un deuxième appui sur retour quitte
+func ouvrir_menu() -> void:
+	var v := _panneau("menu"); _texte(v, "Menu", 20); _bouton(v, "Reprendre", func(): panneau.visible = false)
+	_bouton(v, "Sauvegarder", func(): panneau.visible = false; dire("Partie sauvegardée." if jeu.sauver() else "La sauvegarde a échoué. Vérifie la place libre du téléphone."), true)
+	_bouton(v, "Sauvegarder et quitter", jeu.quitter_jeu, true); _texte(v, "Ou appuie encore sur retour pour quitter.", 13).horizontal_alignment = 1
+## Vide le panneau et le rouvre sous un autre genre : menu, sac, carte ou mondes
 func _panneau(genre: String) -> VBoxContainer:
 	for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); return _carte(panneau, 292)
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, 292)
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- mondes ----------
