@@ -241,7 +241,9 @@ func _vestiaire() -> void:
 	for x in D:
 		var eu: bool = jeu.a_vetement(_onglet, x); if not eu and not metier: continue
 		var b := _bouton(g, "", _essayer.bind(_onglet, x), true); b.name = "v_" + x; b.custom_minimum_size = Vector2(68, 64); b.icon = img[_icone_de(D[x])]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.tooltip_text = D[x].n
-		for e in ["normal", "hover", "pressed"]: var s := _boite(Color(1, 1, 1, .2 if eu else .06), 14, 4); if x == k: s.border_color = OR; s.set_border_width_all(3)
+		for e in ["normal", "hover", "pressed"]:
+			var s := _boite(Color(1, 1, 1, .2 if eu else .06), 14, 4)
+			if x == k: s.border_color = OR; s.set_border_width_all(3)
 			b.add_theme_stylebox_override(e, s)
 		for e in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]: b.add_theme_color_override(e, Color(1, 1, 1, 1.0 if eu else .55))
 	if not metier: _texte(v, "Pour en coudre d’autres et les teindre, construis un métier à tisser (menu Bâtir).", 13, gris)
@@ -249,7 +251,9 @@ func _vestiaire() -> void:
 		_texte(v, tr("Teindre : %s. Tu en as %d.") % [_prix(Donnees.PRIX_TEINTURE), jeu.P.inv.get("petale", 0)], 14, OR); var n := GridContainer.new(); n.columns = 7; n.add_theme_constant_override("h_separation", 6); n.add_theme_constant_override("v_separation", 6); v.add_child(n)
 		for i in range(1, Donnees.TEINTURES.size() + 1):
 			var b := Button.new(); b.name = "c_%d" % i; b.custom_minimum_size = Vector2(36, 40); b.pressed.connect(jeu.teindre.bind(_onglet, k, i)); b.disabled = not jeu.peut(Donnees.PRIX_TEINTURE); n.add_child(b)
-			for e in ["normal", "hover", "pressed", "disabled"]: var s := _boite(Color(Donnees.TEINTURES[i - 1], .45 if e == "disabled" else 1.0), 11, 2); if i == jeu.teinture(k): s.border_color = Color.WHITE; s.set_border_width_all(4)
+			for e in ["normal", "hover", "pressed", "disabled"]:
+				var s := _boite(Color(Donnees.TEINTURES[i - 1], .45 if e == "disabled" else 1.0), 11, 2)
+				if i == jeu.teinture(k): s.border_color = Color.WHITE; s.set_border_width_all(4)
 				b.add_theme_stylebox_override(e, s)
 		if jeu.teinture(k): _bouton(v, "Couleur d’origine", jeu.teindre.bind(_onglet, k, 0), true).name = "c_0"
 		if not jeu.peut(Donnees.PRIX_TEINTURE): _texte(v, "Les pétales se cueillent sur les fleurs.", 13, gris)

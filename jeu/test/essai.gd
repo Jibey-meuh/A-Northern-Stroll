@@ -199,9 +199,11 @@ func retour() -> void:
 func habits() -> void:
 	if not J.actif: J.entrer("Essai")
 	J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); J.moi.ko = 0.0; J.moi.forme = ""; outil("epee"); J.P.vetements = {}; J.P.habit = "tunique"; J.P.bonnet = "pointu"; J.P.equip = {}; J.P.inv = {"bois": 60, "graine": 9}; J.moi.p = w().depart; var U := J.ui
-	var bouton := func(n: String) -> Button: for b in U.panneau.find_children(n, "Button", true, false): if not b.is_queued_for_deletion(): return b
+	var bouton := func(n: String) -> Button:
+		for b in U.panneau.find_children(n, "Button", true, false): if not b.is_queued_for_deletion(): return b
 		return null
-	var clic := func(n: String): var b: Button = bouton.call(n); if b and not b.disabled: b.pressed.emit()
+	var clic := func(n: String):
+		var b: Button = bouton.call(n); if b and not b.disabled: b.pressed.emit()
 		await process_frame; await process_frame
 	var noms := Donnees.HABITS.keys() + Donnees.BONNETS.keys(); var unique := {}; for k in noms: unique[k] = 1
 	ok("listes : noms uniques, numéros transmissibles", unique.size() == noms.size() and Donnees.HABITS.size() <= 32 and Donnees.BONNETS.size() <= 32 and Donnees.TEINTURES.size() <= 15)
