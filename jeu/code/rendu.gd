@@ -9,6 +9,8 @@ const SOLIDES_HAUTS := ["arbre", "sapin", "ronce", "menhir", "rocher", "paroi", 
 
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
+var suivi := 0.0                 ## vue rapprochée : angle ajouté aux quarts de tour pour passer derrière le joueur
+var _cap := NAN; var _quart := 0  ## dernière direction de marche, à rejoindre même après l'arrêt ; oubliée si on tourne la vue au bouton
 var _blocs := {}                 ## Vector2i -> {n: Node3D, lots: {modèle: MultiMesh}, place: {case: [modèle, index, souplesse, type]}, vivant}
 var _sales := {}; var _hauteurs := {}; var _effets := []
 var _mat_sol := StandardMaterial3D.new(); var _mat := ShaderMaterial.new(); var _eau := MeshInstance3D.new(); var _mat_perso := StandardMaterial3D.new()
@@ -208,7 +210,13 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	_tic += dt; if _tic > 1: _tic = 0.0; for k in _blocs: if _blocs[k].vivant: _sales[k] = true
 	for k in _sales: if _blocs.has(k): _remplir(k)
 	_sales.clear(); _animer_decor(dt); _animer_vols(dt, p)
-	lacet = lerp_angle(lacet, quart * PI / 2 + PI / 4, minf(1, dt * 7)); incl = lerpf(incl, 1.0 if horizon else 0.0, minf(1, dt * 5))
+	# vue rapprochée : en marchant de côté, la caméra passe lentement derrière, et finit son tour à l'arrêt ; tout droit ou à reculons, elle ne bouge pas. Vue éloignée : retour à l'angle fixe le plus proche
+	if not horizon: quart += roundi(suivi / (PI / 2)); suivi = 0.0; _cap = NAN
+	elif moi.marche: _cap = moi.a
+	elif quart != _quart: _cap = NAN
+	_quart = quart
+	if not is_nan(_cap): var cote := sin(_cap + PI - lacet); suivi += signf(cote) * maxf(0, absf(cote) - .2) * 1.1 * dt
+	lacet = lerp_angle(lacet, quart * PI / 2 + PI / 4 + suivi, minf(1, dt * 7)); incl = lerpf(incl, 1.0 if horizon else 0.0, minf(1, dt * 5))
 	var taille := get_viewport().get_visible_rect().size; var pitch := .62 - incl * .54; var D := (34.0 if taille.x < taille.y else 27.0) * (1 - incl * .68); var vise := ici.y + .6 + incl * 2.6; cam.fov = 24 + incl * 24
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
 	var c := ciel.maj(w, t, dt, ici, incl); var tc := fmod(t, 3600)

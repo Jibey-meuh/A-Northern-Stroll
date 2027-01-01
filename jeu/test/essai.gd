@@ -35,6 +35,14 @@ func solo() -> void:
 	J.moi.p = Monde.centre(w().autel) + Vector2(0, 1); J._utiliser(w().autel); ok("le boss arrive", J.betes.any(func(m): return m.k == "twrch")); var haut: bool = not w().solide(Vector2i(0, 0)); for m in J.betes.duplicate(): if m.k == "twrch": J.moi.p = m.p + Vector2(0, 2); J.frapper(m.id, 5, Vector2.UP); for i in 12: J.frapper(m.id, 5, Vector2.UP)
 	ok("boss vaincu, ronces ouvertes", w().boss1); J.moi.pv = 1; J.moi.inv = 0; J._blesser(5, J.moi.p + Vector2.UP); ok("tombé au combat", J.moi.ko > 0); J.moi.ko = .01; await att(.1); ok("réveil", J.moi.pv == 10)
 	var p0: Vector2 = J.moi.p; J.ui.stick_v = Vector2(0, 1); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("marche", J.moi.p.distance_to(p0) > .8)
+	# caméra : vue éloignée fixe, vue rapprochée qui passe derrière le joueur
+	var R := J.rendu; J.moi.p = w().depart; await att(.6); var l0: float = R.lacet; J.ui.stick_v = Vector2(-1, 0); await att(.5); ok("vue éloignée fixe", absf(angle_difference(l0, R.lacet)) < .02)
+	R.horizon = true; J.moi.p = w().depart; l0 = R.lacet; await att(1); var tour := angle_difference(l0, R.lacet); ok("vue proche : suit à gauche (%.2f)" % tour, tour > .4 and tour < 1.1)
+	J.ui.stick_v = Vector2.ZERO; await att(3.5); ok("à l'arrêt, finit derrière lui", absf(angle_difference(J.moi.a + PI, R.lacet)) < .3)
+	J.ui.stick_v = Vector2(1, 0); await att(1.3); l0 = R.lacet; await att(.7); ok("suit à droite", angle_difference(l0, R.lacet) < -.3)
+	J.ui.stick_v = Vector2(0, 1); await att(.8); l0 = R.lacet; await att(.4); ok("à reculons, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02); J.ui.stick_v = Vector2(.1, -1); await att(.4); ok("tout droit, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02)
+	J.ui.stick_v = Vector2.ZERO; await att(.3); ok("à l'arrêt, ne tourne pas", absf(angle_difference(l0, R.lacet)) < .02); R.quart += 1; await att(1); ok("bouton : quart de tour", absf(angle_difference(l0, R.lacet) - PI / 2) < .02)
+	R.horizon = false; await att(1); ok("retour à un angle fixe", absf(angle_difference(R.quart * PI / 2 + PI / 4, R.lacet)) < .02); R.quart = 0; R.lacet = PI / 4
 	# vrais doigts : manche et gros bouton en même temps, puis barre d'outils
 	J.moi.p = w().depart; p0 = J.moi.p; var nb: int = J.moi.nb; doigt(0, Vector2(90, 420), true); glisse(0, Vector2(90, 480)); doigt(1, J.ui.b_agir.get_global_rect().get_center(), true); await att(.5); ok("marche au doigt", J.moi.p.distance_to(p0) > .5); ok("frappe en marchant", J.moi.nb > nb)
 	doigt(0, Vector2(90, 480), false); doigt(1, J.ui.b_agir.get_global_rect().get_center(), false); await process_frame; ok("doigts levés", J._stick < 0 and J._agir < 0); var o: Control = J.ui.outils[3]; doigt(0, o.get_global_rect().get_center(), true); doigt(0, o.get_global_rect().get_center(), false); await att(.05); ok("outil choisi au doigt", J.outil == 3); J.outil = 0
@@ -50,6 +58,7 @@ func solo() -> void:
 	# donjon : entrer, ouvrir le coffre, ressortir
 	J.betes.clear(); var e0 := w().entrees[0]; var q := w().plan(0); J._utiliser(e0); ok("descente au donjon", Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25) and w().lieu(J.moi.p) == Donnees.DONJONS[0])
 	await att(.1); J.moi.p = Monde.centre(q.coffre) + Vector2(0, 1.2); J.betes.clear(); var po: int = J.P.inv.get("poudre", 0); J._utiliser(q.coffre); ok("coffre ouvert", J.P.inv.poudre > po and w().objet(q.coffre) == "coffre_ouvert")
+	J.rendu.horizon = true; J.moi.p = q.depart; await att(.3); J.ui.stick_v = Vector2(-1, 0); var lc: float = J.rendu.lacet; await att(1); J.ui.stick_v = Vector2.ZERO; ok("vue proche : suit dans le donjon", angle_difference(lc, J.rendu.lacet) > .4); J.rendu.horizon = false
 	J._utiliser(q.sortie); ok("retour dehors", J.moi.p.distance_to(Monde.centre(e0)) < 2 and w().libre(J.moi.p, .25))
 	# codes et mondes gardés
 	var juste := true; for i in 2000: var g := randi() % Codes.NB; if Codes.lire(Codes.ecrire(g)).get("g") != g: juste = false
@@ -114,8 +123,8 @@ func photos() -> void:
 	for x in 5: for y in 2: w().poser(V(3 + x, y), 2, "navet", w().t - 25 * x)
 	w().poser(V(1, 3), 0, "feu", 0); J.betes.append(Betes.nouvelle("korrigan", Vector2(V(4, 4)))); J.ui.rafraichir()
 	await photo("jour"); var a := trouver("arbre"); pres(a); outil("epee"); await frapper(1); await att(.15); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://arbre.png")
-	J.moi.p = Monde.centre(w().entrees[0]) + Vector2(0, 2); await photo("entree"); J._utiliser(w().entrees[0]); await att(.7); await photo("donjon"); J.moi.p = Monde.centre(w().plan(0).coffre) + Vector2(0, 2); J.P.image = 1; J._qualite(); await photo("coffre"); J.ui.ouvrir_carte(); await att(4); await photo("carte"); J.ui.panneau.visible = false
-	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
+	J.moi.p = Monde.centre(w().entrees[0]) + Vector2(0, 2); await photo("entree"); J._utiliser(w().entrees[0]); await att(.7); await photo("donjon"); J.moi.p = Monde.centre(w().plan(0).coffre) + Vector2(0, 2); J.P.image = 1; J._qualite(); await photo("coffre"); J.rendu.horizon = true; await att(1); await photo("pres_donjon"); J.rendu.horizon = false; await att(1); J.ui.ouvrir_carte(); await att(4); await photo("carte"); J.ui.panneau.visible = false
+	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.rendu.horizon = true; J.moi.p = Monde.centre(w().entrees[0]) + Vector2(2, 5); await att(1.2); await photo("pres_ile"); J.rendu.horizon = false; await att(1); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
 	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac")
 	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func doigt(i: int, p: Vector2, bas: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.pressed = bas; e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()

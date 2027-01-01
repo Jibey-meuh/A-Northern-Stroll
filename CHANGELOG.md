@@ -12,6 +12,10 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - A map that turns with the view, and roads to every dungeon. / Une carte qui tourne avec la vue, et des chemins vers chaque donjon.
 - The game remembers where you were. / Le jeu se souvient de l'endroit où tu étais.
 
+## 0.2.3 (2027-01-01)
+
+- In the close view, the camera slowly turns to stay behind your character when you walk left or right. / En vue rapprochée, la caméra tourne lentement pour rester derrière ton personnage quand il va à gauche ou à droite.
+
 ## 0.2.2 (2027-01-01)
 
 - Footsteps are much quieter. / Les bruits de pas sont bien plus discrets.

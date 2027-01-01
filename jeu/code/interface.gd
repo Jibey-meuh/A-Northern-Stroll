@@ -193,7 +193,7 @@ func ouvrir_carte() -> void:
 	var v := _panneau("carte"); var w: Monde = jeu.w; _peindre(w); _texte(v, "Carte", 20); var c := Control.new(); c.custom_minimum_size = Vector2(292, 292); c.clip_contents = true; v.add_child(c)
 	# la carte tourne avec la vue : le haut de la carte est le haut de l'écran
 	c.draw.connect(func():
-		var m := Vector2(146, 146); var k := 284.0 / Monde.TAILLE; var lacet: float = jeu.rendu.quart * PI / 2 + PI / 4; var T := Transform2D(lacet, m) * Transform2D(0, Vector2(k, k), 0, Vector2(-512, -512) * k); var f := c.get_theme_default_font()
+		var m := Vector2(146, 146); var k := 284.0 / Monde.TAILLE; var lacet: float = jeu.rendu.lacet; var T := Transform2D(lacet, m) * Transform2D(0, Vector2(k, k), 0, Vector2(-512, -512) * k); var f := c.get_theme_default_font()
 		c.draw_rect(Rect2(0, 0, 292, 292), TEINTES[0]); c.draw_set_transform_matrix(T); c.draw_texture_rect(_carte_tex, Rect2(0, 0, Monde.TAILLE, Monde.TAILLE), false)
 		for r in w.routes: c.draw_polyline(r, Color("e3c68e"), 7)
 		if not w.boss1:
