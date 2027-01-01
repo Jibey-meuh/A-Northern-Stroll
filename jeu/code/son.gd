@@ -1,0 +1,56 @@
+class_name Son extends Node
+## BRUITAGES fabriqués par calcul, sans fichier audio. Une ligne = [forme, fréquence départ, fin, durée, volume, souffle 0..1]
+## Formes : s douce, t ronde, c carrée, d dent de scie
+const SONS := {
+	"bois": ["t", 230, 95, .1, .5, .35], "craque": ["t", 160, 50, .3, .55, .5], "pierre": ["c", 560, 250, .06, .2, .4], "coup": ["d", 320, 90, .1, .3, .2],
+	"vent": ["s", 420, 180, .1, .12, .8], "terre": ["t", 130, 70, .13, .5, .6], "pose": ["t", 260, 360, .1, .4, .1], "cueille": ["s", 520, 1040, .14, .35, 0],
+	"ploc": ["s", 700, 1250, .07, .25, 0], "pouf": ["t", 620, 130, .22, .35, .3], "aie": ["c", 260, 110, .17, .2, 0], "quete": ["s", 660, 990, .28, .35, 0],
+	"boss": ["d", 90, 45, 1.1, .5, .2], "victoire": ["t", 440, 1320, .6, .4, 0], "tonnerre": ["d", 70, 28, 1.6, .5, .7], "feuilles": ["s", 300, 200, .22, .2, 1],
+	"pas": ["t", 110, 70, .05, .16, .7], "pas_bois": ["t", 190, 120, .05, .2, .2], "clic": ["s", 880, 1180, .05, .2, 0], "babil": ["t", 420, 470, .055, .2, 0],
+	"oiseau": ["s", 2300, 3100, .09, .07, 0], "grillon": ["c", 4100, 4150, .035, .025, 0], "goutte": ["s", 900, 1700, .05, .08, 0],
+}
+const HZ := 22050
+var _flux := {}; var _voix: Array[AudioStreamPlayer] = []; var _n := 0; var _pluie := AudioStreamPlayer.new()
+var _chant := 2.0; var muet := false
+
+func _ready() -> void:
+	for k in SONS: _flux[k] = _fabriquer(SONS[k])
+	for i in 12: var v := AudioStreamPlayer.new(); add_child(v); _voix.append(v)
+	var d := PackedByteArray(); d.resize(HZ * 2 * 2); var y := 0.0   # bruit de pluie en boucle
+	for i in HZ * 2: y = lerpf(y, randf_range(-1, 1), .35); d.encode_s16(i * 2, int(y * 14000))
+	var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = HZ; s.data = d; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = HZ * 2
+	_pluie.stream = s; _pluie.volume_db = -80; add_child(_pluie)
+
+func _fabriquer(r: Array) -> AudioStreamWAV:
+	var n := int(r[3] * HZ); var d := PackedByteArray(); d.resize(n * 2); var ph := 0.0; var bruit := 0.0
+	for i in n:
+		var q := i / float(n); ph += r[1] * pow(float(r[2]) / r[1], q) / HZ; var f := fmod(ph, 1.0); var v := 0.0
+		match r[0]:
+			"s": v = sin(f * TAU)
+			"t": v = 1 - 4 * absf(f - .5)
+			"c": v = .7 if f < .5 else -.7
+			"d": v = 1 - 2 * f
+		bruit = lerpf(bruit, randf_range(-1, 1), .5); v = lerpf(v, bruit * 1.5, r[5])
+		d.encode_s16(i * 2, int(clampf(v * r[4] * pow(1 - q, 1.8) * minf(1, i / 60.0), -1, 1) * 32000))
+	var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = HZ; s.data = d
+	return s
+
+## loin = distance en cases, pour adoucir les bruits éloignés
+func jouer(k: String, hauteur := 1.0, loin := 0.0) -> void:
+	if muet or loin > 16: return
+	var v := _voix[_n]; _n = (_n + 1) % _voix.size()
+	v.stream = _flux[k]; v.pitch_scale = hauteur * randf_range(.93, 1.08); v.volume_db = -loin * 1.3; v.play()
+
+## Ambiance : pluie, oiseaux le jour, grillons la nuit
+func ambiance(c: Dictionary, dt: float) -> void:
+	if muet: _pluie.stop(); return
+	if c.pluie > .03 and not _pluie.playing: _pluie.play()
+	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * .5))
+	_chant -= dt
+	if _chant > 0 or c.pluie > .2: return
+	if c.nuit > .6:
+		_chant = randf_range(.5, 1.6)
+		for i in 3: get_tree().create_timer(i * .07).timeout.connect(jouer.bind("grillon"))
+	else:
+		_chant = randf_range(2, 7); var hh := randf_range(.75, 1.25)
+		for i in randi_range(2, 4): get_tree().create_timer(i * .13).timeout.connect(jouer.bind("oiseau", hh * randf_range(.85, 1.2)))

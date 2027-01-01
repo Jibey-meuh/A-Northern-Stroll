@@ -1,0 +1,68 @@
+class_name Ciel extends Node3D
+## CIEL, SOLEIL ET MÉTÉO. Tout dépend de l'heure du monde : chaque joueur voit donc le même temps.
+
+## Ambiances : [seconde du cycle, haut du ciel, horizon, soleil, force soleil, lumière ambiante, force ambiante]
+static var AMB := [
+	[0, "7c8fd0", "ffb59a", "ffb08a", .55, "b8a4c4", .55], [22, "6fb7ea", "ffe3bd", "ffe0b0", .85, "c2cdd6", .55], [90, "4fa9ea", "d4f0fb", "fff4dc", .98, "ccdcdf", .56],
+	[155, "5b9fe0", "ffe6b8", "ffdf9e", .96, "cfcbc8", .55], [185, "6a62b4", "ff9a62", "ff9450", .95, "bd99b2", .55], [202, "3a3a86", "c8688c", "d07a98", .45, "7c72b0", .62],
+	[222, "151a48", "39407e", "8fa6ff", .42, "5c68b0", .66], [280, "1c2458", "5a548e", "8fa6ff", .4, "626cb0", .66], [300, "7c8fd0", "ffb59a", "ffb08a", .55, "b8a4c4", .55],
+].map(func(l): return l.map(func(v): return Color(v) if v is String else float(v)))
+const NOMS := ["Beau temps", "Nuageux", "Pluie", "Orage"]
+const TRANCHE := 70.0   ## durée d'une météo
+
+static var forcee := -1   ## pour les essais
+static func meteo(w: Monde) -> int:
+	if forcee >= 0: return forcee
+	var n := int(w.t / TRANCHE); var r := Monde.h(n, 17, w.graine)
+	return 0 if n < 2 or r < .5 else 1 if r < .7 else 2 if r < .9 else 3   # le premier matin est toujours beau
+
+var soleil := DirectionalLight3D.new(); var appoint := DirectionalLight3D.new(); var env := Environment.new()
+var _dome := MeshInstance3D.new(); var _pluie := MeshInstance3D.new(); var _nuages := MultiMeshInstance3D.new(); var _U: ShaderMaterial; var _UP: ShaderMaterial; var _mn: StandardMaterial3D
+var _couv := 0.0; var _eclair := 0.0; var _prochain := 4.0
+var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0}
+
+func _ready() -> void:
+	soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; soleil.directional_shadow_max_distance = 55; soleil.shadow_bias = .04; soleil.shadow_normal_bias = 1.2; soleil.shadow_opacity = .8
+	appoint.light_energy = .12; appoint.rotation_degrees = Vector3(-25, 150, 0); add_child(soleil); add_child(appoint)
+	env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0; env.fog_depth_curve = 1.0
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var s := SphereMesh.new(); s.radius = 300; s.height = 600; s.radial_segments = 24; s.rings = 12; _U = _mat("res://code/ciel.gdshader"); _dome.mesh = s; _dome.material_override = _U; _dome.cast_shadow = 0; add_child(_dome)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Modeles.maillage("nuage"); mm.instance_count = 16; _nuages.multimesh = mm; _nuages.cast_shadow = 0
+	_mn = StandardMaterial3D.new(); _mn.disable_fog = true; _nuages.material_override = _mn; _nuages.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 200, 400)); add_child(_nuages)
+	# Pluie : 420 traits déplacés par la carte graphique seule
+	var V := PackedVector3Array(); var C := PackedColorArray()
+	for i in 420: var p := Vector3(randf_range(-13, 13), randf() * 14, randf_range(-13, 13)); V.append(p); V.append(p); C.append(Color(0, 0, 0)); C.append(Color(1, 0, 0))
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, a)
+	_UP = _mat("res://code/pluie.gdshader"); _pluie.mesh = m; _pluie.material_override = _UP; _pluie.cast_shadow = 0; _pluie.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 20, 40)); add_child(_pluie)
+func _mat(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load(f); return m
+
+func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float) -> Dictionary:
+	var s := fmod(w.t, Donnees.JOUR); var i := 0
+	while i < AMB.size() - 2 and AMB[i + 1][0] <= s: i += 1
+	var A: Array = AMB[i]; var B: Array = AMB[i + 1]; var k: float = (s - A[0]) / (B[0] - A[0]); var M := meteo(w)
+	_couv = lerpf(_couv, [0.0, .4, .72, .95][M], minf(1, dt * .5)); etat.pluie = lerpf(etat.pluie, [0.0, 0.0, .5, .85][M], minf(1, dt * .6)); etat.vent = lerpf(etat.vent, [.05, .08, .1, .26][M], minf(1, dt * .6))
+	etat.couvert = _couv; etat.eclair = false
+	if M == 3 and etat.pluie > .5:
+		_prochain -= dt
+		if _prochain < 0: _prochain = randf_range(4, 12); _eclair = 1; etat.eclair = true
+	_eclair = maxf(0, _eclair - dt * 3.2)
+	var jour := s < 206; var a := (s / 206 if jour else (s - 206) / 94) * PI
+	etat.nuit = clampf((s - 192) / 28 if s > 150 else (8 - s) / 20, 0, 1)
+	var d := Vector3(cos(a), maxf(.03, sin(a) * 1.6), -.9).normalized(); var el := maxf(.24, d.y)   # l'astre se lève à l'est et se couche à l'ouest
+	soleil.look_at_from_position(c + Vector3(d.x, el, d.z) * 30, c)
+	var passage := minf(minf(1, absf(s - 206) / 7), (s + 2 if s < 150 else 302 - s) / 7)
+	soleil.light_color = A[3].lerp(B[3], k); soleil.light_energy = lerpf(A[4], B[4], k) * (1 + (1 - el) * .75) * (1 - _couv * .72) * passage + _eclair
+	env.ambient_light_color = A[5].lerp(B[5], k); env.ambient_light_energy = lerpf(A[6], B[6], k) * (1 - _couv * .1) + _eclair * .5
+	if soleil.shadow_enabled:   # ce moteur de rendu ajoute une lumière à ombres APRÈS conversion des couleurs : on calcule l'énergie qui donne le bon total
+		var a_: Color = env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy; var s_: Color = soleil.light_color.srgb_to_linear() * soleil.light_energy; var r := Color.BLACK
+		for n in 3: r[n] = pow(pow(a_[n] + s_[n], .4545) - pow(a_[n], .4545), 2.2)
+		var m := maxf(.0001, maxf(r.r, maxf(r.g, r.b))); soleil.light_color = Color(r.r / m, r.g / m, r.b / m).linear_to_srgb(); soleil.light_energy = m
+	var gris: Color = Color("8b93a8") * (1 - etat.nuit * .75); var haut: Color = A[1].lerp(B[1], k).lerp(gris, _couv * .8); var bas: Color = A[2].lerp(B[2], k).lerp(gris, _couv * .7)
+	_U.set_shader_parameter("haut", haut.lerp(Color.WHITE, _eclair * .5)); _U.set_shader_parameter("bas", bas); _U.set_shader_parameter("astre", d); _U.set_shader_parameter("cs", A[3].lerp(B[3], k) * (1 - _couv * .8)); _U.set_shader_parameter("nuit", etat.nuit * (1 - _couv))
+	_dome.position = Vector3(c.x, 0, c.z); _dome.visible = loin > .03; env.background_color = bas; env.fog_light_color = bas; env.fog_depth_begin = 62 - loin * 38; env.fog_depth_end = 130 - loin * (60 + etat.pluie * 20)
+	_nuages.visible = loin > .05
+	if _nuages.visible:
+		for j in 16: var e := .7 + Monde.h(j, 3) * .9; _nuages.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * e), Vector3(c.x + fmod(Monde.h(j, 1) * 160 + t * (1 + etat.vent * 12), 160) - 80, 15 + Monde.h(j, 2) * 9, c.z + Monde.h(j, 4) * 160 - 80)))
+		_mn.albedo_color = bas.lerp(Color.WHITE, .55 * (1 - _couv * .6))
+	_pluie.visible = etat.pluie > .03; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
+	return etat

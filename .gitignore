@@ -1,0 +1,11 @@
+.godot/
+*.translation
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+/export/
+export_credentials.cfg
+.DS_Store
+Thumbs.db
