@@ -50,7 +50,7 @@ func jouer(k: String, hauteur := 1.0, loin := 0.0) -> void:
 func ambiance(c: Dictionary, dt: float) -> void:
 	if muet or vol_ambiance <= 0: _pluie.stop(); return
 	if c.pluie > .03 and not _pluie.playing: _pluie.play()
-	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * .5 * vol_ambiance))
+	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * (.2 if c.abri else .5) * vol_ambiance)); _pluie.pitch_scale = lerpf(_pluie.pitch_scale, .6 if c.abri else 1.0, minf(1, dt * 6))   # sous un toit, la pluie devient un doux tambour
 	_chant -= dt
 	if _chant > 0 or c.pluie > .2: return
 	if c.nuit > .6:

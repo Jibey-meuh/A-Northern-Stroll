@@ -5,7 +5,7 @@ set -e; cd "$(dirname "$0")/.."
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' jeu/project.godot); D=$(sed -n 's/^config\/date="\(.*\)"/\1/p' jeu/project.godot)
 L="export/northern-stroll-$V.apk"; U=export/northern-stroll.apk; [ -f "$L" ] && [ -f "$U" ]
 mo() { echo $(( ($(stat -c %s "$1") + 500000) / 1000000 )); }
-P=/tmp/page; rm -rf $P; mkdir $P; cp "$L" "$U" LICENSE $P/; cp jeu/icone.png $P/; cp jeu/police/Grandstander.ttf $P/police.ttf; cp jeu/police/OFL.txt $P/; cp captures/godot-0.2.png $P/capture.png; touch $P/.nojekyll
+P=/tmp/page; rm -rf $P; mkdir $P; cp "$L" "$U" LICENSE $P/; cp jeu/icone.png $P/; cp jeu/police/Grandstander.ttf $P/police.ttf; cp jeu/police/OFL.txt $P/; cp captures/godot-0.6.png $P/capture.png; touch $P/.nojekyll
 sed "s/%VERSION%/$V/g; s/%DATE%/$D/g; s/%MO%/$(mo "$L")/g; s/%MO2%/$(mo "$U")/g" outils/page/index.html > $P/index.html
 S=$(git rev-parse HEAD)
 printf '# A Northern Stroll %s (Android)\n\nThis branch only holds the download page and the app. Source code: [commit %s](https://github.com/Jibey-meuh/A-Northern-Stroll/tree/%s), under GPL v3.\n' "$V" "${S:0:7}" "$S" > $P/README.md

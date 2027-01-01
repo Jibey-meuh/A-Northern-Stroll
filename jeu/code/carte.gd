@@ -12,7 +12,7 @@ const PAS := 8                      ## cases par point sur l'image de l'île
 const BUDGET := 5000                ## temps de peinture par image, en microsecondes
 const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66")]   ## eau, prairie, Forêt-Noire
 const SOLS := {1: Color("4fa3b8"), 2: Color("8a5f45"), 3: Color("e3c68e"), 4: Color("c98f5a")}
-const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff")}
+const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff")}
 
 static var _ile: Image; static var _ile_tex: ImageTexture; static var _ile_g := -1; static var _ile_y := 0   ## gardée d'une ouverture à l'autre
 var jeu: Node; var w: Monde; var k := ZONE; var mil := Vector2.ZERO   ## échelle et case au centre
@@ -26,7 +26,7 @@ func _init(j: Node) -> void:
 	for x in range(0, Monde.TAILLE, 16): if w.terre(Vector2i(x, w.front(x))): _front.append(Vector2(x, w.front(x)))
 	if _ile_g != w.graine: _ile_g = w.graine; _ile_y = 0; _ile = Image.create(Monde.TAILLE / PAS, Monde.TAILLE / PAS, false, Image.FORMAT_RGB8); _ile.fill(TEINTES[0]); _ile_tex = ImageTexture.create_from_image(_ile)
 ## Sous terre, on est montré à l'entrée du donjon
-func ou(p: Vector2) -> Vector2: return Monde.centre(w.entrees[Monde.num_donjon(p)]) if Monde.sous_terre(p) else p
+func ou(p: Vector2) -> Vector2: return Monde.centre(w.entrees[Monde.num_donjon(p)]) if Monde.sous_terre(p) else Monde.au_sol(p)
 func _change(c: Vector2i) -> void: _faits.erase(_place(Monde.bloc_de(c))); _manque = true
 func _borner(p: Vector2) -> Vector2: var b := minf(Monde.TAILLE / 2.0, COTE / 2 / k); return p.clamp(Vector2(b, b), Vector2.ONE * (Monde.TAILLE - b))
 ## Du monde vers la carte. Elle tourne avec la vue : le haut de la carte est le haut de l'écran
@@ -86,7 +86,7 @@ func _peindre_bloc(b: Vector2i) -> void:
 	var neuf := not w._blocs.has(b); var B := w._bloc(b); var p := _place(b) * Monde.B
 	if neuf: w._blocs.erase(b)   # la carte ne remplit pas la mémoire du jeu
 	for i in Monde.B * Monde.B:
-		var x := i % Monde.B; var y := i / Monde.B; var c: Color = SOLS.get(B.s[i], TEINTES[2 if b.y * Monde.B + y < w.front(b.x * Monde.B + x) else 1]); var o := B.o[i]
+		var x := i % Monde.B; var y := i / Monde.B; var c: Color = SOLS.get(4 if B.s[i] >= 16 else B.s[i], TEINTES[2 if b.y * Monde.B + y < w.front(b.x * Monde.B + x) else 1]); var o := B.o[i]
 		if o and not (o == "portail" and w.boss1): c = OBJETS.get(o, c)
 		_im.set_pixel(p.x + x, p.y + y, c)
 

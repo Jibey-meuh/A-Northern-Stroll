@@ -19,7 +19,7 @@ static func apparaitre(w: Monde, L: Array[Bete], joueurs: Array[Vector2]) -> voi
 	var ou: Vector2 = joueurs.pick_random() if joueurs else Vector2.ZERO; var dessous := Monde.sous_terre(ou); var nuit := w.est_nuit() or dessous; var maxi := mini(40, joueurs.size() * (5 if nuit else 3))
 	if joueurs.is_empty() or L.size() >= maxi or L.any(func(m): return m.def().has("boss") and m.p.distance_to(ou) < 60): return
 	var p: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(9.5, 13.5)
-	if w.solide(p, true) or w.brut(Monde.case_de(p)) != "" or w.feu_proche(p, 7.2) != null or joueurs.any(func(j): return j.distance_to(p) < 8): return
+	if w.solide(p, true) or Monde.plancher(w.sol(Monde.case_de(p))) or w.brut(Monde.case_de(p)) != "" or w.feu_proche(p, 7.2) != null or joueurs.any(func(j): return j.distance_to(p) < 8): return
 	var ok := Donnees.MOBS.keys().filter(func(k): var m = Donnees.MOBS[k]; return not m.has("boss") and m.biome == w.biome(p) and not (dessous and m.has("vole")) and (nuit or not m.has("nuit")))
 	if ok: L.append(nouvelle(ok.pick_random(), p))
 
@@ -55,6 +55,6 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 	return renforts
 static func _va(w: Monde, m: Bete, d: Vector2, v: float, vole: bool, dt: float) -> bool:
 	if d.length() > .05: m.a = atan2(d.x, d.y)
-	if vole: m.p += d * v * dt; return true
+	if vole: var q := m.p + d * v * dt; if not w.couvert(q): m.p = q; return true   # un toit les arrête
 	var r := w.bouger(m.p, d * v * dt, minf(m.def().r, .4) * .8, true); m.p = r[0]
 	return r[1]

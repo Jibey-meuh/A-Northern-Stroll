@@ -2,7 +2,7 @@
 
 A cute co-op game for Android, somewhere between Animal Crossing, Stardew Valley and Valheim. Farm and build your village by day, and face creatures from Celtic, Germanic, Slavic and Scandinavian folklore by night.
 
-![Day, sunset and a stormy night in the village](captures/godot-0.2.png)
+![A two-storey house from outside, upstairs, and at sunset](captures/godot-0.6.png)
 
 **[Download the Android app](https://jibey-meuh.github.io/A-Northern-Stroll/)** · Android 7 or newer, allow apps from this source when asked.
 
