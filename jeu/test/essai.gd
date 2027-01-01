@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -77,7 +77,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await menus(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 ## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
 func batir() -> void:
 	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
@@ -267,6 +267,30 @@ func menus() -> void:
 	J.ui.ouvrir_batir(); for i in 3: await process_frame
 	var t: Button = J.ui.panneau.get_child(-1).find_child("b_mur", true, false); var m := t.get_global_rect().get_center(); doigt(0, m, true); await process_frame; glisse(0, m + Vector2(2, 3), Vector2(2, 3)); await process_frame; doigt(0, m + Vector2(2, 3), false); for i in 3: await process_frame
 	ok("un appui un peu tremblant choisit toujours", J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false; J.P.inv = avant; J.ui.rafraichir(); root.size = taille; await process_frame
+## Le téléphone tourne pendant qu'un menu est ouvert ; aucun bouton ne sort de l'écran ni n'en recouvre un autre
+func tourner() -> void:
+	if not J.actif: J.entrer("Essai")
+	var taille := root.size; var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"navet": 3, "bois": 200, "pierre": 50, "laine": 2, "poudre": 9, "petale": 4}; var pv: Array = J.P.pouvoirs; var po: String = J.P.pouvoir; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.ui.panneau.visible = false; J.ui.rafraichir()
+	for t in [Vector2i(360, 720), Vector2i(360, 800), Vector2i(640, 360), Vector2i(800, 360), Vector2i(480, 360)]:
+		root.size = t; await process_frame; var e := Rect2(Vector2.ZERO, t); var B: Array = J.ui.touches.filter(func(b): return b.is_visible_in_tree() and not b in J.ui.outils); var faux := []
+		for b in B: if not e.encloses(Rect2(b.global_position, b.size)): faux.append(b.name)
+		for i in B.size(): for j in i: if B[i].position.distance_to(B[j].position) < 200 and (B[i].position + B[i].size / 2).distance_to(B[j].position + B[j].size / 2) < (B[i].size.x + B[j].size.x) / 2: faux.append([B[i].name, B[j].name])
+		for n in ["sac", "batir", "teintes", "etabli", "vestiaire", "mondes", "accueil"]:
+			J.ui.accueil.visible = n == "accueil"; J.ui.panneau.visible = n != "accueil"
+			match n:
+				"sac": J.ui.ouvrir_sac(true)
+				"batir": J.ui.ouvrir_batir()
+				"teintes": J.ui.ouvrir_teintes("toit")
+				"etabli": J.ui.ouvrir_etabli("cuisine")
+				"vestiaire": J.ui.ouvrir_vestiaire(true)
+				"mondes": J.ui.ouvrir_mondes()
+			J.ui.accueil.visible = n == "accueil"; for sens in [t, Vector2i(t.y, t.x), t]: root.size = sens; for i in 3: await process_frame
+			var l: float = (J.ui.accueil if n == "accueil" else J.ui.panneau).get_child(-1).get_child(0).get_child(0).size.x; if l > t.x: faux.append([n, l])
+		J.ui.panneau.visible = false; J.ui.accueil.visible = false; ok("écran %s : tout est à sa place %s" % [t, faux], faux.is_empty())
+	root.size = Vector2i(800, 360); J.ui.accueil.visible = true; for i in 3: await process_frame
+	J.ui.village.grab_focus(); J.ui.decaler(200); var vu := J.ui.village.get_global_rect().end.y; J.ui.decaler(200); ok("le champ reste au-dessus du clavier", vu <= 160 and J.ui.village.get_global_rect().end.y == vu); J.ui.decaler(0); ok("clavier fermé : page remise", J.ui.accueil.position.y == 0); J.ui.village.release_focus(); J.ui.accueil.visible = false
+	for i in 3: J.changer_ecran()
+	ok("sens de l'écran : trois choix", J.P.ecran == 0 and Interface.ECRANS.all(func(x): return Langue.EN.has(x))); J.P.inv = avant; J.P.pouvoirs = pv; J.P.pouvoir = po; J.ui.rafraichir(); root.size = taille; await process_frame
 ## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
 func retour() -> void:
 	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -467,7 +491,7 @@ func vitesse() -> void:
 	print("  24 animaux, affichage ", (Time.get_ticks_usec() - d) / 200, " µs par image")
 	print("  course : image moyenne %.1f ms, pire %.1f ms" % [total / 270, pire])
 func hote() -> void:
-	J.heberger("Hote", "Mon Village"); ok("village ouvert", J.reseau.en_ligne()); w().t = 30; var am := Animaux.nouvel("mouton", Vector2(V(2, 3))); am.prive = 2; am.nom = "Flocon"; am.repas = 0; w().t = 200; w().animaux.append(am); var sv := Animaux.nouvel("poule", Vector2(V(3, 4))); w().animaux.append(sv); await att(7); ok("invité vu", J.autres.size() == 1); var vus := [0]; J.reseau.recu.connect(func(s, _d, _de): if s == "sort": vus[0] += 1)
+	J.heberger("Hote", "Mon Village"); ok("village ouvert", J.reseau.en_ligne()); J.moi.p = w().depart; w().t = 30; var am := Animaux.nouvel("mouton", Vector2(V(2, 3))); am.prive = 2; am.nom = "Flocon"; am.repas = 0; w().t = 200; w().animaux.append(am); var sv := Animaux.nouvel("poule", Vector2(V(3, 4))); w().animaux.append(sv); await att(7); ok("invité vu", J.autres.size() == 1); var vus := [0]; J.reseau.recu.connect(func(s, _d, _de): if s == "sort": vus[0] += 1)
 	var c := vide(); J.P.inv.bois = 50; J.moi.p = Monde.centre(c) + Vector2(0, 1.2); outil("mur"); J.murer(Monde.arete(c, Vector2i.UP)); var k := Betes.nouvelle("korrigan", Vector2(V(4, 2))); J.betes.append(k); await att(5); ok("porte de l'invité reçue", w().objet(V(-3, 7)) == "porte"); ok("monstre frappé par l'invité", k.hp < k.maxi); ok("tenue de l'invité reçue", J.autres.values().any(func(j): return j.equip == (6 << 6 | 4 << 11 | 4 << 15 | 2 << 20) and j.epee == 5)); ok("sort de l'invité vu", J.rendu._traits.size() > 0 or vus[0] > 0); var F := {}; var f0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - f0 < 2500: await process_frame; for j in J.autres.values(): F[j.forme] = true; F[j.geste] = true
 	ok("animal de l'hôte nommé, suivi et sauvage nourri par l'invité", am.nom == "Nuage" and am.suit > 1 and am.repas < 0 and sv.prive == 1 and am.p.distance_to(J.autres.values()[0].p) < 4)
 	ok("transformation et esquive de l'invité vues", F.has("sanglier") and F.has(1))
@@ -497,6 +521,13 @@ func photos() -> void:
 	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.rendu.horizon = true; J.moi.p = Monde.centre(w().entrees[0]) + Vector2(2, 5); await att(1.2); await photo("pres_ile"); J.rendu.horizon = false; await att(1); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
 	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac"); J.ui.ouvrir_menu(); await photo("menu")
 	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+## Le jeu et tous ses menus, téléphone couché ; « photos_couche 720 1600 » : debout
+func photos_couche() -> void:
+	var A := OS.get_cmdline_user_args(); root.size = Vector2i(int(A[1]), int(A[2])) if A.size() > 2 else Vector2i(1600, 720); await process_frame; await photo("p_accueil"); J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(0, 1); J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9, "laine": 3, "petale": 9}, true); J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.P.plat = Donnees.PLATS.keys()[0]; J.P.plat_t = 200.0
+	J.betes.append(Betes.nouvelle("twrch", J.moi.p + Vector2(-3, -5))); J.ui.rafraichir(); J.ui.dire("Code copié. Un copain qui l’écrit aura la même île.", 9); await photo("p_jeu"); J.betes.clear(); J.ui.f_dire.visible = false
+	var L := {"menu": J.ui.ouvrir_menu, "sac": J.ui.ouvrir_sac.bind(true), "batir": J.ui.ouvrir_batir, "teintes": J.ui.ouvrir_teintes.bind("toit"), "cuisine": J.ui.ouvrir_etabli.bind("cuisine"), "metier": J.ui.ouvrir_etabli.bind("metier"), "carte": J.ui.ouvrir_carte, "mondes": J.ui.ouvrir_mondes}
+	for n in L: L[n].call(); await photo("p_" + n)
+	J.ui.panneau.visible = false
 func photos_heros() -> void:
 	J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(0, 1); J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.P.q = 10; J.P.xp = {"bucheron": 60.0, "coureur": 20.0}; J.ui.rafraichir(); await att(3)
 	J.transformer(); await att(.35); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://h_transforme.png"); J.rendu.horizon = true; J.moi.a = .6; J._spawn = 99; await att(2); J.ui.f_dire.visible = false; await photo("h_sanglier")

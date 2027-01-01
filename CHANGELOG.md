@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.10.1 (2027-01-01)
+
+- Landscape mode: turn your phone, or pick portrait or landscape with the new Screen button (home page and bag). Landscape works even when the phone's rotation is locked. / Mode paysage : tourne ton téléphone, ou choisis portrait ou paysage avec le nouveau bouton Écran (accueil et sac). Le paysage marche même si la rotation du téléphone est verrouillée.
+- In landscape, menus are twice as wide, and the home page fits on one screen. / En paysage, les menus sont deux fois plus larges et l'accueil tient sur un seul écran.
+- The page moves up when the keyboard would hide the box you are typing in. / La page remonte quand le clavier cacherait la case où tu écris.
+
 ## 0.10.0 (2027-01-01)
 
 - The Black Forest is complete, with its own light mist, fireflies by day, owls at night and woodpeckers. Alders give a new wood, and blueberry bushes can be picked, planted, eaten or baked into a pie. / La Forêt-Noire est complète, avec sa brume légère, ses lucioles même le jour, ses chouettes la nuit et ses pics. Les aulnes donnent un nouveau bois, et les myrtilles se cueillent, se plantent, se mangent ou se cuisent en tarte.

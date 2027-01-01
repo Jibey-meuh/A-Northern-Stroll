@@ -6,7 +6,8 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}   ## vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = pièces de la barre, teintes = dernier choix de matière de chaque pièce
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}   ## vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = pièces de la barre, teintes = dernier choix de matière de chaque pièce
+var _ecran := 0   ## sens de l'écran déjà demandé au téléphone
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
 var _recharge := 0.0; var _sort := 0.0; var _son_pose := 0.0; var _garde := 0.0; var _en_main := 0; var _en_main_t := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
@@ -67,9 +68,14 @@ func _notification(n: int) -> void:
 		elif actif: ui.ouvrir_menu()
 		elif ui.l_etat.text == ENCORE: get_tree().quit()
 		else: ui.etat(ENCORE)   # à l'accueil aussi, il faut deux appuis
-func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite()
+func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite(); _tourner()
 func _qualite() -> void:
 	P.image = clampi(P.image, 0, 3); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_2X if P.image == 3 else Viewport.MSAA_DISABLED; v.scaling_3d_scale = [.55, .7, .85, 1.0][P.image]; rendu.ciel.soleil.shadow_enabled = P.image > 0
+## Sens de l'écran : 0 suit le téléphone (et son verrou de rotation), 1 reste debout, 2 reste couché même si la rotation est verrouillée
+func _tourner() -> void:
+	P.ecran = clampi(P.ecran, 0, 2); if P.ecran == _ecran: return
+	_ecran = P.ecran; if OS.has_feature("mobile"): DisplayServer.screen_set_orientation([DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_SENSOR_PORTRAIT, DisplayServer.SCREEN_SENSOR_LANDSCAPE][_ecran])
+func changer_ecran() -> void: P.ecran = (P.ecran + 1) % 3; _reglages(); ui.rafraichir(); sauver()
 func changer_image() -> void: P.image = (P.image + 1) % 4; _reglages(); ui.rafraichir()
 ## Téléphone peu puissant : si le jeu rame 10 s de suite, l'image se simplifie toute seule
 func _surveiller(dt: float) -> void:
@@ -693,7 +699,7 @@ func _input(e: InputEvent) -> void:
 				if b == ui.b_agir: _agir = e.index
 				else: son.jouer("clic")
 				b.action.call(); return
-			if _stick < 0 and e.position.x < ui.marge.size.x * .6: _stick = e.index; _bouge = false; ui.stick_p = e.position; ui.stick_v = Vector2.ZERO
+			if _stick < 0 and e.position.x < ui.marge.position.x + ui.marge.size.x * .6: _stick = e.index; _bouge = false; ui.stick_p = e.position; ui.stick_v = Vector2.ZERO
 			else: _toucher(e.position)
 		else:
 			if _tenus.has(e.index): _tenus[e.index].appui = false; _tenus.erase(e.index)
