@@ -11,6 +11,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Murs, planchers et tapis sont soudés en un maillage par bloc et par étage (`_souder` dans `rendu.gd`, `maison.gdshader`) : un nouveau modèle de mur ne coûte pas d'appel de dessin. Boîtes sans faces cachées : `FACES` dans `modeles.gd`.
 - `rendu.gd` : terrain, décor groupé, animations, caméra. `ciel.gd` : soleil, météo. `*.gdshader` : vent, secousses, eau.
 - `carte.gd` : carte de la zone et du monde, doigts, zoom. `interface.gd` : boutons, menus. `reseau.gd` : jeu à plusieurs. `jeu.gd` : joueur, actions, commandes, règles.
+- Sens de l'écran (`P.ecran`, `Jeu._tourner`) : tout menu doit tenir debout (360 de large) et couché (360 de haut). Grilles avec `_grille()`, jamais de nombre de colonnes fixe ; `placer()` et `_adapter()` replacent tout quand le téléphone tourne. Essais : `tourner` (dans `solo`), `photos_couche`, `photos_couche 720 1600`.
 ## Règles
 - Priorité aux téléphones anciens : rendu `gl_compatibility`, MultiMesh, peu de polygones, pas d'effet plein écran. Quatre qualités d'image, baisse automatique.
 - L'hôte décide (monstres, temps) ; tout message réseau reçu est vérifié. Changer un message = changer `Reseau.VERSION`.
