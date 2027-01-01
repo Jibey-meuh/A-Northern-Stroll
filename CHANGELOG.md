@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.8.1 (2027-01-01)
+
+- Long menus now scroll when you swipe anywhere, even on a button: Build, colours, bag, workbenches and kitchen. / Les longs menus défilent quand tu glisses le doigt n'importe où, même sur un bouton : Bâtir, couleurs, sac, établis et cuisine.
+- Crafting, cooking or changing a setting no longer sends the menu back to the top. / Fabriquer, cuisiner ou changer un réglage ne ramène plus le menu tout en haut.
+
 ## 0.8.0 (2027-01-01)
 
 - Portals: two portals of the same colour are linked. Tap one to come out of the other, along with the animals that follow you. Six colours, shown on the map. / Portails : deux portails de la même couleur sont reliés. Touche l'un pour sortir par l'autre, avec les animaux qui te suivent. Six couleurs, visibles sur la carte.

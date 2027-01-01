@@ -77,7 +77,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); await menus(); retour()   # à garder en dernier : le jeu se ferme
 ## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
 func batir() -> void:
 	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
@@ -185,6 +185,26 @@ func photos_carte() -> void:
 	for x in 5: for y in 2: w().poser(V(3 + x, y), 2, "navet", w().t)
 	J.ui.f_dire.visible = false; J.ui.ouvrir_carte(); await photo("c_zone"); var c: Carte = J.ui.panneau.find_child("carte", true, false); c.zoomer(3); await att(.5); await photo("c_pres"); c.voir_monde(); await att(1); await photo("c_monde")
 	root.size = Vector2i(1600, 720); await att(.3); await photo("c_couche")
+## Chaque menu long défile au doigt, même quand le doigt part d'un bouton, sans déclencher ce bouton ; un simple appui marche toujours
+func menus() -> void:
+	if not J.actif: J.entrer("Essai")
+	var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"bois": 200, "pierre": 200, "navet": 9, "poudre": 60, "graine": 20}; J.ui.rafraichir(); await process_frame
+	var L := {"Bâtir": J.ui.ouvrir_batir, "couleurs": J.ui.ouvrir_teintes.bind("toit"), "sac": J.ui.ouvrir_sac.bind(true), "mondes": J.ui.ouvrir_mondes}
+	for k in Donnees.ETABLIS: L[k] = J.ui.ouvrir_etabli.bind(k)
+	var taille := root.size; root.size = Vector2i(800, 360); await process_frame   # téléphone couché : les menus dépassent plus vite
+	for n in L:
+		L[n].call(); for i in 3: await process_frame
+		var sc: ScrollContainer = J.ui.panneau.get_child(-1); var reste := sc.get_v_scroll_bar().max_value - sc.get_v_scroll_bar().page
+		if reste < 40: print("       ", n, " : tient à l'écran"); continue
+		var bs := sc.find_children("*", "Button", true, false).filter(func(b): return b.get_global_rect().get_center().y > sc.size.y * .4 and b.get_global_rect().end.y < sc.size.y - 20); var clics := [0]; for b in bs: b.pressed.connect(func(): clics[0] += 1)
+		var p: Vector2 = bs[-1].get_global_rect().get_center() if bs else Vector2(sc.size.x / 2, sc.size.y * .8); doigt(0, p, true); await process_frame
+		for i in 10: p.y -= 15; glisse(0, p, Vector2(0, -15)); await process_frame
+		var y := sc.scroll_vertical; doigt(0, p, false); await process_frame; ok("%s : défile au doigt (%d)" % [n, y], y > minf(reste, 150) - 30 and clics[0] == 0 and J.ui.panneau.visible and is_instance_valid(sc))
+	J.ui.ouvrir_etabli("cuisine"); for i in 3: await process_frame
+	var f: ScrollContainer = J.ui.panneau.get_child(-1); f.scroll_vertical = 60; var y0 := f.scroll_vertical; J.ui.rafraichir(); await process_frame; await process_frame; ok("menu rafraîchi : garde sa place (%d)" % y0, y0 > 0 and J.ui.panneau.get_child(-1).scroll_vertical == y0)
+	J.ui.ouvrir_batir(); for i in 3: await process_frame
+	var t: Button = J.ui.panneau.get_child(-1).find_child("b_mur", true, false); var m := t.get_global_rect().get_center(); doigt(0, m, true); await process_frame; glisse(0, m + Vector2(2, 3), Vector2(2, 3)); await process_frame; doigt(0, m + Vector2(2, 3), false); for i in 3: await process_frame
+	ok("un appui un peu tremblant choisit toujours", J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false; J.P.inv = avant; J.ui.rafraichir(); root.size = taille; await process_frame
 ## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
 func retour() -> void:
 	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -206,7 +226,7 @@ func habits() -> void:
 		var b: Button = bouton.call(n); if b and not b.disabled: b.pressed.emit()
 		await process_frame; await process_frame
 	var noms := Donnees.HABITS.keys() + Donnees.BONNETS.keys(); var unique := {}; for k in noms: unique[k] = 1
-	ok("listes : noms uniques, numéros transmissibles", unique.size() == noms.size() and Donnees.HABITS.size() <= 32 and Donnees.BONNETS.size() <= 32 and Donnees.TEINTURES.size() <= 15)
+	ok("listes : noms uniques, numéros transmissibles", unique.size() == noms.size() and Donnees.HABITS.size() <= 32 and Donnees.BONNETS.size() <= 32 and Donnees.TEINTURES.size() <= 15); ok("vêtements traduits", (Donnees.HABITS.values() + Donnees.BONNETS.values()).all(func(x): return Langue.EN.has(x.n)))
 	var c := vide(); w().poser(c, 0, "fleur"); pres(c); await frapper(1); ok("fleur cueillie", J.P.inv.get("petale", 0) > 0 and w().brut(c) == "tige"); w().t += 250; ok("elle repousse", w().objet(c) == "fleur"); w().poser(c, 0, "")
 	outil("metier"); J.construire(c); ok("métier posé", w().objet(c) == "metier"); outil("epee"); J._recharge = 0; J.agir(); await process_frame; await process_frame; ok("vestiaire ouvert", U._vest != null and bouton.call("v_lapin") != null)
 	await clic.call("v_lapin"); ok("essayé, pas porté", J.P.bonnet == "pointu" and U._essai.bonnet == "lapin" and bouton.call("coudre").disabled and U._mannequin.m[1].mesh == Modeles.maillage("tete>b_lapin", Donnees.BONNETS.lapin.c)); J.coudre("bonnet", "lapin"); ok("sans laine, rien", not J.P.vetements.has("lapin"))

@@ -80,9 +80,14 @@ func rafraichir() -> void:
 		b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	outils[0].tex = img["epee%d" % P.epee]; b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else outils[jeu.outil].tex; b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
 	l_monde.text = tr("Monde : %s") % Codes.ecrire(jeu.w.graine)
-	if _vest: if panneau.visible and jeu.actif: _vestiaire.call_deferred()
-	elif panneau.visible and jeu.actif and panneau.get_meta("sac", false): ouvrir_sac(true)
-	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): ouvrir_etabli(panneau.get_meta("etabli"))
+	if panneau.visible and jeu.actif and _vest: _vestiaire.call_deferred()
+	elif panneau.visible and jeu.actif and panneau.get_meta("sac", false): _sur_place(ouvrir_sac.bind(true))
+	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): _sur_place(ouvrir_etabli.bind(panneau.get_meta("etabli")))
+## Refait un menu sans perdre sa place dans la page
+func _sur_place(ouvrir: Callable) -> void:
+	var y: int = panneau.get_child(-1).scroll_vertical; ouvrir.call(); if y == 0: return
+	var sc: ScrollContainer = panneau.get_child(-1); var b := sc.get_v_scroll_bar(); sc.set_meta("y", y)
+	b.changed.connect(func(): if sc.has_meta("y") and b.max_value - b.page >= mini(y, 1): sc.scroll_vertical = y; sc.remove_meta("y"))
 func _coeurs() -> void:
 	for i in 5:
 		var q := clampf(pv / 2.0 - i, 0, 1); var P := PackedVector2Array(); for k in 25: var a := k / 24.0 * TAU; P.append(Vector2(i * 27 + 12, 11) + Vector2(16 * pow(sin(a), 3), -(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a))) * .7)
@@ -143,8 +148,10 @@ func _ecrire(f: Font, p: Vector2, s: String, c: Color, t: int) -> void: p -= Vec
 
 # ---------- menus ----------
 func _carte(parent: Control, large: float) -> VBoxContainer:
-	var sc := ScrollContainer.new(); sc.set_anchors_preset(Control.PRESET_FULL_RECT); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; parent.add_child(sc); var ce := CenterContainer.new(); ce.size_flags_horizontal = 3; ce.size_flags_vertical = 3; sc.add_child(ce)
+	var sc := ScrollContainer.new(); sc.set_anchors_preset(Control.PRESET_FULL_RECT); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; parent.add_child(sc); var ce := CenterContainer.new(); ce.size_flags_horizontal = 3; ce.size_flags_vertical = 3; sc.add_child(ce); sc.scroll_deadzone = 12; _laisser_glisser.call_deferred(sc)   # 12 : un doigt qui tremble appuie, il ne fait pas défiler
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _boite(Color(PRUNE, .95), 24, 18)); ce.add_child(p); var v := VBoxContainer.new(); v.custom_minimum_size.x = large; v.add_theme_constant_override("separation", 9); p.add_child(v); return v
+## Boutons et cadres laissent passer le doigt jusqu'à la page, sinon elle ne défile que si on touche le vide. Un glissement annule l'appui
+func _laisser_glisser(sc: ScrollContainer) -> void: for c in sc.find_children("*", "Control", true, false): if c.mouse_filter == Control.MOUSE_FILTER_STOP and not c is Carte and not c is LineEdit: c.mouse_filter = Control.MOUSE_FILTER_PASS
 func _bouton(p: Control, s: String, a: Callable, clair := false) -> Button:
 	var b := Button.new(); b.text = s; b.custom_minimum_size.y = 48; b.pressed.connect(func(): jeu.son.jouer("clic"); a.call()); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(b)
 	if clair: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color("4fc3b0")))
@@ -259,7 +266,7 @@ func _vestiaire() -> void:
 		if not jeu.peut(Donnees.PRIX_TEINTURE): _texte(v, "Les pétales se cueillent sur les fleurs.", 13, gris)
 	if jeu.P.equip.has("plastron") or jeu.P.equip.has("casque") or jeu.P.equip.has("sabots"):
 		_bouton(v, "Armure : visible à la place des vêtements" if jeu.P.armure_vue else "Armure : cachée sous les vêtements", jeu.changer_armure_vue, true).name = "armure"; _texte(v, "Cachée ou visible, elle te protège toujours.", 13, gris)
-	_bouton(v, "Fermer", func(): panneau.visible = false)
+	_bouton(v, "Fermer", func(): panneau.visible = false); _laisser_glisser(panneau.get_child(-1))
 func _essayer(genre: String, k: String) -> void:
 	_essai[genre] = k
 	if jeu.a_vetement(genre, k): jeu.porter(genre, k)
