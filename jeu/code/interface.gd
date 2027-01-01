@@ -158,10 +158,15 @@ func ouvrir_sac(garder := false) -> void:
 	if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
 	_bouton(v, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(v, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(v, "Ambiance : %d %%", "ambiance", bs); _volume(v, "Bruitages : %d %%", "bruits", bs); _bouton(v, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(v, LANGUE, jeu.changer_langue, true); _bouton(v, "Retour à l’accueil", jeu.sortir, true); _bouton(v, "Fermer", func(): panneau.visible = false)
 
-## Vide le panneau et le rouvre sous un autre genre : sac, carte ou mondes
+## Menu du bouton retour du téléphone ; un deuxième appui sur retour quitte
+func ouvrir_menu() -> void:
+	var v := _panneau("menu"); _texte(v, "Menu", 20); _bouton(v, "Reprendre", func(): panneau.visible = false)
+	_bouton(v, "Sauvegarder", func(): panneau.visible = false; dire("Partie sauvegardée." if jeu.sauver() else "La sauvegarde a échoué. Vérifie la place libre du téléphone."), true)
+	_bouton(v, "Sauvegarder et quitter", jeu.quitter_jeu, true); _texte(v, "Ou appuie encore sur retour pour quitter.", 13).horizontal_alignment = 1
+## Vide le panneau et le rouvre sous un autre genre : menu, sac, carte ou mondes
 func _panneau(genre: String) -> VBoxContainer:
 	for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); return _carte(panneau, 292)
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, 292)
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- mondes ----------

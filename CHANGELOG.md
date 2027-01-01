@@ -3,6 +3,10 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.3.1 (2027-01-01)
+
+- The phone's back button now opens a menu: resume, save, or save and quit. Pressing back again saves and quits. Back also closes the Bag and the map, which it failed to do before. / Le bouton retour du téléphone ouvre maintenant un menu : reprendre, sauvegarder, ou sauvegarder et quitter. Un deuxième appui sauvegarde et quitte. Retour ferme aussi le Sac et la carte, ce qui ne marchait pas.
+
 ## 0.3.0 (2027-01-01)
 
 - The world is now a large island, about 200 times bigger, different for each world. Your village moves there with what you built around it. / Le monde devient une grande île, environ 200 fois plus vaste, différente pour chaque monde. Ton village y déménage avec ce que tu as construit autour.
