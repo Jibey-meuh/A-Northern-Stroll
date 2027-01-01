@@ -2,12 +2,12 @@ class_name Rendu extends Node3D
 ## RENDU 3D. Lit le monde, ne le modifie jamais. Le décor est regroupé par bloc et par modèle, seulement autour du joueur.
 
 const B := Monde.B
-const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi"]
+const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "myrtillier": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
-const SOLIDES_HAUTS := ["arbre", "sapin", "ronce", "menhir", "rocher", "paroi", "entree"]
+const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "ronce", "menhir", "rocher", "paroi", "entree"]
 
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
@@ -33,7 +33,7 @@ func _ready() -> void:
 	var q := TorusMesh.new(); q.inner_radius = .56; q.outer_radius = .68; q.rings = 4; q.ring_segments = 4; _curseur.mesh = q; _curseur.scale.y = .2; _curseur.rotation.y = PI / 4; _curseur.cast_shadow = 0
 	var mc := StandardMaterial3D.new(); mc.shading_mode = 0; mc.no_depth_test = true; mc.transparency = 1; mc.disable_fog = true; _curseur.material_override = mc; add_child(_curseur); _curseur.visible = false
 	var bm := BoxMesh.new(); bm.size = Vector3(1, .07, .17); _curseur_mur.mesh = bm; _curseur_mur.material_override = mc; _curseur_mur.cast_shadow = 0; add_child(_curseur_mur); _curseur_mur.visible = false
-	for k in [["feuilles", "84c766", 9], ["copeaux", "c98d5c", 7], ["eclats", "b9bbcd", 7], ["poussiere", "efe0bd", 6], ["etoiles", "ffe08a", 12], ["coeurs", "ff8fa8", 6], ["tourbillon", "9fd67a", 18], ["magie", "c9b6ff", 9], ["braises", "ff9a4c", 5]]: _part[k[0]] = _particules(k[1], k[2], k[0])
+	for k in [["feuilles", "84c766", 9], ["copeaux", "c98d5c", 7], ["eclats", "b9bbcd", 7], ["poussiere", "efe0bd", 6], ["etoiles", "ffe08a", 12], ["coeurs", "ff8fa8", 6], ["tourbillon", "9fd67a", 18], ["magie", "c9b6ff", 9], ["braises", "ff9a4c", 5], ["brume", "e2f4f0", 10]]: _part[k[0]] = _particules(k[1], k[2], k[0])
 	var tb: CPUParticles3D = _part.tourbillon; tb.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; tb.emission_ring_axis = Vector3.UP; tb.emission_ring_radius = .9; tb.emission_ring_inner_radius = .6; tb.emission_ring_height = .5
 	tb.lifetime = 1.3; tb.spread = 10; tb.gravity = Vector3(0, 1.4, 0); tb.tangential_accel_min = 7; tb.tangential_accel_max = 10; tb.radial_accel_min = -7; tb.radial_accel_max = -5; tb.explosiveness = .7
 	_mat_trait.vertex_color_use_as_albedo = true; _mat_trait.vertex_color_is_srgb = true; _mat_trait.shading_mode = 0
@@ -44,12 +44,20 @@ func _ready() -> void:
 
 func _particules(col: String, n: int, genre: String) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.explosiveness = .95; p.lifetime = 1.5 if genre == "feuilles" else .6; p.local_coords = false
-	var m := BoxMesh.new(); m.size = Vector3(.11, .03, .09) if genre in ["feuilles", "tourbillon"] else Vector3.ONE * (.11 if genre == "poussiere" else .08); p.mesh = m
+	var m := BoxMesh.new(); m.size = Vector3(.11, .03, .09) if genre in ["feuilles", "tourbillon"] else Vector3.ONE * (.11 if genre == "poussiere" else .2 if genre == "brume" else .08); p.mesh = m
 	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(col); mt.shading_mode = 0 if genre in ["etoiles", "coeurs", "magie", "braises"] else 1; p.material_override = mt; p.cast_shadow = 0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .45 if genre == "feuilles" else .15; p.direction = Vector3.UP; p.spread = 70; p.initial_velocity_min = .6; p.initial_velocity_max = 1.0 if genre == "feuilles" else 2.4
-	p.gravity = Vector3(.3, -1.6, 0) if genre == "feuilles" else Vector3(0, .6, 0) if genre in ["poussiere", "coeurs", "magie", "braises"] else Vector3(0, -6, 0); p.angular_velocity_min = -300; p.angular_velocity_max = 300; p.angle_max = 360
+	p.gravity = Vector3(.3, -1.6, 0) if genre == "feuilles" else Vector3(0, .6, 0) if genre in ["poussiere", "coeurs", "magie", "braises", "brume"] else Vector3(0, -6, 0); p.angular_velocity_min = -300; p.angular_velocity_max = 300; p.angle_max = 360
 	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(.6, .9)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c; add_child(p); return p
 func poussiere(genre: String, p: Vector2, haut := .3) -> void: var q: CPUParticles3D = _part[genre]; q.position = pos3(p, haut); q.restart(); q.emitting = true
+
+## Anneau qui s'élargit d'un coup sur le sol, là où un choc a frappé
+func onde(p: Vector2, r: float) -> void:
+	poussiere("poussiere", p, .1); var a := _maille_ronde(Color(1, .95, .8, .55)); add_child(a); a.position = pos3(p, .12); a.scale = Vector3(.3, 1, .3)
+	var q := create_tween(); q.tween_property(a, "scale", Vector3(r, 1, r), .22); q.parallel().tween_property(a.material_override, "albedo_color:a", 0.0, .3); q.tween_callback(a.queue_free)
+func _maille_ronde(c: Color) -> MeshInstance3D:
+	var a := MeshInstance3D.new(); var m := CylinderMesh.new(); m.top_radius = 1; m.bottom_radius = 1; m.height = .02; m.radial_segments = 20; m.rings = 0; a.mesh = m; a.cast_shadow = 0
+	var t_ := StandardMaterial3D.new(); t_.albedo_color = c; t_.transparency = 1; t_.shading_mode = 0; a.material_override = t_; return a
 
 func charger(m: Monde) -> void:
 	if w and w.change.is_connected(_case_change): w.change.disconnect(_case_change)
@@ -139,7 +147,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
-			_plus(L, b, {"portail": "ronce", "souche2": "souche", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
+			_plus(L, b, {"portail": "ronce", "souche2": "souche", "souche3": "souche", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
@@ -294,16 +302,24 @@ func _animer_decor(dt: float) -> void:
 
 # ---------- personnages ----------
 func _maille(n: String, parent: Node3D, p := Vector3.ZERO, teinte := "", m: Material = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = Modeles.maillage(n, teinte); i.material_override = m if m else _mat_perso; i.position = p; parent.add_child(i); return i
+## Corps de chaque transformation : patte = modèle, p = attaches, bonnet = place du bonnet simple, puis des autres
+const CORPS := {
+	"sanglier": {"patte": "s_patte", "p": [Vector3(-.2, .28, .26), Vector3(.2, .28, .26), Vector3(-.2, .28, -.38), Vector3(.2, .28, -.38)], "bonnet": [Vector3(0, .82, .4), Vector3(0, .53, .38)]},
+	"bouc": {"patte": "p_bouc", "p": [Vector3(-.17, .3, .22), Vector3(.17, .3, .22), Vector3(-.17, .3, -.38), Vector3(.17, .3, -.38)], "bonnet": [Vector3(0, 1.14, .46), Vector3(0, .85, .42)]},
+	"brume": {"patte": "m_patte", "p": [Vector3(-.14, .44, .22), Vector3(.14, .44, .22), Vector3(-.14, .44, -.36), Vector3(.14, .44, -.36)], "bonnet": [Vector3(0, 1.3, .42), Vector3(0, 1.04, .4)]},
+}
 ## Corps d'animal d'un joueur transformé ; son bonnet est posé par _habiller
 func _animal(g: Node3D, forme: String) -> Dictionary:
 	var b := Node3D.new(); g.add_child(b); _maille(forme, b); var L := []
-	for p in [Vector3(-.2, .28, .26), Vector3(.2, .28, .26), Vector3(-.2, .28, -.38), Vector3(.2, .28, -.38)]: L.append(_maille("s_patte", b, p))
-	return {"b": b, "pattes": L, "bonnet": _maille("s_bonnet", b, Vector3.ZERO, "#ffffff")}
+	for p in CORPS[forme].p: L.append(_maille(CORPS[forme].patte, b, p))
+	return {"b": b, "pattes": L, "f": forme, "elan": 0.0, "bonnet": _maille("s_bonnet", b, Vector3.ZERO, "#ffffff")}
 func _joueur_animal(P: Dictionary, j: Dictionary) -> void:
 	var fonce: bool = j.fonce > 0; var v := 24.0 if fonce else 15.0; var b: Node3D = P.animal.b; var m := 1.0 if j.marche or fonce else 0.0
 	for i in 4: P.animal.pattes[i].rotation.x = sin(t * v + (0.0 if i in [0, 3] else PI)) * .8 * m
 	b.position = Vector3(0, absf(sin(t * v)) * .08 * m, 0); b.rotation = Vector3(.16 if fonce else sin(t * v) * .05 * m, 0, 0 if m else sin(t * 1.6 + P.ph) * .02)
-	var r := 1 + sin(t * 2.4 + P.ph) * .015; b.scale = Vector3(2 - r, r, 1.12 if fonce else 1.0); _rouler(b, j.roule, .5)
+	var r := 1 + sin(t * 2.4 + P.ph) * .015; b.scale = Vector3(2 - r, r, 1.12 if fonce else 1.0); var C: Dictionary = Donnees.FORMES[P.animal.f].charge
+	P.animal.elan = P.animal.elan + get_process_delta_time() if fonce else 0.0; if C.has("onde") and fonce: var q := minf(1, P.animal.elan / C.t); b.position.y = sin(q * PI) * 1.3; b.rotation.x = -.5 + q   # bond du bouc
+	_rouler(b, j.roule, .5)
 ## Galipette autour du milieu du corps
 func _rouler(b: Node3D, reste: float, mil: float) -> void:
 	if reste <= 0: return
@@ -338,27 +354,32 @@ func _habiller(P: Dictionary) -> void:
 	var col: String = Modeles.COULEURS[clampi(P.c, 0, 5)]; var M := mailles_habit(P.eq, col); P.corps.mesh = M[0]; P.tete.mesh = M[1]; P.jg.mesh = M[2]; P.jd.mesh = M[2]
 	if not P.animal: return
 	var v := _bonnet_de(P.eq); var n: MeshInstance3D = P.animal.bonnet; var simple: bool = v.m == "bonnet"; n.visible = v.m != "b_aucun"   # le même bonnet, en petit, sur la tête de l'animal
-	n.mesh = Modeles.maillage("s_bonnet" if simple else v.m, Donnees.couleur_habit(v, P.eq >> 20 & 15, col)); n.position = Vector3(0, .82, .4) if simple else Vector3(0, .53, .38); n.scale = Vector3.ONE * (1.0 if simple else .62)
+	n.mesh = Modeles.maillage("s_bonnet" if simple else v.m, Donnees.couleur_habit(v, P.eq >> 20 & 15, col)); n.position = CORPS[P.animal.f].bonnet[0 if simple else 1]; n.scale = Vector3.ONE * (1.0 if simple else .62)
 static func _vetement(D: Dictionary, i: int) -> Dictionary: return D.values()[i if i < D.size() else 0]
 static func _bonnet_de(eq: int) -> Dictionary: return _vetement(Donnees.BONNETS, eq >> 15 & 31)
 ## [corps, tête, jambe] d'un joueur habillé
 static func mailles_habit(eq: int, col: String) -> Array:
-	var H := _vetement(Donnees.HABITS, eq >> 6 & 31); var B := _bonnet_de(eq); var a := mini(eq & 3, 2); var c := mini(eq >> 2 & 3, 2); var ch := Donnees.couleur_habit(H, eq >> 11 & 15, col)
+	var H := _vetement(Donnees.HABITS, eq >> 6 & 31); var B := _bonnet_de(eq); var a := eq & 3; var c := mini(eq >> 2 & 3, 2); var ch := Donnees.couleur_habit(H, eq >> 11 & 15, col)
 	return [Modeles.maillage(H.m + (">plastron%d" % a if a else ""), ch), Modeles.maillage("tete>" + B.m + (">casque%d" % c if c else ""), Donnees.couleur_habit(B, eq >> 20 & 15, col)), Modeles.maillage(H.get("jambe", "jambe") + (">sabot" if eq >> 4 & 3 else ""), ch)]
 func _bete(m: Betes.Bete, dt: float) -> void:
 	var M := m.def(); var boss := M.has("boss"); var P = _betes.get(m.id)
 	if not P:
 		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 1; mt.specular_mode = 2; mt.emission_enabled = true; mt.emission = Color("5fe0ff") if m.k == "follet" else Color.WHITE; _maille(m.k, b, Vector3.ZERO, "", mt)
-		P = {"g": g, "b": b, "m": mt, "ailes": []}
+		P = {"g": g, "b": b, "m": mt, "ailes": [], "rond": null, "s": 0, "ts": t}
+		if M.has("onde"): P.rond = _maille_ronde(Color(1, .23, .32, .45)); P.rond.scale = Vector3(M.onde, 1, M.onde); g.add_child(P.rond)
 		if m.k == "nachtkrapp": for s in [0.0, PI]: var a := Node3D.new(); a.position = Vector3(.18 if s == 0.0 else -.18, .9, 0); a.rotation.y = s; b.add_child(a); P.ailes.append(_maille("aile", a, Vector3.ZERO, "", mt))
 		var al := MeshInstance3D.new()
 		if boss: al.mesh = PlaneMesh.new(); al.mesh.size = Vector2(1.5, 9); al.position = Vector3(0, .15, 4.5)
 		else: al.mesh = CylinderMesh.new(); al.mesh.top_radius = .75; al.mesh.bottom_radius = .75; al.mesh.height = .02; al.position.y = .1
 		var ma := StandardMaterial3D.new(); ma.albedo_color = Color(1, .23, .32, .45); ma.transparency = 1; ma.shading_mode = 0; al.material_override = ma; al.cast_shadow = 0; g.add_child(al); P.al = al; g.scale = Vector3.ONE * .1; _betes[m.id] = P
-	P.vu = t; P.g.scale = P.g.scale.lerp(Vector3.ONE, minf(1, dt * 9)); P.g.position = pos3(m.p); P.g.rotation.y = lerp_angle(P.g.rotation.y, m.a, minf(1, dt * 12)); P.al.visible = m.s == 2
+	P.vu = t; P.g.scale = P.g.scale.lerp(Vector3.ONE, minf(1, dt * 9)); P.g.position = pos3(m.p); P.g.rotation.y = lerp_angle(P.g.rotation.y, m.a, minf(1, dt * 12)); P.al.visible = m.s == 2 and m.k != "krampus"
+	if P.s != m.s: P.s = m.s; P.ts = t
+	if P.rond: P.rond.visible = m.s == 7 or (m.k == "krampus" and m.s in [2, 3]); P.rond.position = Vector3(0, .15, 0 if m.s == 7 else 4.0 * (1 - minf(1, (t - P.ts) / .5) if m.s == 3 else 1.0))   # le cercle où il va frapper
+	P.b.visible = not m.brume(); if m.brume() and int(t * 7) != int((t - dt) * 7): poussiere("brume", m.p, .5)
 	var saut := .15 + sin(t * 4 + m.id) * .12 if M.has("vole") else 0.0 if m.s == 4 else absf(sin(t * (6 if boss else 9) + m.id)) * (.05 if boss else .14)
-	P.b.position = Vector3(sin(t * 55) * .03 if m.s == 2 else 0.0, saut, 0); P.b.rotation = Vector3(-.25 if m.s == 2 else .3 if m.s == 3 else 0.0, 0, sin(t * 7) * .12 if m.s == 4 else 0.0); var e := 1 + maxf(0, m.flash) * .8 - (saut * .5 if not boss else 0.0); P.b.scale = Vector3(e, 2 - e, e)
-	P.m.emission_energy_multiplier = .8 if m.flash > 0 else .5 if m.k == "follet" else 0.0
+	if m.k == "krampus" and m.s == 3: saut = sin(minf(1, (t - P.ts) / .5) * PI) * 1.7
+	P.b.position = Vector3(sin(t * 55) * .03 if m.s in [2, 7] else 0.0, saut, 0); P.b.rotation = Vector3(-.25 if m.s == 2 else .3 if m.s == 3 else 0.0, 0, sin(t * 7) * .12 if m.s == 4 else 0.0); var e := 1 + maxf(0, m.flash) * .8 - (saut * .5 if not boss else 0.0); P.b.scale = Vector3(e, 2 - e, e)
+	P.m.emission_energy_multiplier = .8 if m.flash > 0 else .5 if m.k == "follet" else .25 if m.k == "reflet" else 0.0
 	for a in P.ailes: a.rotation.z = sin(t * 11 + m.id) * .7
 
 ## Animaux gentils : un seul lot par pièce (corps, tête, pattes) et par sorte, donc le nombre d'animaux ne change presque pas le coût d'affichage
@@ -366,6 +387,7 @@ const ALLURES := {   # tete = attache de la tête, pattes = attaches, h = hauteu
 	"poule": {"tete": Vector3(0, .42, .16), "pattes": [Vector3(-.08, .16, 0), Vector3(.08, .16, 0)], "h": .14},
 	"mouton": {"tete": Vector3(0, .62, .34), "pattes": [Vector3(-.17, .26, .2), Vector3(.17, .26, .2), Vector3(-.17, .26, -.22), Vector3(.17, .26, -.22)], "h": .24},
 	"vache": {"tete": Vector3(0, .74, .46), "pattes": [Vector3(-.2, .28, .28), Vector3(.2, .28, .28), Vector3(-.2, .28, -.32), Vector3(.2, .28, -.32)], "h": .26},
+	"herisson": {"tete": Vector3(0, .2, .2), "pattes": [Vector3(-.1, .08, .12), Vector3(.1, .08, .12), Vector3(-.1, .08, -.14), Vector3(.1, .08, -.14)], "h": .06},
 	"renard": {"tete": Vector3(0, .46, .24), "pattes": [Vector3(-.1, .2, .16), Vector3(.1, .2, .16), Vector3(-.1, .2, -.16), Vector3(.1, .2, -.16)], "h": .18},
 }
 const MAX_LOT := 40
@@ -482,7 +504,7 @@ func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	for i in 2: _lampes[i].visible = i < S.size(); if i < S.size(): var feu := w.feux.has(S[i]); _lampes[i].position = pos3(Monde.centre(S[i]), 1.0 if feu else 1.25); _lampes[i].light_energy = (.5 + c.nuit * 2.2) * (1 + sin(t * 12 + i) * .08) if feu else c.nuit * 1.9
 	_lampes[2].visible = c.nuit > .02; _lampes[2].position = ici + Vector3(0, 1.6, 0); _lampes[2].light_energy = c.nuit * .8
 func _bestioles(p: Vector2, c: Dictionary, dt: float) -> void:
-	var nuit: bool = c.nuit > .5
+	var nuit: bool = c.nuit > .5 or c.foret > .5   # dans la Forêt-Noire, des lucioles même le jour
 	for b in _papillons:
 		b.n.visible = c.pluie < .2; if not b.n.visible: continue
 		if b.p.distance_to(p) > 9: b.p = p + Vector2.from_angle(randf() * TAU) * randf_range(3, 8)

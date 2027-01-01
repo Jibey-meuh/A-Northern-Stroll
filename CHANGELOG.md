@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.10.0 (2027-01-01)
+
+- The Black Forest is complete, with its own light mist, fireflies by day, owls at night and woodpeckers. Alders give a new wood, and blueberry bushes can be picked, planted, eaten or baked into a pie. / La Forêt-Noire est complète, avec sa brume légère, ses lucioles même le jour, ses chouettes la nuit et ses pics. Les aulnes donnent un nouveau bois, et les myrtilles se cueillent, se plantent, se mangent ou se cuisent en tarte.
+- New creatures: the Schrat, a mossy forest spirit that leaps at you, and the hedgehog, which loves blueberries and brings you mushrooms once tamed. / Nouvelles créatures : le Schrat, un esprit moussu qui te saute dessus, et le hérisson, qui adore les myrtilles et rapporte des champignons une fois apprivoisé.
+- Krampus guards the chests of the northern mines. Beat him to win his goat form and its leap, which strikes everything around you. / Le Krampus garde les coffres des mines du nord. Bats-le pour gagner la forme du bouc et son bond, qui frappe tout autour.
+- The Erlking sleeps under the rune stone, now shown on the map. He vanishes into the mist and calls reflections of himself. His mist form makes you fast and hard to see, and passes through monsters. / Le Roi des Aulnes dort sous la pierre runique, visible sur la carte. Il disparaît dans la brume et appelle des reflets de lui-même. Sa forme de brume te rend rapide et discret, et traverse les monstres.
+- Also new: an alder breastplate, two trophies and three goals. / Aussi : un plastron d'aulne, deux trophées et trois objectifs.
+- In worlds already started, some firs of the Black Forest become alders, some mushrooms become blueberry bushes, and the clearing around the rune stone is wider. What you built does not move. / Dans les mondes déjà commencés, des sapins de la Forêt-Noire deviennent des aulnes, des champignons deviennent des myrtilliers, et la clairière de la pierre runique s'agrandit. Tes constructions ne bougent pas.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.9.0 (2027-01-01)
 
 - New loom (Build menu): sew nine outfits, from striped pyjamas to a travelling cape, and twelve hats: a nightcap, boar, bunny, bear, fox, sheep, Highland cow, hen, deer, cat, frog and owl. Tap one to try it on before sewing it. / Nouveau métier à tisser (menu Bâtir) : couds neuf tenues, du pyjama rayé à la cape de voyage, et douze bonnets : bonnet de nuit, sanglier, lapin, ours, renard, mouton, vache des Highlands, poule, cerf, chat, grenouille et hibou. Touche-les pour les essayer avant de les coudre.

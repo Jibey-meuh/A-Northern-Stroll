@@ -1,12 +1,16 @@
 class_name Betes
 ## MONSTRES. Seul l'hôte de la partie les fait vivre ; les autres reçoivent leurs positions.
+## Boss qui frappent en cercle (« onde ») : 7 prépare le cercle, 6 frappe dans le cercle. Le Roi des Aulnes : 5 disparaît dans la brume
 ## États : 0 balade, 1 poursuite, 2 prépare l'attaque, 3 attaque (blesse au contact), 4 récupère
 
 class Bete:
 	var id := 0; var k := ""; var p := Vector2.ZERO; var hp := 1; var maxi := 1
 	var s := 0; var c := 1.0; var d := Vector2.ZERO; var rec := Vector2.ZERO
-	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO   ## orientation, éclair de dégât, position reçue du réseau
+	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0   ## vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau
 	func def() -> Dictionary: return Donnees.MOBS[k]
+	func brume() -> bool: return s == 5 and k == "roi"   ## caché dans la brume, rien ne le touche
+	## Vrai si cette bête blesse en ce moment quelqu'un qui est à ce point
+	func blesse(q: Vector2) -> bool: var M := def(); return (s == 3 and k != "krampus" and q.distance_to(p) < M.r + .28) or (s == 6 and M.has("onde") and q.distance_to(p) < M.onde)
 
 static var _id := 0
 static func nouvelle(k: String, p: Vector2, bonus := 1.0) -> Bete:
@@ -27,12 +31,12 @@ static func apparaitre(w: Monde, L: Array[Bete], joueurs: Array[Vector2]) -> voi
 	if ok: L.append(nouvelle(ok.pick_random(), p))
 
 ## Renvoie les renforts appelés par le boss
-static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float) -> Array[Bete]:
+static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float, discrets := []) -> Array[Bete]:   ## discrets : pour chaque joueur, part de la vue normale des monstres
 	var renforts: Array[Bete] = []
 	for m in L:
 		var M := m.def(); var boss := M.has("boss"); var vole := M.has("vole"); m.c -= dt
 		var dist := 1e9; var cible := Vector2.ZERO
-		for j in joueurs: var q: float = j.distance_to(m.p); if q < dist: dist = q; cible = j
+		for i in joueurs.size(): var q: float = joueurs[i].distance_to(m.p); if q < dist and (boss or discrets.is_empty() or q < M.vue * discrets[i]): dist = q; cible = joueurs[i]
 		var u := (cible - m.p).normalized() if dist < 1e8 else Vector2.ZERO
 		if m.rec != Vector2.ZERO:
 			m.p = w.bouger(m.p, m.rec * dt, .25, true)[0]; m.rec *= pow(.0001, dt)
@@ -48,6 +52,7 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 			if m.s in [1, 4] and m.c <= 0: m.c = .9 if m.s == 1 else 1.4; m.s = 5 if m.s == 1 else 1; m.d = Vector2.ZERO
 			elif m.s == 5 and m.c <= 0: m.s = 0
 			continue
+		if M.has("onde") and m.s > 0: _boss_en_cercle(w, m, u, dist, dt, L, renforts); continue
 		match m.s:
 			0:
 				if m.c <= 0: m.c = randf_range(1, 3); m.d = Vector2.ZERO if randf() < .4 else Vector2.from_angle(randf() * TAU) * .4
@@ -56,15 +61,40 @@ static func simuler(w: Monde, L: Array[Bete], joueurs: Array[Vector2], dt: float
 			1:
 				_va(w, m, u, M.v, vole, dt)
 				if dist > M.vue * 1.7: m.s = 0
-				if m.c <= 0 and dist < (7.2 if boss else 1.6): m.s = 2; m.c = .85 if boss else .45; m.d = u; m.a = atan2(u.x, u.y)
-			2: if m.c <= 0: m.s = 3; m.c = 1.05 if boss else .28
+				if m.c <= 0 and dist < (7.2 if boss else M.get("bond", 1.6)): m.s = 2; m.c = .85 if boss else .6 if M.has("bond") else .45; m.d = u; m.a = atan2(u.x, u.y)
+			2: if m.c <= 0: m.s = 3; m.c = 1.05 if boss else .36 if M.has("bond") else .28
 			3:
-				var ok := _va(w, m, m.d, 9.0 if boss else 5.9, vole, dt)
+				var ok := _va(w, m, m.d, 9.0 if boss else 8.5 if M.has("bond") else 5.9, vole, dt)
 				if m.c <= 0 or (boss and not ok): m.s = 4; m.c = (1.0 if ok else 1.9) if boss else .9
 			4: if m.c <= 0:
 				m.s = 1; m.c = .5 if boss else .2
-				if boss and m.hp < m.maxi / 2.0 and L.size() < 4: for s in [-1.5, 1.5]: renforts.append(nouvelle("korrigan", m.p + Vector2(s, 0)))
+				if boss: _appeler(w, m, L, renforts)
 	return renforts
+static func _appeler(w: Monde, m: Bete, L: Array[Bete], renforts: Array[Bete]) -> void:
+	if m.hp < m.maxi / 2.0 and L.size() < 4: for s in [-1.5, 1.5]: var q := m.p + Vector2(s, 0); renforts.append(nouvelle(m.def().appelle, q if w.libre(q, .25, true) else m.p))
+## Krampus : bondit 4 cases devant lui, ou tape du sabot si on est tout près. Roi des Aulnes : se fond dans la brume et reparaît à côté de toi, ou file tout droit
+static func _boss_en_cercle(w: Monde, m: Bete, u: Vector2, dist: float, dt: float, L: Array[Bete], renforts: Array[Bete]) -> void:
+	var M := m.def(); var roi := m.k == "roi"; var faible := m.hp < m.maxi / 2.0
+	match m.s:
+		1:
+			if dist > .8: _va(w, m, u, M.v, roi, dt)
+			if dist > M.vue * 1.7: m.s = 0
+			elif m.c <= 0 and dist < (9.0 if roi else 6.5):
+				m.d = u; if u != Vector2.ZERO: m.a = atan2(u.x, u.y)
+				if roi and randf() < .3: m.s = 5; m.c = 1.3
+				elif dist < 2.4: m.s = 7; m.c = .95 if roi else .75
+				elif roi and randf() < .55: m.s = 5; m.c = 1.3
+				else: m.s = 2; m.c = .8
+		2: if m.c <= 0: m.s = 3; m.c = .85 if roi else .5
+		3:
+			_va(w, m, m.d, 9.0 if roi else 8.0, roi, dt)
+			if m.c <= 0: m.s = 4 if roi else 6; m.c = 1.3 if roi else .2
+		5:
+			if dist > 1.5: _va(w, m, u, 6.5, true, dt)
+			if m.c <= 0: m.s = 7; m.c = .95
+		6: if m.c <= 0: m.s = 4; m.c = 1.1 if faible else 1.6
+		7: if m.c <= 0: m.s = 6; m.c = .2
+		4: if m.c <= 0: m.s = 1; m.c = .6; _appeler(w, m, L, renforts)
 static func _va(w: Monde, m: Bete, d: Vector2, v: float, vole: bool, dt: float) -> bool:
 	if d.length() > .05: m.a = atan2(d.x, d.y)
 	if vole: var q := m.p + d * v * dt; if not w.couvert(q): m.p = q; return true   # un toit les arrête
