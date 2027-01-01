@@ -1,7 +1,8 @@
 class_name Monde extends RefCounted
 ## LE MONDE : fabriqué par morceaux (blocs de 16 x 16 cases) à partir d'une graine, plus la liste des modifications.
 ## Seules la graine et les modifications sont sauvées et envoyées aux copains. La graine s'écrit en trois mots (codes.gd).
-## Sols : 0 herbe, 1 eau, 2 labour, 3 chemin, 4 plancher, 5 dalle de donjon, 6 vide.
+## Sols : 0 herbe, 1 eau, 2 labour, 3 chemin, 4 plancher, 5 dalle de donjon, 6 vide, 16 et plus : plancher de matière m sous un tapis p, 16 + m + 4p (p = 0 : sans tapis).
+## Étages : la case au-dessus de c est c + (0, HAUT). Tout le reste (collisions, sauvegarde, réseau) marche donc pareil à chaque niveau ; au_sol() et niveau() font la traduction.
 ## Génération : ni sin() ni cos(), pour que tous les appareils fabriquent exactement le même monde. La changer change tous les mondes déjà partagés.
 
 const B := 16
@@ -10,6 +11,12 @@ const DX := 1280            ## les donjons sont rangés au-delà de la mer, un t
 const DPAS := 128
 const DCOTE := 64
 const NB_DONJONS := 8
+const HAUT := 2048          ## écart en y entre deux niveaux d'une maison (multiple de B)
+const DESSUS := Vector2i(0, HAUT)
+const BORD_H := Vector2i(4096, 0)    ## bord nord de la case c : c + BORD_H. Murs, fenêtres et portes y sont rangés, entre deux cases
+const BORD_V := Vector2i(8192, 0)    ## bord ouest de la case c : c + BORD_V
+const SOCLE := Vector2i(12288, 0)    ## c + SOCLE : sol aplani sous une maison, sa hauteur est dans la date
+const COTES := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const CERCLE := [Vector2i(5, 2), Vector2i(2, 4), Vector2i(-1, 5), Vector2i(-4, 3), Vector2i(-4, -3), Vector2i(-1, -5), Vector2i(2, -4), Vector2i(5, -2)]
 
 signal change(c: Vector2i)
@@ -19,6 +26,11 @@ var t := 20.0
 var boss1 := false
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
+var lampes := {}            ## Vector2i des lanternes
+var aretes := {}            ## bloc au sol -> {bord: true}, les murs posés entre deux cases
+var socles := {}            ## Vector2i -> hauteur du sol aplani
+var ancien := false         ## monde d'avant les murs fins : Jeu modernise ses maisons
+var hauts := {}             ## bloc au sol -> {case: true}, ce qui existe aux étages
 var depart := Vector2.ZERO  ## centre du village
 var autel := Vector2i.ZERO
 var entrees: Array[Vector2i] = []   ## entrées des donjons, dans l'ordre de leurs numéros
@@ -113,7 +125,8 @@ func _bloc(k: Vector2i) -> Bloc:
 	var b: Bloc = _blocs.get(k); if b: return b
 	if _blocs.size() > 220: for vieux in _blocs.keys().slice(0, 90): _blocs.erase(vieux)   # les blocs quittés depuis longtemps se refabriquent au besoin
 	b = Bloc.new(); b.s.resize(B * B); b.o.resize(B * B); b.d.resize(B * B)
-	if k.x >= (DX - DPAS / 2) >> 4: _bloc_donjon(k, b)
+	if k.y >= HAUT / B or k.x >= BORD_H.x / B: b.s.fill(6)
+	elif k.x >= (DX - DPAS / 2) >> 4: _bloc_donjon(k, b)
 	else: _bloc_ile(k, b)
 	if modifs:
 		for i in B * B:
@@ -197,32 +210,132 @@ func stade(c: Vector2i) -> int: return clampi(int((t - date(c)) / Donnees.POUSSE
 func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void:
 	modifs[c] = [s, o, d]; var b := _bloc(bloc_de(c)); var i := (c.y & 15) * B + (c.x & 15)
 	b.s[i] = s; b.o[i] = o; b.d[i] = d
+	_noter(c, s, o, d)
+	change.emit(c)
+func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	if o == "feu": feux[c] = true
 	else: feux.erase(c)
-	change.emit(c)
+	if o == "lanterne": lampes[c] = true
+	else: lampes.erase(c)
+	if c.x >= SOCLE.x:
+		if o == "socle": socles[c - SOCLE] = clampf(d, -.1, 4)
+		else: socles.erase(c - SOCLE)
+	elif c.x >= BORD_H.x: _ranger(aretes, c, o != "")
+	elif c.y >= HAUT: _ranger(hauts, c, o != "" or s != 6)
+static func _ranger(D: Dictionary, c: Vector2i, plein: bool) -> void:
+	var k := bloc_de(au_sol_c(c))
+	if plein: D.get_or_add(k, {})[c] = true
+	elif D.has(k): D[k].erase(c); if D[k].is_empty(): D.erase(k)
+
+# ---------- niveaux et constructions ----------
+static func niveau(p: Vector2) -> int: return clampi(floori(p.y / HAUT), 0, Donnees.ETAGES + 1)
+static func au_sol(p: Vector2) -> Vector2: return Vector2(p.x, p.y - niveau(p) * HAUT)
+static func niveau_c(c: Vector2i) -> int: return clampi(c.y >> 11, 0, Donnees.ETAGES + 1)
+static func au_sol_c(c: Vector2i) -> Vector2i: return Vector2i(c.x & 4095 if c.x >= BORD_H.x else c.x, c.y - niveau_c(c) * HAUT)
+static func plancher(s: int) -> bool: return s == 4 or s >= 16
+static func matiere(s: int) -> int: return s & 3 if s >= 16 else 0
+static func tapis(s: int) -> int: return (s - 16) >> 2 if s >= 16 else 0
+static func sol_bati(m: int, p := 0) -> int: return 16 + m + 4 * p if m or p else 4
+## Le bord entre la case c et sa voisine c + v
+static func arete(c: Vector2i, v: Vector2i) -> Vector2i: return c + BORD_H if v == Vector2i.UP else c + v + BORD_H if v == Vector2i.DOWN else c + BORD_V if v == Vector2i.LEFT else c + v + BORD_V
+static func est_arete(e: Vector2i) -> bool: return e.x >= BORD_H.x and e.x < SOCLE.x
+static func debout(e: Vector2i) -> bool: return e.x >= BORD_V.x   ## bord ouest : le mur va du nord au sud
+## Les deux cases que ce bord sépare
+static func deux_cotes(e: Vector2i) -> Array[Vector2i]: var c := e - (BORD_V if debout(e) else BORD_H); return [c, c + (Vector2i.LEFT if debout(e) else Vector2i.UP)]
+## Milieu d'une case ou d'un bord, en position du monde
+static func milieu(c: Vector2i) -> Vector2: return centre(c) if c.x < BORD_H.x else Vector2(c - BORD_V) + Vector2(0, .5) if debout(c) else Vector2(c - BORD_H) + Vector2(.5, 0)
+## Bord le plus proche d'un point
+static func arete_visee(p: Vector2) -> Vector2i:
+	var c := case_de(p); var q := p - Vector2(c); var L := [q.y, 1 - q.x, 1 - q.y, q.x]; return arete(c, COTES[L.find(L.min())])
+func cloison(c: Vector2i, v: Vector2i) -> bool: return brut(arete(c, v)) in Donnees.PAROIS
+## Cases d'une pièce fermée par des murs, vide si elle est ouverte. À l'étage, le vide ouvre la pièce
+func piece(c: Vector2i) -> Array[Vector2i]:
+	var haut := niveau_c(c) > 0; var rien: Array[Vector2i] = []; if haut and sol(c) == 6 and brut(c) != "tremie": return rien
+	var L: Array[Vector2i] = [c]; var vu := {c: true}; var i := 0
+	while i < L.size():
+		for v in COTES:
+			var x: Vector2i = L[i] + v; if vu.has(x) or cloison(L[i], v): continue
+			if L.size() >= Donnees.PIECE_MAX or (haut and sol(x) == 6 and brut(x) != "tremie"): return rien
+			vu[x] = true; L.append(x)
+		i += 1
+	return L
+func a_porte(L: Array[Vector2i]) -> bool: return L.any(func(c): return COTES.any(func(v): return brut(arete(c, v)) == "porte"))
+## Cases couvertes de la maison qui contient c, au niveau juste sous le toit, toutes pièces comprises. Vide si rien n'est couvert
+func maison(c: Vector2i) -> Array[Vector2i]:
+	var L: Array[Vector2i] = []; while niveau_c(c) < Donnees.ETAGES and (plancher(sol(c + DESSUS)) or brut(c + DESSUS) == "tremie"): c += DESSUS
+	if brut(c + DESSUS) != "toit": return L
+	L.append(c); var vu := {c: true}; var i := 0
+	while i < L.size() and L.size() < 600:
+		for v in COTES: var x: Vector2i = L[i] + v; if not vu.has(x) and brut(x + DESSUS) == "toit": vu[x] = true; L.append(x)
+		i += 1
+	return L
+## Vrai si un mur sépare deux points proches
+func separe(a: Vector2, b: Vector2) -> bool:
+	if not aretes.has(bloc_de(au_sol_c(case_de(a)))) and not aretes.has(bloc_de(au_sol_c(case_de(b)))): return false
+	var n := ceili(a.distance_to(b) / .2); var c := case_de(a)
+	for i in range(1, n + 1):
+		var x := case_de(a.lerp(b, i / float(n))); var d := x - c; if d == Vector2i.ZERO: continue
+		if d.x and cloison(c, Vector2i(d.x, 0)): return true
+		if d.y and cloison(c + Vector2i(d.x, 0), Vector2i(0, d.y)): return true
+		c = x
+	return false
+const EPAIS := .07   ## demi-épaisseur d'un mur
+func _touche_mur(p: Vector2, r: float, bete: bool) -> bool:
+	var x := r + EPAIS; var y := r * .6 + EPAIS; var q := au_sol(p)
+	if not (aretes.has(bloc_de(case_de(q - Vector2(x, y)))) or aretes.has(bloc_de(case_de(q + Vector2(x, y)))) or aretes.has(bloc_de(case_de(q + Vector2(x, -y)))) or aretes.has(bloc_de(case_de(q + Vector2(-x, y))))): return false
+	for i in range(ceili(p.x - x), floori(p.x + x) + 1): for j in range(floori(p.y - y), floori(p.y + y) + 1): var k := brut(Vector2i(i, j) + BORD_V); if k == "mur" or k == "fenetre" or (bete and k == "porte"): return true
+	for j in range(ceili(p.y - y), floori(p.y + y) + 1): for i in range(floori(p.x - x), floori(p.x + x) + 1): var k := brut(Vector2i(i, j) + BORD_H); if k == "mur" or k == "fenetre" or (bete and k == "porte"): return true
+	return false
+static func teinte(d: float) -> int: return int(d) & 15
+static func quart(d: float) -> int: return int(d) >> 4 & 3
+static func vers_quart(q: int) -> Vector2i: return [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)][q]
+## Vrai si une construction couvre ce point : on est à l'intérieur
+func couvert(p: Vector2) -> bool:
+	var c := case_de(p); if not hauts.has(bloc_de(au_sol_c(c))): return false
+	for n in range(niveau_c(c) + 1, Donnees.ETAGES + 2): if sol(c + DESSUS * (n - niveau_c(c))) != 6 or brut(c + DESSUS * (n - niveau_c(c))) != "": return true
+	return false
+## Escalier, vu d'en bas (« escalier ») ou d'en haut (« tremie ») : avancée de 0 (pied) à 1 (sommet), et écart au milieu
+func _marches(p: Vector2) -> Vector2:
+	var c := case_de(p); var f := Vector2(-vers_quart(quart(date(c)))); var q := p - centre(c); return Vector2(q.dot(f) + .5, absf(q.cross(f)))
+## Hauteur gagnée dans un escalier, comptée depuis le niveau du point (négative en haut de la trémie)
+func montee(p: Vector2) -> float:
+	var k := brut(case_de(p)); return _marches(p).x if k == "escalier" else _marches(p).x - 1 if k == "tremie" else 0.0
+## Change de niveau au milieu d'un escalier, et retombe si le plancher a disparu
+func suivre_niveau(p: Vector2) -> Vector2:
+	var k := brut(case_de(p))
+	if k == "escalier" and _marches(p).x > .5: return p + Vector2(DESSUS)
+	if k == "tremie" and _marches(p).x < .42: return p - Vector2(DESSUS)
+	return p - Vector2(DESSUS) if niveau(p) > 0 and sol(case_de(p)) == 6 and k != "tremie" else p
 
 static func case_de(p: Vector2) -> Vector2i: return Vector2i(floori(p.x), floori(p.y))
 static func centre(c: Vector2i) -> Vector2: return Vector2(c) + Vector2(.5, .5)
 func biome(p: Vector2) -> int:
-	if sous_terre(p): p = centre(entrees[num_donjon(p)])
+	p = au_sol(p); if sous_terre(p): p = centre(entrees[num_donjon(p)])
 	return 1 if p.y < front(floori(p.x)) else 0
 ## Nom du lieu, pour l'affichage
 func lieu(p: Vector2) -> String: return (Donnees.DONJONS if sous_terre(p) else Donnees.BIOMES)[biome(p)]
 
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
-	if s == 1 or s == 6: return true
+	if s == 1: return true
 	var k := objet(c)
+	if k == "escalier" or k == "tremie":   # deux rampes sur les côtés ; fermé derrière en bas, devant en haut
+		var m := _marches(p); return bete or m.y > .36 or (m.x > .8 if k == "escalier" else m.x < .12)
+	if s == 6: return true
 	if k == "": return false
 	var o: Dictionary = Donnees.OBJ[k]; var m := o.has("mobSolid")
 	if not o.has("solid") and not (bete and m): return false
-	if k == "mur" or k == "ronce" or k == "portail" or m: return true
+	if o.has("plein") or k == "ronce" or k == "portail" or m: return true
 	var q := p - Vector2(c)
 	return q.x > .16 and q.x < .84 and q.y > .22 and q.y < .9   # troncs et rochers : plus étroits que la case
 func libre(p: Vector2, r: float, bete := false) -> bool:
-	return not (solide(p + Vector2(-r, -r * .6), bete) or solide(p + Vector2(r, -r * .6), bete) or solide(p + Vector2(-r, r * .6), bete) or solide(p + Vector2(r, r * .6), bete))
+	return not (_touche_mur(p, r, bete) or solide(p + Vector2(-r, -r * .6), bete) or solide(p + Vector2(r, -r * .6), bete) or solide(p + Vector2(-r, r * .6), bete) or solide(p + Vector2(r, r * .6), bete))
 ## Déplacement avec glissement le long des obstacles. Renvoie [position, chemin libre ?]
 func bouger(p: Vector2, d: Vector2, r: float, bete := false) -> Array:
+	if d.length() > .3:   # par petits pas, pour ne pas sauter par-dessus un mur
+		var n := ceili(d.length() / .3); var tout := true
+		for i in n: var q := bouger(p, d / n, r, bete); p = q[0]; tout = tout and q[1]
+		return [p, tout]
 	if not libre(p, r, bete): return [p + d, true]
 	var ok := true
 	if libre(p + Vector2(d.x, 0), r, bete): p.x += d.x
@@ -236,17 +349,17 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 2, "graine": graine, "t": t, "boss1": boss1, "modifs": modifs}
+func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "modifs": modifs}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
-	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); var vieux: bool = s.get("v") == 1
+	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	for c in s.modifs:
 		var v = s.modifs[c]
 		if not (c is Vector2i and modif_valide(v)): continue
 		if vieux: if Vector2(c - VIEUX_DEPART).length() > 15: continue   # petite île d'avant la 0.3 : le village déménage avec ses constructions
 		if vieux: c += case_de(w.depart) - VIEUX_DEPART
-		w.modifs[c] = [v[0], v[1], float(v[2])]; if v[1] == "feu": w.feux[c] = true
+		w.modifs[c] = [v[0], v[1], float(v[2])]; w._noter(c, v[0], v[1], float(v[2]))
 	return w
 const VIEUX_DEPART := Vector2i(36, 50)
-static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and v[0] >= 0 and v[0] < 6 and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int)
+static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and ((v[0] >= 0 and v[0] <= 6) or (v[0] >= 16 and v[0] < 44)) and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int) and is_finite(v[2])

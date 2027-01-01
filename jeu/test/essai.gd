@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": ""}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}}; J._reglages(); J.ui.rafraichir()
 	J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -29,8 +29,9 @@ func solo() -> void:
 	J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9}, true); outil("houe"); var c := vide(); pres(c); J.construire(c); ok("terre labourée", w().sol(c) == 2); outil("graine"); J.construire(c); ok("semé", w().objet(c) == "navet")
 	w().t += 80; ok("mûr", w().stade(c) == 3); outil("epee"); pres(c); var n: int = J.P.inv.navet; await frapper(1); ok("récolté", J.P.inv.navet > n and w().objet(c) == "")
 	w().poser(c, 0, "", 0)
-	for t in ["mur", "porte", "lit", "feu", "cloture"]: outil(t); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J.construire(c); ok("posé : " + t, w().objet(c) == t); outil("marteau"); J.construire(c); ok("démonté : " + t, w().objet(c) == "")
+	for t in ["lit", "feu", "cloture"]: outil(t); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J.construire(c); ok("posé : " + t, w().objet(c) == t); outil("marteau"); J.construire(c); ok("démonté : " + t, w().objet(c) == "")
 	outil("sol"); J.construire(c); ok("plancher", w().sol(c) == 4)
+	await batir(); J.moi.p = w().depart
 	outil("epee"); J.moi.p = w().depart; var b := Betes.nouvelle("korrigan", J.devant(.8)); J.betes.append(b); await frapper(4); ok("korrigan vaincu", not b in J.betes)
 	J.moi.p = Monde.centre(w().autel) + Vector2(0, 1); J._utiliser(w().autel); ok("le boss arrive", J.betes.any(func(m): return m.k == "twrch")); var haut: bool = not w().solide(Vector2i(0, 0)); for m in J.betes.duplicate(): if m.k == "twrch": J.moi.p = m.p + Vector2(0, 2); J.frapper(m.id, 5, Vector2.UP); for i in 12: J.frapper(m.id, 5, Vector2.UP)
 	ok("boss vaincu, ronces ouvertes", w().boss1); J.moi.pv = 1; J.moi.inv = 0; J._blesser(5, J.moi.p + Vector2.UP); ok("tombé au combat", J.moi.ko > 0); J.moi.ko = .01; await att(.1); ok("réveil", J.moi.pv == 10)
@@ -70,13 +71,87 @@ func solo() -> void:
 	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
-	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
+	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
 	for f in ["jeu", "interface", "reseau", "carte"]:
 		for l in FileAccess.get_file_as_string("res://code/%s.gd" % f).split("\n"):
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
 	await etablis(); retour()   # à garder en dernier : le jeu se ferme
+## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
+func batir() -> void:
+	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
+	# un terrain en pente, loin du village
+	var o := V(0, 0); var pente := 0.0
+	for y in range(-40, 40, 3): for x in range(-40, 40, 3):
+		var q := V(x, y); var z := range(-2, 8).map(func(i): return range(-2, 8).all(func(j): return w().sol(q + Vector2i(i, j)) == 0 and not w().objet(q + Vector2i(i, j)) in ["ronce", "portail", "menhir", "entree", "autel", "rune"])); if not z.all(func(v): return v): continue
+		var A := [0, 4].map(func(i): return J.rendu.altitude(Monde.centre(q + Vector2i(i, 0)))) + [0, 4].map(func(i): return J.rendu.altitude(Monde.centre(q + Vector2i(i, 4)))); if A.max() - A.min() > pente: pente = A.max() - A.min(); o = q
+	ok("terrain en pente trouvé (%.2f)" % pente, pente > .4); var H := Monde.DESSUS; for y in range(-1, 7): for x in range(-1, 7): w().poser(o + Vector2i(x, y), 0, "")
+	w().poser(o + Vector2i(3, 3), 0, "arbre"); var va := func(c: Vector2i): J.moi.p = Monde.centre(c)
+	var pose := func(id: String, c: Vector2i, te := 0): J.P.teintes[id] = te; outil(id); J.construire(c)
+	var bord := func(id: String, c: Vector2i, v: Vector2i, te := 0): va.call(c); J.P.teintes[id] = te; outil(id); J.murer(Monde.arete(c, v))
+	# au gros bouton : le mur va sur le bord que l'on regarde
+	va.call(o); J.moi.a = PI; outil("mur"); J.P.teintes.mur = 2; J._recharge = 0; J.agir(); ok("mur entre deux cases", w().brut(Monde.arete(o, Vector2i.UP)) == "mur" and w().sol(o) == 0 and w().objet(o) == "")
+	J.moi.p = Monde.centre(o); J.ui.stick_v = Vector2(0, -1).rotated(J.rendu.lacet); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("le mur arrête, la case reste libre", Monde.case_de(J.moi.p) == o and J.moi.p.y < o.y + .4)
+	J.moi.p = Monde.centre(o) + Vector2(0, -1); J.moi.p = w().bouger(J.moi.p, Vector2(0, 2), .25)[0]; ok("pas de saut par-dessus le mur", J.moi.p.y < o.y)
+	for i in 5: bord.call("mur", o + Vector2i(i, 0), Vector2i.UP, 2); bord.call("mur", o + Vector2i(0, i), Vector2i.LEFT, 2); bord.call("mur", o + Vector2i(4, i), Vector2i.RIGHT, 2); bord.call("fenetre" if i == 1 else "mur", o + Vector2i(i, 4), Vector2i.DOWN, 2)
+	ok("fermée sans porte : pas encore finie", w().piece(o).size() == 25 and w().sol(o) == 0 and J.ui.l_dire.text.begins_with("The walls are closed")); var b0: int = J.P.inv.bois
+	bord.call("porte", o + Vector2i(2, 4), Vector2i.DOWN); var cases := range(25).map(func(i): return o + Vector2i(i % 5, i / 5)); ok("porte posée : plancher et toit partout", cases.all(func(c): return Monde.plancher(w().sol(c)) and w().brut(c + H) == "toit")); ok("plancher et toit offerts, arbre récolté", J.P.inv.bois >= b0 - 3 + 1 and w().objet(o + Vector2i(3, 3)) == "")
+	await att(.2); var hs := cases.map(func(c): return J.rendu.altitude(Monde.centre(c) + Vector2(.4, -.4))); ok("sol à niveau", hs.max() - hs.min() < .001); var bas := []; for c in cases: var k := Monde.bloc_de(c); bas.append(J.rendu._haut(k)[(c.y & 15) * 17 + (c.x & 15)]); ok("terrain aplani dessous", bas.max() - bas.min() < .001 and bas[0] < hs[0]); ok("toit dessiné", J.rendu._blocs[Monde.bloc_de(o)].etages[1].toit != null)
+	va.call(o + Vector2i(2, 5)); ok("dehors : pas couvert", not w().couvert(J.moi.p)); b0 = J.P.inv.bois; J.P.teintes.fenetre = 1; outil("fenetre"); J.murer(Monde.arete(o + Vector2i(3, 4), Vector2i.DOWN)); ok("mur changé en fenêtre de pierre", w().brut(Monde.arete(o + Vector2i(3, 4), Vector2i.DOWN)) == "fenetre" and J.P.inv.bois == b0 + 1)
+	J.moi.p = Monde.centre(o + Vector2i(2, 5)); J.ui.stick_v = Vector2(0, -1).rotated(J.rendu.lacet); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("on entre par la porte", Monde.case_de(J.moi.p).y <= o.y + 4); ok("les monstres non", not w().libre(Monde.centre(o + Vector2i(2, 4)) + Vector2(0, .5), .25, true))
+	# toit : forme et matière
+	J.P.teintes.toit = 2; J.P.teintes.forme = 1; outil("toit"); var p0: int = J.P.inv.pierre; J.construire(o + Vector2i(2, 2)); ok("toit changé d'un coup", cases.all(func(c): return int(w().date(c + H)) == 2 + 16) and J.P.inv.pierre == p0 - 25); J.P.teintes.forme = 4; J.construire(o + Vector2i(2, 2)); ok("toit enlevé", cases.all(func(c): return w().brut(c + H) == "")); J.P.teintes.forme = 2; J.construire(o + Vector2i(2, 2)); ok("toit remis", cases.all(func(c): return int(w().date(c + H)) == 2 + 32))
+	# étage et escalier
+	J.P.teintes.etage = 2; outil("etage"); J.construire(o + Vector2i(2, 2)); ok("étage entier, toit remonté", cases.all(func(c): return Monde.matiere(w().sol(c + H)) == 2 and w().brut(c + H * 2) == "toit") and w().brut(Monde.arete(o, Vector2i.UP) + H) == "mur" and w().brut(Monde.arete(o + Vector2i(2, 4), Vector2i.DOWN) + H) == "fenetre")
+	va.call(o + Vector2i(1, 3)); ok("dedans : couvert", w().couvert(J.moi.p)); outil("escalier"); J.construire(o + Vector2i(1, 2)); ok("escalier et trémie", w().objet(o + Vector2i(1, 2)) == "escalier" and w().brut(o + Vector2i(1, 2) + H) == "tremie")
+	J.moi.p = Monde.centre(o + Vector2i(1, 3)); await att(.3); ok("étage caché dedans", J.rendu.abri and not J.rendu._blocs[Monde.bloc_de(o)].etages[1].n.visible); var h0: float = J.rendu.altitude(J.moi.p); var saut := [0.0]; var a0 := [h0]
+	var monte := func(dir: float): J.ui.stick_v = Vector2(0, dir).rotated(J.rendu.lacet); var fin := Time.get_ticks_msec() + 650; while Time.get_ticks_msec() < fin: await process_frame; var a: float = J.rendu.altitude(J.moi.p); saut[0] = maxf(saut[0], absf(a - a0[0])); a0[0] = a
+	await monte.call(-1); J.ui.stick_v = Vector2.ZERO; ok("monté à pied (niveau %d, +%.2f, saut %.2f)" % [Monde.niveau(J.moi.p), J.rendu.altitude(J.moi.p) - h0, saut[0]], Monde.niveau(J.moi.p) == 1 and absf(J.rendu.altitude(J.moi.p) - h0 - Rendu.ETAGE) < .1 and saut[0] < .5)
+	await att(.1); ok("étage visible en haut", J.rendu._blocs[Monde.bloc_de(o)].etages[1].n.visible and J.rendu._etage == 1); ok("biome inchangé à l'étage", w().biome(J.moi.p) == w().biome(Monde.au_sol(J.moi.p)))
+	var t0 := J.rendu.ecran(J.moi.p, 0); var vise = J.rendu.sous_doigt(t0); ok("doigt : vise l'étage", vise != null and vise.distance_to(J.moi.p) < .6)
+	va.call(o + Vector2i(3, 2) + H); pose.call("lit", o + Vector2i(3, 1) + H, 1); ok("lit à l'étage", w().objet(o + Vector2i(3, 1) + H) == "lit")
+	J.moi.p = Monde.centre(o + Vector2i(3, 4) + H); J.moi.a = 0; outil("marteau"); J._recharge = 0; J.agir(); ok("mur de l'étage démonté", w().brut(Monde.arete(o + Vector2i(3, 4), Vector2i.DOWN) + H) == ""); pose.call("sol", o + Vector2i(3, 5) + H); ok("balcon", w().sol(o + Vector2i(3, 5) + H) == 4)
+	J._utiliser(o + Vector2i(3, 1) + H); ok("lit de l'étage retenu", Monde.niveau(J.chez_moi()) == 1); J.P.lit = null
+	J.moi.p = Monde.centre(o + Vector2i(4, 0) + H); J.ui.stick_v = Vector2(1, -1).rotated(J.rendu.lacet); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("on ne tombe pas du bord", Monde.niveau(J.moi.p) == 1 and Monde.case_de(J.moi.p) == o + Vector2i(4, 0) + H)
+	J.moi.p = Monde.centre(o + Vector2i(1, 1) + H); await monte.call(1); J.ui.stick_v = Vector2.ZERO; ok("redescendu à pied", Monde.niveau(J.moi.p) == 0 and absf(J.rendu.altitude(J.moi.p) - h0) < .1)
+	J.moi.p = Monde.centre(o + Vector2i(3, 2)); J.ui.stick_v = Vector2(-1, 0).rotated(J.rendu.lacet); await att(.5); J.ui.stick_v = Vector2.ZERO; ok("pas d'entrée par le côté", Monde.case_de(J.moi.p) == o + Vector2i(2, 2))
+	va.call(o + Vector2i(3, 2)); for t in ["table", "chaise", "etagere", "plante", "lanterne", "banniere", "trophee"]: pose.call(t, o + Vector2i(3, 1)); var bon: bool = w().objet(o + Vector2i(3, 1)) == t; outil("marteau"); J.construire(o + Vector2i(3, 1)); ok("meuble : " + t, bon and w().objet(o + Vector2i(3, 1)) == "")
+	pose.call("table", o + Vector2i(3, 1)); pose.call("tapis", o + Vector2i(3, 1), 3); ok("tapis sous la table", w().objet(o + Vector2i(3, 1)) == "table" and Monde.tapis(w().sol(o + Vector2i(3, 1))) == 4)
+	pose.call("chaise", o + Vector2i(3, 3), 2); ok("chaise tournée vers le joueur", Monde.quart(w().date(o + Vector2i(3, 3))) == 2 and Monde.teinte(w().date(o + Vector2i(3, 3))) == 2)
+	ok("marteau au doigt : un meuble, pas le mur", Monde.arete_visee(Monde.centre(o)) != Vector2i.ZERO); var copie := Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))); ok("maison sauvée et relue", copie.exporter().hash() == w().exporter().hash() and copie.hauts.size() > 0 and copie.couvert(J.moi.p))
+	# ancienne maison aux murs épais
+	var m2 := Monde.new(4242); var v := V(2, 2); for i in 5: for j in 5: m2.modifs[v + Vector2i(i, j)] = [4, ("porte" if i == 2 and j == 4 else "mur") if i in [0, 4] or j in [0, 4] else "lit" if i == 1 and j == 1 else "", 0.0]
+	var d2 := m2.exporter(); d2.v = 2; var w1 := J.w; J.w = Monde.importer(d2); J._ouvrir(); ok("ancienne maison : murs fins, sol et toit", J.w.objet(v) == "" and J.w.brut(Monde.arete(v, Vector2i.UP)) == "mur" and J.w.brut(Monde.arete(v + Vector2i(2, 4), Vector2i.DOWN)) == "porte" and J.w.brut(v + H) == "toit" and J.w.objet(v + Vector2i(1, 1)) == "lit" and J.w.piece(v).size() == 25); J.w = w1; J.rendu.charger(w1); await att(.2)
+	J.moi.p = Monde.centre(o + Vector2i(3, 3) + H); w().poser(o + Vector2i(3, 3) + H, 6, ""); await att(.2); ok("plancher disparu : on retombe", Monde.niveau(J.moi.p) == 0)
+	va.call(o + Vector2i(1, 3)); outil("marteau"); J.construire(o + Vector2i(1, 2)); ok("escalier démonté, trémie partie", w().objet(o + Vector2i(1, 2)) == "" and w().sol(o + Vector2i(1, 2) + H) == 4)
+	# menu Bâtir, au doigt et aux boutons
+	J.P.recents = ["mur", "sol", "porte", "toit"]; J.outil = 0; J.ui.rafraichir(); J.choisir(Donnees.TOOLS.find(Donnees.outil("batir"))); ok("menu Bâtir", J.ui.panneau.visible and J.outil == 0); await process_frame
+	J.ui.panneau.find_child("b_banniere", true, false).pressed.emit(); await process_frame; await process_frame; J.ui.panneau.find_child("t_4", true, false).pressed.emit(); ok("pièce et couleur choisies", Donnees.TOOLS[J.outil].id == "banniere" and J.teinte_de("banniere") == 4 and not J.ui.panneau.visible and J.ui.outils[J.outil].visible and J.P.recents.size() == 5); var x: float = J.ui.outils[J.outil].position.x; ok("barre : pièce visible", x >= 0 and x < 360)
+	J.choisir(J.outil); ok("retoucher : couleurs", J.ui.panneau.visible); J.ui.panneau.visible = false; J.P.recents = ["mur", "sol", "porte", "toit"]
+	w().modifs = avant; w().hauts.clear(); w().aretes.clear(); w().socles.clear(); w().feux.clear(); w().lampes.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J.P.n.erase("toit"); J.P.n.erase("escalier"); J._spawn = 0; outil("epee"); J.ui.rafraichir(); J.moi.pv = 10
+## Un petit village pour les captures
+func photos_batir() -> void:
+	var dessin := func(n: String): print("  ", n, " : triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 14; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; w().t = 60; Ciel.forcee = 0; var H := Monde.DESSUS
+	for y in range(-9, 8): for x in range(-9, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
+	J.P.inv.bois = 2000; J.P.inv.pierre = 2000; J.moi.p = w().depart + Vector2(-.5, 2); await att(2); await RenderingServer.frame_post_draw; dessin.call("sans maison")
+	var maison := func(o: Vector2i, l: int, h: int, etages: int, mur: int, toit: int, forme: int, porte: int):
+		J.P.teintes = {"mur": mur, "fenetre": mur, "porte": porte, "toit": toit, "forme": forme, "etage": 2}
+		for x in l: for y in h: for v in Monde.COTES:
+			if Rect2i(0, 0, l, h).has_point(Vector2i(x, y) + v): continue
+			var c := o + Vector2i(x, y); J.moi.p = Monde.centre(c); outil("fenetre" if (x + y) % 2 == 1 else "mur"); if v == Vector2i.DOWN and x == l / 2: outil("porte")
+			J.murer(Monde.arete(c, v))
+		J.moi.p = Monde.centre(o)
+		for i in etages - 1: outil("etage"); J.construire(o)
+	maison.call(V(-7, -6), 6, 5, 2, 2, 2, 2, 0); maison.call(V(3, -5), 5, 4, 1, 3, 1, 0, 4); maison.call(V(-8, 3), 4, 4, 1, 1, 0, 1, 1); J.P.inv.bois = 84; J.P.inv.pierre = 40
+	var g := V(-7, -6); w().poser(g + Vector2i(1, 2), 4, "escalier"); w().poser(g + Vector2i(1, 2) + H, 6, "tremie")
+	for c in [[1, 1, "etagere", 0], [3, 1, "lanterne", 0], [4, 1, "trophee", 2], [3, 3, "table", 0], [4, 3, "chaise", 1 + 16 * 3], [2, 1, "plante", 0]]: w().poser(g + Vector2i(c[0], c[1]), Monde.sol_bati(0, 1 if c[0] > 2 else 0), c[2], c[3])
+	for c in [[4, 1, "lit", 1], [2, 1, "banniere", 4], [4, 3, "lanterne", 0], [3, 3, "", 0], [3, 2, "", 0], [4, 2, "", 0]]: w().poser(g + Vector2i(c[0], c[1]) + H, Monde.sol_bati(2, 2 if c[0] > 2 else 0), c[2], c[3])
+	w().poser(V(0, 0), 0, "lanterne"); w().poser(V(-2, 1), 0, "banniere", 1); w().poser(V(2, 1), 0, "banniere", 0); w().poser(V(1, 4), 0, "feu")
+	J.moi.p = w().depart + Vector2(-.5, 2); J.ui.f_dire.visible = false; J.ui.rafraichir(); await att(2); await photo("b_dehors"); dessin.call("avec 3 maisons"); J.moi.p = Monde.centre(g + Vector2i(2, 3)); await att(.5); await photo("b_dedans"); J.moi.p = Monde.centre(g + Vector2i(2, 2) + H); await att(.5); await photo("b_etage")
+	J.moi.p = w().depart + Vector2(-.5, 2); w().t = 245; await att(2.5); await photo("b_nuit"); J.rendu.horizon = true; J.moi.p = Monde.centre(V(0, 6)); w().t = 190; await att(2); await photo("b_soir"); J.rendu.horizon = false; J.changer_langue(); J.ui.ouvrir_batir(); await photo("b_menu"); J.ui.ouvrir_teintes("mur"); await photo("b_teintes")
+	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 ## Compétences, endurance, esquive, transformation et charge
 func heros() -> void:
 	ok("pouvoir gagné sur le boss", J.P.pouvoirs == ["sanglier"] and J.P.pouvoir == "sanglier" and J.ui.b_pouvoir.visible); ok("bûcheron pratiqué", J.P.xp.get("bucheron", 0) >= 3 and J.P.xp.get("epeiste", 0) > 0 and J.P.xp.get("coureur", 0) > 0)
@@ -186,10 +261,15 @@ func vitesse() -> void:
 	print("  bloc terrain ", (Time.get_ticks_usec() - d) / 20, " µs"); d = Time.get_ticks_usec(); for i in 20: J.rendu._remplir(Vector2i(20 + i % 5, 30 + i / 5))
 	print("  bloc affiché ", (Time.get_ticks_usec() - d) / 20, " µs"); var pire := 0.0; var total := 0.0
 	for i in 300: J.moi.p = w().depart + Vector2(0, i * .5); d = Time.get_ticks_usec(); await process_frame; var x := (Time.get_ticks_usec() - d) / 1000.0; if i > 30: pire = maxf(pire, x); total += x
+	var o := Monde.case_de(w().depart) + Vector2i(-3, -3); J.moi.p = w().depart; await att(.5); var L: Array[Vector2i] = []; for y in 6: for x in 6: L.append(o + Vector2i(x, y))
+	d = Time.get_ticks_usec(); J._finir(L, true); await process_frame; print("  finir une maison de 36 cases ", (Time.get_ticks_usec() - d) / 1000.0, " ms")
+	d = Time.get_ticks_usec(); for i in 20: J.rendu._remplir(Monde.bloc_de(o)); 
+	print("  bloc avec maison et toit ", (Time.get_ticks_usec() - d) / 20, " µs"); d = Time.get_ticks_usec(); for i in 20: J.rendu._remplir(Monde.bloc_de(o), false)
+	print("  le même, toit gardé ", (Time.get_ticks_usec() - d) / 20, " µs")
 	print("  course : image moyenne %.1f ms, pire %.1f ms" % [total / 270, pire])
 func hote() -> void:
 	J.heberger("Hote", "Mon Village"); ok("village ouvert", J.reseau.en_ligne()); await att(7); ok("invité vu", J.autres.size() == 1); var vus := [0]; J.reseau.recu.connect(func(s, _d, _de): if s == "sort": vus[0] += 1)
-	var c := vide(); J.P.inv.bois = 50; J.moi.p = Monde.centre(c) + Vector2(0, 1.2); outil("mur"); J.construire(c); var k := Betes.nouvelle("korrigan", Vector2(V(4, 2))); J.betes.append(k); await att(5); ok("porte de l'invité reçue", w().objet(V(-3, 7)) == "porte"); ok("monstre frappé par l'invité", k.hp < k.maxi); ok("tenue de l'invité reçue", J.autres.values().any(func(j): return j.equip == 22 and j.epee == 5)); ok("sort de l'invité vu", J.rendu._traits.size() > 0 or vus[0] > 0); var F := {}; var f0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - f0 < 2500: await process_frame; for j in J.autres.values(): F[j.forme] = true; F[j.geste] = true
+	var c := vide(); J.P.inv.bois = 50; J.moi.p = Monde.centre(c) + Vector2(0, 1.2); outil("mur"); J.murer(Monde.arete(c, Vector2i.UP)); var k := Betes.nouvelle("korrigan", Vector2(V(4, 2))); J.betes.append(k); await att(5); ok("porte de l'invité reçue", w().objet(V(-3, 7)) == "porte"); ok("monstre frappé par l'invité", k.hp < k.maxi); ok("tenue de l'invité reçue", J.autres.values().any(func(j): return j.equip == 22 and j.epee == 5)); ok("sort de l'invité vu", J.rendu._traits.size() > 0 or vus[0] > 0); var F := {}; var f0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - f0 < 2500: await process_frame; for j in J.autres.values(): F[j.forme] = true; F[j.geste] = true
 	ok("transformation et esquive de l'invité vues", F.has("sanglier") and F.has(1))
 func invite() -> void:
 	await att(2); J.rejoindre("Invite", "mon village"); await att(3.5); ok("monde reçu", J.actif and not J.reseau.hote() and J.w.graine == 4242)

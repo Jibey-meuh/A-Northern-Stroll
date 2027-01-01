@@ -19,7 +19,7 @@ static func meteo(w: Monde) -> int:
 var soleil := DirectionalLight3D.new(); var appoint := DirectionalLight3D.new(); var env := Environment.new()
 var _dome := MeshInstance3D.new(); var _pluie := MeshInstance3D.new(); var _nuages := MultiMeshInstance3D.new(); var _U: ShaderMaterial; var _UP: ShaderMaterial; var _mn: StandardMaterial3D
 var _couv := 0.0; var _eclair := 0.0; var _prochain := 4.0
-var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0}
+var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false}
 
 func _ready() -> void:
 	soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; soleil.directional_shadow_max_distance = 55; soleil.shadow_bias = .04; soleil.shadow_normal_bias = 1.2; soleil.shadow_opacity = .8
@@ -36,7 +36,7 @@ func _ready() -> void:
 	_UP = _mat("res://code/pluie.gdshader"); _pluie.mesh = m; _pluie.material_override = _UP; _pluie.cast_shadow = 0; _pluie.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 20, 40)); add_child(_pluie)
 func _mat(f: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load(f); return m
 
-func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float) -> Dictionary:
+func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) -> Dictionary:
 	var s := fmod(w.t, Donnees.JOUR); var i := 0
 	while i < AMB.size() - 2 and AMB[i + 1][0] <= s: i += 1
 	var A: Array = AMB[i]; var B: Array = AMB[i + 1]; var k: float = (s - A[0]) / (B[0] - A[0]); var M := meteo(w)
@@ -66,11 +66,11 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float) -> Dictionary:
 	if _nuages.visible:
 		for j in 16: var e := .7 + Monde.h(j, 3) * .9; _nuages.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * e), Vector3(c.x + fmod(Monde.h(j, 1) * 160 + t * (1 + etat.vent * 12), 160) - 80, 15 + Monde.h(j, 2) * 9, c.z + Monde.h(j, 4) * 160 - 80)))
 		_mn.albedo_color = bas.lerp(Color.WHITE, .55 * (1 - _couv * .6))
-	_pluie.visible = etat.pluie > .03; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
+	etat.abri = abri; _pluie.visible = etat.pluie > .03 and not abri; _pluie.position = c; _UP.set_shader_parameter("t", fmod(t, 1000)); _UP.set_shader_parameter("vent", etat.vent * 1.6); _UP.set_shader_parameter("o", etat.pluie * .6)
 	return etat
 ## Sous terre : ni soleil ni pluie, une pénombre violette et la lanterne du joueur
 func _dessous() -> Dictionary:
-	_couv = 0.0; etat.merge({"nuit": 1.0, "vent": 0.0, "pluie": 0.0, "eclair": false, "couvert": 0.0}, true)
+	_couv = 0.0; etat.merge({"nuit": 1.0, "vent": 0.0, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false}, true)
 	soleil.visible = false; appoint.light_energy = .3; _dome.visible = false; _nuages.visible = false; _pluie.visible = false; var n := Color("1b1430")
 	env.ambient_light_color = Color("9a8fd0"); env.ambient_light_energy = .62; env.background_color = n; env.fog_light_color = n; env.fog_depth_begin = 62; env.fog_depth_end = 130
 	return etat

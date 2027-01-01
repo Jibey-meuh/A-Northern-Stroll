@@ -6,15 +6,15 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "xp": {}, "pouvoirs": [], "pouvoir": ""}
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}}   ## recents = pièces de la barre, teintes = dernier choix de matière de chaque pièce
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
-var _recharge := 0.0; var _sort := 0.0; var _garde := 0.0; var _en_main := 0; var _en_main_t := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
+var _recharge := 0.0; var _sort := 0.0; var _son_pose := 0.0; var _garde := 0.0; var _en_main := 0; var _en_main_t := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
 var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO; var _repos := 0.0; var _renverses := {}
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false); _lire(); Langue.choisir(P.fr); add_child(rendu); add_child(son); reseau.name = "Reseau"; add_child(reseau); add_child(ui); ui.preparer(self); _reglages(); ui.rafraichir()
-	rendu.charger(w); rendu.ramasse.connect(func(_k): son.jouer("ploc")); rendu.pas.connect(_pas)
+	_ouvrir(); rendu.ramasse.connect(func(_k): son.jouer("ploc")); rendu.pas.connect(_pas)
 	reseau.recu.connect(_recu); reseau.parti.connect(func(i): if autres.has(i): ui.dire(tr("%s est rentré à la maison.") % autres[i].nom, 2); autres.erase(i)); reseau.coupe.connect(_coupe); reseau.trouve.connect(func(_a): ui.etat("Village trouvé, on arrive…"))
 
 # ---------- sauvegarde ----------
@@ -22,10 +22,12 @@ func _lire() -> void:
 	var d = null; for f in [FICHIER, FICHIER + ".avant"]: if d == null and FileAccess.file_exists(f): var x := FileAccess.open(f, FileAccess.READ); d = x.get_var() if x else null; if not d is Dictionary: d = null
 	if d: for k in P: if d.get("joueur", {}).has(k) and (P[k] == null or typeof(d.joueur[k]) == typeof(P[k])): P[k] = d.joueur[k]
 	for f in Donnees.FORMES: if P.inv.get(Donnees.FORMES[f].preuve, 0) > 0 and not f in P.pouvoirs: P.pouvoirs.append(f); P.pouvoir = f   # boss vaincu avant la 0.4
+	P.recents = P.recents.filter(func(i): return i is String and Donnees.outil(i).has("cat"))
 	w = Monde.importer(d.get("monde")) if d else null
 	if not w: w = Monde.new(randi() % Codes.NB)
 	elif d.monde.get("v") == 1 and P.lit is Vector2: P.lit += w.depart - Monde.centre(Monde.VIEUX_DEPART)   # le village a déménagé sur la grande île
 	_placer(d.get("p") if d else null)
+func _ouvrir() -> void: rendu.charger(w); if w.ancien: _moderniser()
 ## Remet le joueur où il était, sinon au village
 func _placer(p) -> void: moi.p = p if p is Vector2 and w.libre(p, .25) else w.depart
 ## Le monde du joueur, avec ce qui n'appartient qu'à ce monde : objectifs, lit, position
@@ -39,7 +41,7 @@ func changer_monde(g: int) -> bool:
 	var d = null; var f := MONDES + str(g)
 	if FileAccess.file_exists(f): var y := FileAccess.open(f, FileAccess.READ); d = y.get_var() if y else null; if not Monde.importer(d): return false
 	w = Monde.importer(d) if d else Monde.new(g); if not d: d = {}
-	P.q = clampi(d.get("q", 0), 0, Donnees.QUETES.size() - 1); P.n = d.get("n", {}); P.lit = d.get("lit"); betes.clear(); _coups.clear(); _placer(d.get("p")); rendu.charger(w); _mien = _carnet(); _ecrire(); return true
+	P.q = clampi(d.get("q", 0), 0, Donnees.QUETES.size() - 1); P.n = d.get("n", {}); P.lit = d.get("lit"); betes.clear(); _coups.clear(); _placer(d.get("p")); _ouvrir(); _mien = _carnet(); _ecrire(); return true
 func mondes() -> Array:
 	var L := [w.graine]; for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
 	return L
@@ -89,7 +91,16 @@ func gagner(k: String, n: int, de: Vector2, rang := 0) -> void:
 	P.inv[k] = P.inv.get(k, 0) + n; rendu.butin(k, de, n); ui.flotter("+%d %s" % [n, tr(Donnees.ITEMS[k])], moi.p + Vector2(0, -.01 * rang)); ui.rafraichir()
 func choisir(i: int) -> void:
 	if moi.forme != "": transformer()   # prendre un outil rend sa forme au joueur
-	outil = i; son.jouer("clic"); ui.rafraichir()
+	var O: Dictionary = Donnees.TOOLS[i]; son.jouer("clic")
+	if O.id == "batir": _lacher(); ui.ouvrir_batir(); return
+	if i == outil and O.has("teintes"): _lacher(); ui.ouvrir_teintes(O.id); return   # retoucher la pièce choisie : ses couleurs
+	outil = i; ui.rafraichir()
+## Pièce choisie dans le menu Bâtir : elle prend place dans la barre, à la place de la plus ancienne
+func choisir_piece(id: String, te := -1) -> void:
+	if te >= 0: P.teintes[id] = te
+	if not id in P.recents: P.recents.append(id); if P.recents.size() > 5: P.recents.pop_front()
+	if moi.forme != "": transformer()
+	outil = Donnees.TOOLS.find(Donnees.outil(id)); ui.panneau.visible = false; ui.rafraichir(); ui.montrer_outil(outil); if Donnees.TOOLS[outil].has("d"): ui.dire(Donnees.TOOLS[outil].d, 2.5)
 ## Niveau possédé d'un équipement : 0 = pas encore fabriqué
 func possede(f: String) -> int: return P.epee if f == "epee" else int(P.equip.get(f, 0))
 ## Ce que l'équipement porté ajoute : "pare" ou "vite"
@@ -205,11 +216,11 @@ func agir() -> void:
 	_recharge = .36; moi.coup = 1.0; moi.nb += 1
 	if Donnees.TOOLS[outil].id == "epee": _trancher()
 	elif Donnees.TOOLS[outil].id == "baton": _ensorceler()
-	else: construire(Monde.case_de(devant()))
+	else: batir_en(devant())
 func _trancher() -> void:
 	var f := devant(.7); var dmg: int = Donnees.EPEES[clampi(P.epee, 0, 2)]; var touche := false; var fort := dmg * (2 if chance("epeiste", .05) else 1)
 	for m in betes.duplicate():
-		if m.p.distance_to(f) >= m.def().r + .85: continue
+		if m.p.distance_to(f) >= m.def().r + .85 or w.separe(moi.p, m.p): continue
 		touche = true; _toucher_bete(m, fort, (m.p - moi.p).normalized(), fort > dmg)
 	if touche: son.jouer("coup", .8 if fort > dmg else 1.0); return
 	var c = _viser(f); if c == null: son.jouer("vent"); return
@@ -257,6 +268,7 @@ func _sort_arrive(id: int, d: Vector2) -> void:
 func _degage(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / .3)
 	for i in range(1, n): var q := a.lerp(b, i / float(n)); if w.sol(Monde.case_de(q)) != 1 and w.solide(q): return false
+	if w.separe(a, b): return false
 	return true
 ## L'arbre tremble et perd des feuilles, la pierre fait des éclats
 func _effet_coup(c: Vector2i, k: String, sens: float) -> void:
@@ -307,37 +319,191 @@ func construire(c: Vector2i) -> void:
 	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
 	var O: Dictionary = Donnees.TOOLS[outil]; var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c)
 	if p.distance_to(moi.p) > 3.5 + .2 * niveau("batisseur"): ui.dire("Trop loin.", 1.2); return
-	if O.id == "marteau":
-		var q = Donnees.OBJ[k].get("built") if k != "" else null
-		if q:
-			poser(c, s, "")
-			pratiquer("batisseur", -2)   # poser et reprendre en boucle n'apprend rien
-			for T in Donnees.TOOLS: if T.get("put") == q: for a in T.cost: gagner(a, T.cost[a], p)
-		elif s == 4 and k == "": pratiquer("batisseur", -1); poser(c, 0, ""); gagner("bois", 1, p)
-		else: return
-		son.jouer("craque"); rendu.poussiere("copeaux", p); return
+	if O.has("put") and O.put in Donnees.PAROIS: murer(Monde.arete(c, Vector2i.UP)); return
+	if O.id == "marteau": _demonter(c); return
 	if Donnees.ETABLIS.has(k): _utiliser(c); return
 	if s == 1: ui.dire("Pas dans l’eau !", 1.4); return
-	var libre := k in ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi"]; var champ: bool = k == "navet"
+	var libre := k in ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi"]; var champ: bool = k == "navet"; var bati := Monde.plancher(s)
 	if O.id in ["houe", "graine"] and champ: _utiliser(c); return
 	if O.id == "houe":
-		if not libre or s == 4: ui.dire("Impossible de labourer ici.", 1.4); return
+		if not libre or bati or s == 6: ui.dire("Impossible de labourer ici.", 1.4); return
 		if s != 2: poser(c, 2, ""); compter("houe"); pratiquer("fermier", 1); son.jouer("terre"); rendu.poussiere("copeaux", p, .2)
 		return
 	if O.id == "graine": if s != 2 or k != "": ui.dire("Laboure d’abord la terre avec la houe.", 2); return
+	if O.has("dessus"): _couvrir(c, O); return
+	var te := teinte_de(O.id); var cout := Donnees.prix(O.id, te); var d := 0.0
+	if O.id == "tapis":
+		if not bati: ui.dire("Il faut un plancher dessous.", 1.5); return
+		if Monde.tapis(s) == te + 1: return
+		if not _payer_ou_dire(cout if not Monde.tapis(s) else {}): return
+		poser(c, Monde.sol_bati(Monde.matiere(s), te + 1), w.brut(c), w.date(c)); _bruit_pose(O, p, .5); return
+	if O.has("ground"):
+		if s == 2: ui.dire("C’est un champ.", 1.2); return
+		if bati and Monde.matiere(s) == te: return
+		if bati:   # changer la matière, sans toucher à ce qui est posé dessus
+			if not _payer_ou_dire(cout): return
+			poser(c, Monde.sol_bati(te, Monde.tapis(s)), w.brut(c), w.date(c)); _bruit_pose(O, p, 0); return
+		if s == 6 and not [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(v): return Monde.plancher(w.sol(c + v))): ui.dire("Continue depuis un plancher voisin.", 1.5); return
+	if k != "" and k == O.get("put") and O.has("teintes") and Monde.teinte(w.date(c)) != te:   # autre couleur du même meuble
+		if not _payer_ou_dire(cout): return
+		_rendre(Donnees.prix(k, Monde.teinte(w.date(c))), p); poser(c, s, k, te + 16 * Monde.quart(w.date(c))); _bruit_pose(O, p, 0); return
 	if O.id != "graine":
 		if not libre: ui.dire("La place est prise.", 1.2); return
-		if O.has("ground") and s == 4: return
 		if s == 2: ui.dire("C’est un champ.", 1.2); return
-	if not peut(O.cost): ui.dire(tr("Il manque : ") + ", ".join(O.cost.keys().filter(func(a): return P.inv.get(a, 0) < O.cost[a]).map(func(a): return "%d %s" % [O.cost[a] - P.inv.get(a, 0), tr(Donnees.ITEMS[a]).to_lower()])), 2); return
-	if O.has("put") and Donnees.OBJ[O.put].has("solid") and absf(p.x - moi.p.x) < .78 and absf(p.y - moi.p.y) < .7:   # on pousse doucement le joueur hors de la case
-		var d: Vector2 = (moi.p - p).normalized() if moi.p != p else Vector2.DOWN; var r := w.bouger(moi.p, d * .85, .25); if not r[1]: ui.dire("Recule un peu.", 1.2); return
+	if s == 6 and not O.has("ground"): ui.dire("Il faut un plancher dessous.", 1.5); return
+	if O.has("put"):
+		if Donnees.OBJ[O.put].has("tourne"): var v: Vector2 = moi.p - p; d = 16.0 * ((0 if v.y > 0 else 2) if absf(v.y) >= absf(v.x) else 1 if v.x > 0 else 3)
+		d += te
+	if O.id == "escalier" and not _place_escalier(c, int(d) >> 4): return
+	if not _peut_ou_dire(cout): return
+	if O.has("put") and (Donnees.OBJ[O.put].has("solid") or O.id == "escalier") and absf(p.x - moi.p.x) < .78 and absf(p.y - moi.p.y) < .7:   # on pousse doucement le joueur hors de la case
+		var u: Vector2 = (moi.p - p).normalized() if moi.p != p else Vector2.DOWN; var r := w.bouger(moi.p, u * .85, .25); if not r[1]: ui.dire("Recule un peu.", 1.2); return
 		moi.p = r[0]
-	payer(O.cost)
-	if O.has("ground"): poser(c, O.ground, "")
-	else: poser(c, s, O.put, w.t if O.put == "navet" else 0.0)
-	compter(O.id); pratiquer("fermier" if O.id == "graine" else "batisseur", 1 if O.id in ["graine", "sol"] else 2); son.jouer("terre" if O.id == "graine" else "pose"); rendu.poussiere("poussiere", p, .1); ui.rafraichir()
+	payer(cout)
+	if O.has("ground"): poser(c, Monde.sol_bati(te), "")   # à côté d'une maison, la terrasse se met à son niveau
+	if O.has("ground") and not Monde.niveau_c(c): for v in Monde.COTES: if w.socles.has(c + v): poser(c + Monde.SOCLE, 5, "socle", w.socles[c + v]); break
+	if O.has("ground"): pass
+	else: poser(c, s, O.put, w.t if O.put == "navet" else d)
+	if O.id == "escalier": _ouvrir_tremie(c, d)
+	compter(O.id); pratiquer("fermier" if O.id == "graine" else "batisseur", 1 if O.id in ["graine", "sol"] else 2); _bruit_pose(O, p, 0)
 	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire("Touche l’établi pour fabriquer.", 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
+func teinte_de(id: String) -> int: var O := Donnees.outil(id); return clampi(int(P.teintes.get(id, 0)), 0, Donnees.TEINTES[O.teintes].size() - 1) if O.has("teintes") else 0
+func _peut_ou_dire(c: Dictionary) -> bool:
+	if peut(c): return true
+	ui.dire(tr("Il manque : ") + ", ".join(c.keys().filter(func(a): return P.inv.get(a, 0) < c[a]).map(func(a): return "%d %s" % [c[a] - P.inv.get(a, 0), tr(Donnees.ITEMS[a]).to_lower()])), 2); return false
+func _payer_ou_dire(c: Dictionary) -> bool:
+	if not _peut_ou_dire(c): return false
+	payer(c); return true
+func _rendre(c: Dictionary, p: Vector2) -> void: var i := 0; for a in c: gagner(a, c[a], p, i); i += 1
+func _bruit_pose(O: Dictionary, p: Vector2, xp: float) -> void:
+	if xp: pratiquer("batisseur", xp)
+	son.jouer("terre" if O.id == "graine" else "pose"); rendu.poussiere("poussiere", p, .1); ui.rafraichir()
+## L'escalier débouche à l'étage au-dessus, sur un palier devant lui
+func _place_escalier(c: Vector2i, q: int) -> bool:
+	if Monde.niveau_c(c) >= Donnees.ETAGES: ui.dire("La maison est déjà assez haute.", 1.5); return false
+	var h := c + Monde.DESSUS; var v := -Monde.vers_quart(q); var palier := h + v
+	if not Monde.plancher(w.sol(h)) or not Monde.plancher(w.sol(palier)): ui.dire("Il faut un étage au-dessus et devant : ajoute-le avec l’outil Étage.", 2.5); return false
+	if w.brut(h) != "" or w.brut(palier) != "" or w.cloison(h, v) or w.cloison(c, -v): ui.dire("Il faut de la place au pied, et à l’étage au-dessus et devant.", 2); return false
+	return true
+func _ouvrir_tremie(c: Vector2i, d: float) -> void: poser(c + Monde.DESSUS, 6, "tremie", d)
+
+# ---------- maisons : murs entre les cases, finition automatique, étages, toit ----------
+## Agit sur un point : un bord de case pour les murs, sinon la case
+func batir_en(p: Vector2, doigt := false) -> void:
+	var O: Dictionary = Donnees.TOOLS[outil]
+	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
+	if O.get("put", "") in Donnees.PAROIS: murer(Monde.arete_visee(p) if doigt else bord_devant()); return
+	if O.id == "marteau":
+		var e := Monde.arete_visee(p) if doigt else bord_devant()
+		if w.brut(e) in Donnees.PAROIS and (not doigt or absf((p - Monde.milieu(e)).x if Monde.debout(e) else (p - Monde.milieu(e)).y) < .3): _demonter_mur(e); return
+	construire(Monde.case_de(p))
+## Le bord de sa case que le joueur regarde
+func bord_devant() -> Vector2i: var v: Vector2 = devant(1) - moi.p; return Monde.arete(Monde.case_de(moi.p), Vector2i(int(signf(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, int(signf(v.y))))
+## Pose, remplace ou repeint un mur, une fenêtre ou une porte sur un bord de case
+func murer(e: Vector2i) -> void:
+	var O: Dictionary = Donnees.TOOLS[outil]; var p := Monde.milieu(e); var te := teinte_de(O.id); var cout := Donnees.prix(O.id, te); var C := Monde.deux_cotes(e); var k := w.brut(e); var n := Monde.niveau_c(e)
+	if p.distance_to(moi.p) > 3.5 + .2 * niveau("batisseur"): ui.dire("Trop loin.", 1.2); return
+	if k == O.put and Monde.teinte(w.date(e)) == te: return
+	if n and not C.any(func(c): return Monde.plancher(w.sol(c))): ui.dire("Il faut un plancher dessous.", 1.5); return
+	if C.any(func(c): return w.sol(c) == 1) or (not n and C.any(func(c): return w.brut(c) in ["ronce", "portail", "entree", "autel", "rune"])): ui.dire("Impossible de construire ici.", 1.5); return
+	var avant := w.piece(C[0]); var finie: bool = not avant.is_empty() and (n > 0 or w.a_porte(avant)) if k == "" else [w.piece(C[0]), w.piece(C[1])].all(func(L): return L.is_empty() or n > 0 or w.a_porte(L))
+	if not _peut_ou_dire(cout): return
+	if O.put != "porte":   # pousse le joueur s'il est sur le bord
+		var v := Vector2(1, 0) if Monde.debout(e) else Vector2(0, 1); var loin: float = (moi.p - p).dot(v); var marge := (.25 if Monde.debout(e) else .15) + Monde.EPAIS + .02
+		if absf(loin) < marge and absf((moi.p - p).dot(Vector2(v.y, v.x))) < .9:
+			var q: Vector2 = moi.p + v * ((marge if loin >= 0 else -marge) - loin); if not w.libre(q, .25): ui.dire("Recule un peu.", 1.2); return
+			moi.p = q
+	payer(cout); if k != "": _rendre(Donnees.prix(k, Monde.teinte(w.date(e))), p)
+	poser(e, 6, O.put, te); compter(O.id); _bruit_pose(O, p, 2 if k == "" else 0); if finie: return
+	var close := false
+	for c in C:
+		var L := w.piece(c); if L.is_empty(): continue
+		if n == 0 and not w.a_porte(L): close = true; continue
+		if L.all(func(x): return w.brut(x + Monde.DESSUS) == "" and w.sol(x + Monde.DESSUS) == 6): _finir(L); close = false; break
+	if close: ui.dire("Les murs sont fermés ! Remplace un mur par une porte pour finir la maison.", 3)
+## La maison se finit toute seule : sol aplani, plancher et toit offerts
+func _finir(L: Array[Vector2i], discret := false) -> void:
+	var haut := Monde.niveau_c(L[0]) > 0
+	if not haut:
+		var h := NAN; for c in L: for v in Monde.COTES: if is_nan(h) and w.socles.has(c + v): h = w.socles[c + v]   # une pièce ajoutée suit le niveau de la maison
+		if is_nan(h): h = rendu.moyenne(L)
+		for c in L:
+			var k := w.objet(c); var s := w.sol(c); if s == 1: continue
+			if k != "" and Donnees.OBJ[k].has("drop"): for i in Donnees.OBJ[k].drop.size(): gagner(Donnees.OBJ[k].drop[i][0], Donnees.OBJ[k].drop[i][1], Monde.centre(c), i)   # arbres et rochers : récoltés au passage
+			if w.socles.get(c) != h: poser(c + Monde.SOCLE, 5, "socle", h)
+			if not Monde.plancher(s) and k != "navet": poser(c, Monde.sol_bati(teinte_de("sol")), k if k != "" and Donnees.OBJ[k].has("built") else "", w.date(c))
+	for c in L: poser(c + Monde.DESSUS, 6, "toit", _toit_choisi())
+	compter("toit"); if discret: return
+	var m := Vector2.ZERO; for c in L: m += Monde.centre(c) / L.size()
+	son.jouer("victoire"); rendu.poussiere("etoiles", m, 1.4); ui.dire("Maison finie ! Sol à niveau, plancher et toit offerts. L’outil Toit change sa forme et sa matière.", 3.5); ui.rafraichir(); sauver()
+func _toit_choisi() -> int: return teinte_de("toit") + 16 * (forme_toit() % 4)
+func forme_toit() -> int: return clampi(int(P.teintes.get("forme", 0)), 0, Donnees.FORMES_TOIT.size() - 1)
+func _maison_visee(c: Vector2i) -> Array[Vector2i]: var L := w.maison(c); return L if L else w.maison(Monde.case_de(moi.p))
+func _couvrir(c: Vector2i, O: Dictionary) -> void:
+	if O.id == "etage": _monter_etage(_maison_visee(c)); return
+	var L := _maison_visee(c); var sans := forme_toit() == Donnees.FORMES_TOIT.size() - 1
+	if L.is_empty():   # toit enlevé auparavant : on le remet sur la pièce visée, tout en haut
+		for x in [c, Monde.case_de(moi.p)]:
+			while Monde.niveau_c(x) < Donnees.ETAGES and Monde.plancher(w.sol(x + Monde.DESSUS)): x += Monde.DESSUS
+			if L.is_empty() and Monde.plancher(w.sol(x)): L = w.piece(x)
+		if L.is_empty(): ui.dire("Il faut une maison finie : des murs fermés et une porte.", 2.5); return
+	var d := _toit_choisi(); var n := 0
+	for x in L: if not sans and (w.brut(x + Monde.DESSUS) != "toit" or Monde.teinte(w.date(x + Monde.DESSUS)) != teinte_de("toit")): n += 1
+	var cout := Donnees.prix("toit", teinte_de("toit")).duplicate(); for a in cout: cout[a] *= n
+	if n and not _peut_ou_dire(cout): return
+	if L.all(func(x): return w.brut(x + Monde.DESSUS) == "" if sans else w.brut(x + Monde.DESSUS) == "toit" and int(w.date(x + Monde.DESSUS)) == d): return
+	if n: payer(cout)
+	for x in L: if w.brut(x + Monde.DESSUS) in ["", "toit"]: poser(x + Monde.DESSUS, 6, "" if sans else "toit", 0.0 if sans else float(d))
+	compter("toit"); _bruit_pose(O, Monde.centre(c), 0)
+## Un étage entier : plancher, mêmes murs qu'en dessous, et le toit remonte
+func _monter_etage(L: Array[Vector2i]) -> void:
+	if L.is_empty(): ui.dire("Il faut une maison finie : des murs fermés et une porte.", 2.5); return
+	if Monde.niveau_c(L[0]) >= Donnees.ETAGES: ui.dire("La maison est déjà assez haute.", 1.5); return
+	var dans := {}; for c in L: dans[c] = true
+	var murs := []; var cout := {}; var te := 0
+	for c in L: for v in Monde.COTES: if not dans.has(c + v): var e := Monde.arete(c, v); var k := w.brut(e); if k in ["mur", "fenetre"]: te = Monde.teinte(w.date(e))
+	for c in L:
+		for v in Monde.COTES:
+			if dans.has(c + v): continue
+			var e := Monde.arete(c, v); var k := w.brut(e); var m := [e + Monde.DESSUS, k if k in ["mur", "fenetre"] else "fenetre", Monde.teinte(w.date(e)) if k in ["mur", "fenetre"] else te]; murs.append(m)
+			var prix := Donnees.prix(m[1], m[2]); for a in prix: cout[a] = cout.get(a, 0) + prix[a]
+	if not _payer_ou_dire(cout): return
+	for c in L: var h: Vector2i = c + Monde.DESSUS; var d := w.date(h); poser(h, Monde.sol_bati(teinte_de("etage")), ""); poser(h + Monde.DESSUS, 6, "toit", d)
+	for m in murs: poser(m[0], 6, m[1], m[2])
+	_agir = -1; compter("etage"); pratiquer("batisseur", 5); son.jouer("victoire"); rendu.poussiere("etoiles", Monde.centre(L[0]), 1.4); ui.dire("Un étage de plus ! Pose un escalier à l’intérieur pour y monter.", 3); ui.rafraichir(); sauver()
+func _demonter_mur(e: Vector2i) -> void:
+	var p := Monde.milieu(e); _rendre(Donnees.prix(w.brut(e), Monde.teinte(w.date(e))), p); poser(e, 6, ""); pratiquer("batisseur", -2); son.jouer("craque"); rendu.poussiere("copeaux", p); ui.rafraichir()
+func _demonter(c: Vector2i) -> void:
+	var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c); var q = Donnees.OBJ[k].get("built") if k != "" else null
+	if k == "tremie": c -= Monde.DESSUS; k = w.objet(c); s = w.sol(c); q = k if k == "escalier" else null   # démonté depuis l'étage
+	if q:
+		_rendre(Donnees.prix(q, Monde.teinte(w.date(c))), p); poser(c, s, ""); pratiquer("batisseur", -2)   # poser et reprendre en boucle n'apprend rien
+		if q == "escalier" and w.brut(c + Monde.DESSUS) == "tremie": poser(c + Monde.DESSUS, 4, "")   # le trou se referme
+	elif Monde.plancher(s) and k == "": _reprendre_sol(c, s, p)
+	else: return
+	son.jouer("craque"); rendu.poussiere("copeaux", p); ui.rafraichir()
+## Vieilles maisons aux murs épais d'une case : le mur passe au bord, sa case devient du plancher
+func _moderniser() -> void:
+	w.ancien = false; var murs := {}; for c in w.modifs: if c.x < Monde.BORD_H.x and w.modifs[c][1] in ["mur", "porte"]: murs[c] = w.modifs[c][1]
+	while murs:
+		var bloc: Array[Vector2i] = [murs.keys()[0]]; var vu := {bloc[0]: true}; var i := 0; var r := Rect2i(bloc[0], Vector2i.ONE)
+		while i < bloc.size():
+			for v in Monde.COTES: var x: Vector2i = bloc[i] + v; if murs.has(x) and not vu.has(x): vu[x] = true; bloc.append(x); r = r.expand(x).expand(x + Vector2i.ONE)
+			i += 1
+		var dehors := {r.position - Vector2i.ONE: true}; var pile := dehors.keys(); var cadre := r.grow(1)
+		while pile: var c: Vector2i = pile.pop_back(); for v in Monde.COTES: var x: Vector2i = c + v; if cadre.has_point(x) and not vu.has(x) and not dehors.has(x): dehors[x] = true; pile.append(x)
+		var dedans: Array[Vector2i] = []
+		for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x): if not dehors.has(Vector2i(x, y)): dedans.append(Vector2i(x, y))
+		if dedans.size() > bloc.size():   # les murs entourent bien quelque chose
+			for c in bloc:
+				for v in Monde.COTES: if dehors.has(c + v): w.poser(Monde.arete(c, v), 6, murs[c], 0)
+				w.poser(c, 4, "")
+			var L := w.piece(dedans[0]); if L: _finir(L, true)
+		for c in bloc: murs.erase(c)
+## Le tapis d'abord, puis le plancher. Ce dernier n'est pas rendu : il est offert avec la maison
+func _reprendre_sol(c: Vector2i, s: int, p: Vector2) -> void:
+	if Monde.tapis(s): _rendre(Donnees.prix("tapis"), p); poser(c, Monde.sol_bati(Monde.matiere(s)), ""); pratiquer("batisseur", -.5); return
+	poser(c, 6 if Monde.niveau_c(c) else 0, ""); if w.socles.has(c): poser(c + Monde.SOCLE, 6, ""); pratiquer("batisseur", -1)
 func _blesser(n: int, de: Vector2) -> void:
 	if moi.inv > 0 or moi.ko or moi.roule > 0 or moi.fonce > 0: return
 	if moi.forme: n = maxi(1, n - Donnees.FORMES[moi.forme].peau)
@@ -345,7 +511,7 @@ func _blesser(n: int, de: Vector2) -> void:
 	if n == 0: son.jouer("enclume", .8); ui.flotter(tr("Paré !"), moi.p, Color("cfe9ff")); moi.rec = (moi.p - de).normalized() * 5; return
 	moi.pv = maxi(0, moi.pv - n); son.jouer("aie"); ui.flotter("-%d" % n, moi.p, ui.ROSE); moi.rec = (moi.p - de).normalized() * 8
 	if moi.pv == 0: moi.ko = 3.2; moi.forme = ""; ui.rafraichir(); ui.dire("Aïe ! Tu te réveilles bientôt au village. Tu ne perds rien.", 2.5)
-func _pas(id, p: Vector2) -> void: var s := w.sol(Monde.case_de(p)); son.jouer("pas_bois" if s == 4 else "pas", 1, moi.p.distance_to(p)); if id == moi.id and s != 4: rendu.poussiere("poussiere", p, .05)
+func _pas(id, p: Vector2) -> void: var s := w.sol(Monde.case_de(p)); son.jouer("pas_bois" if s == 4 or s == 6 or s >= 16 and Monde.matiere(s) != 1 and not Monde.tapis(s) else "pas", 1, moi.p.distance_to(p)); if id == moi.id and s < 4: rendu.poussiere("poussiere", p, .05)
 
 # ---------- commandes ----------
 func _input(e: InputEvent) -> void:
@@ -390,7 +556,7 @@ func _toucher(e: Vector2) -> void:
 	if moi.roule > 0 or moi.fonce > 0: return
 	var d: Vector2 = p - moi.p; moi.a = atan2(d.x, d.y)
 	if Donnees.TOOLS[outil].id in ["epee", "baton"] or moi.forme: agir()
-	elif _recharge <= 0: _recharge = .2; moi.coup = 1.0; moi.nb += 1; construire(Monde.case_de(p))
+	elif _recharge <= 0: _recharge = .2; moi.coup = 1.0; moi.nb += 1; batir_en(p, true)
 
 # ---------- accueil et coopération ----------
 func entrer(nom: String) -> void:
@@ -408,7 +574,7 @@ func _coupe(raison: String) -> void:
 	_attend = false; ui.etat(raison)
 func sortir() -> void:
 	var invite := not reseau.hote(); sauver(); reseau.quitter(); autres.clear(); betes.clear(); actif = false; ui.panneau.visible = false; ui.hud.visible = false; ui.accueil.visible = true; _stick = -1; _agir = -1; moi.id = 1; moi.ko = 0.0; moi.forme = ""
-	if invite and _mien: w = Monde.importer(_mien); rendu.charger(w); _placer(_mien.get("p"))
+	if invite and _mien: w = Monde.importer(_mien); _ouvrir(); _placer(_mien.get("p"))
 	ui.rafraichir()
 func _recu(sujet: String, d: Variant, de: int) -> void:
 	match sujet:   # tout ce qui vient du réseau est vérifié avant usage
@@ -421,7 +587,9 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 			if de != 1 or not d is PackedByteArray: return
 			var b: PackedByteArray = d.decompress_dynamic(20_000_000, FileAccess.COMPRESSION_DEFLATE); var m := Monde.importer(bytes_to_var(b)) if b.size() > 4 else null; if not m: _coupe("Le monde reçu est abîmé. Réessaie."); return
 			w = m; betes.clear(); rendu.charger(w); moi.p = w.depart; _attend = false; entrer(P.nom); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
-		"case": if d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1)): w.poser(d[0], d[1], d[2], float(d[3])); if actif: son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.centre(d[0]))); rendu.reagir(d[0], "rebond")
+		"case":
+			if d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1)): w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
+			if d[2] != "toit": rendu.reagir(d[0], "rebond")
 		"coffre": if d is Vector2i and w.objet(d) == "coffre": _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
 		"sort": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 12: rendu.trait_magique(d[0], d[1]); son.jouer("sort", 1, moi.p.distance_to(d[0]))
@@ -472,6 +640,7 @@ func objectif_atteint(q: int) -> bool:
 		11: return n.has("rune")
 		12: return n.has("coffre")
 		13: return n.has("armurerie") and n.has("magie")
+		14: return n.has("toit") and n.has("escalier")
 	return false
 
 # ---------- boucle ----------
@@ -488,15 +657,17 @@ func _process(dt: float) -> void:
 	if reseau.hote() and actif:
 		_spawn -= dt; if _spawn < 0: _spawn = 1.6; Betes.apparaitre(w, betes, joueurs())
 		betes.append_array(Betes.simuler(w, betes, joueurs(), dt))
-	for m in betes: if m.s == 3 and m.p.distance_to(moi.p) < m.def().r + .28: _blesser(m.def().dmg, m.p)
+	for m in betes: if m.s == 3 and m.p.distance_to(moi.p) < m.def().r + .28 and not w.separe(m.p, moi.p): _blesser(m.def().dmg, m.p)
 	while actif and objectif_atteint(P.q):
 		P.q += 1; son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2)
 		if ui.occupee(): ui.flotter(tr("Objectif atteint !"), moi.p, ui.OR)   # ne coupe pas un message en cours
 		else: ui.dire("Objectif atteint !", 1.5)
 	_sauve += dt; if _sauve > 10: _sauve = 0; sauver()
-	var O: Dictionary = Donnees.TOOLS[outil]; rendu.viser(Monde.case_de(devant()) if actif and not O.id in ["epee", "baton"] and not moi.ko and not moi.forme else null, peut(O.get("cost", {})))
+	var O: Dictionary = Donnees.TOOLS[outil]; rendu.viser(_cible() if actif and not O.id in ["epee", "baton"] and not moi.ko and not moi.forme else null, peut(Donnees.prix(O.id, teinte_de(O.id))))
 	var c := rendu.dessiner(moi, autres.values(), betes, dt); son.ambiance(c, dt); if c.eclair: get_tree().create_timer(.5).timeout.connect(son.jouer.bind("tonnerre"))
 	if actif: ui.maj(dt)
+func _cible() -> Vector2i:
+	var O: Dictionary = Donnees.TOOLS[outil]; var e := bord_devant(); return e if O.get("put", "") in Donnees.PAROIS or (O.id == "marteau" and w.brut(e) in Donnees.PAROIS) else Monde.case_de(devant())
 func _direction() -> Vector2:
 	var v := ui.stick_v if not ui.panneau.visible else Vector2.ZERO
 	if not OS.has_feature("mobile") and not ui.panneau.visible: v += Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
@@ -511,5 +682,6 @@ func _marcher(dt: float) -> void:
 	if moi.roule > 0 or moi.fonce > 0: _elan(dt)
 	elif moi.marche:
 		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); var p0: Vector2 = moi.p; moi.p = w.bouger(p0, v * 3.7 * (1 + bonus("vite")) * (1 + .015 * niveau("coureur")) * (Donnees.FORMES[moi.forme].v if moi.forme else 1.0) * dt, .25)[0]; pratiquer("coureur", minf(.1, p0.distance_to(moi.p) * .1)); _fouler(v.x)
+	moi.p = w.suivre_niveau(moi.p)
 	if moi.rec != Vector2.ZERO: moi.p = w.bouger(moi.p, moi.rec * dt, .25)[0]; moi.rec *= pow(.0001, dt); if moi.rec.length() < .3: moi.rec = Vector2.ZERO
 	if _agir >= 0: agir()

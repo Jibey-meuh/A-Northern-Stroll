@@ -3,6 +3,18 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.6.0 (2027-01-01)
+
+- Walls, windows and doors now go between two squares, so rooms keep all their space. / Les murs, fenêtres et portes se posent maintenant entre deux cases : la pièce garde toute sa place.
+- Close the walls with a door and the house finishes itself: level ground, floor and roof, all free. / Ferme les murs avec une porte et la maison se finit toute seule : sol à niveau, plancher et toit, offerts.
+- Change the whole roof in one tap: thatch, turf, tile or slate, in four shapes, or no roof at all. / Change tout le toit d'un coup : chaume, gazon, tuile ou ardoise, en quatre formes, ou pas de toit.
+- Add whole storeys (up to two), and climb there on foot by the stairs. Roofs and upper floors hide when you are underneath. / Ajoute des étages entiers (deux au plus), et monte à pied par l'escalier. Le toit et les étages se cachent quand tu es dessous.
+- New Build menu with materials and colours: wood, stone, timber frame, painted walls, doors, floors, fabrics. Tap a wall again with another colour to repaint it. / Nouveau menu Bâtir avec matières et couleurs : bois, pierre, colombage, murs peints, portes, sols, tissus. Retouche un mur avec une autre couleur pour le repeindre.
+- Decoration: rugs, tables, chairs, shelves, plants, lanterns, banners and monster trophies. / Décoration : tapis, tables, chaises, étagères, plantes, lanternes, bannières et trophées de monstres.
+- Windows and lanterns glow at night, and rain turns into a soft drumming under a roof. / Les fenêtres et les lanternes brillent la nuit, et la pluie devient un doux tambour sous un toit.
+- Houses from older versions are converted to thin walls, with a roof. Floors and roofs are free, so removing them gives nothing back. / Les maisons des anciennes versions passent aux murs fins, avec un toit. Planchers et toits étant offerts, les démonter ne rend rien.
+- To play together, everyone needs 0.6.0. / Pour jouer ensemble, tout le monde doit avoir la 0.6.0.
+
 ## 0.5.1 (2027-01-01)
 
 - The map now zooms: pinch with two fingers or use + and −, and drag with one finger. / La carte zoome : pince-la à deux doigts ou utilise + et −, et déplace-la avec un doigt.

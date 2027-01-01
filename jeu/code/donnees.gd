@@ -20,7 +20,8 @@ const ITEMS := {
 const USAGES := ["potion", "retour"]
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
-## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture
+## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture, plein = occupe toute la case, tourne = regarde le joueur qui le pose
+## Pour un objet construit, la date vaut teinte + 16 x quart de tour (voir Monde.teinte et Monde.quart)
 const OBJ := {
 	"arbre": {"solid": 1, "hp": 3, "drop": [["bois", 2, 3]], "next": "souche"},
 	"sapin": {"solid": 1, "hp": 4, "drop": [["bois", 3, 5]], "next": "souche2"},
@@ -43,9 +44,21 @@ const OBJ := {
 	"fleur": {},
 	"champi": {},
 	"navet": {"crop": 1},
-	"mur": {"solid": 1, "built": "mur"},
+	"mur": {"solid": 1, "built": "mur", "plein": 1},
+	"fenetre": {"solid": 1, "built": "fenetre"},
 	"porte": {"built": "porte", "mobSolid": 1},
-	"lit": {"solid": 1, "built": "lit"},
+	"escalier": {"built": "escalier", "mobSolid": 1, "tourne": 1},
+	"tremie": {},
+	"socle": {},
+	"toit": {"built": "toit"},
+	"table": {"solid": 1, "built": "table"},
+	"chaise": {"solid": 1, "built": "chaise", "tourne": 1},
+	"etagere": {"solid": 1, "built": "etagere", "tourne": 1},
+	"plante": {"solid": 1, "built": "plante"},
+	"lanterne": {"solid": 1, "built": "lanterne"},
+	"banniere": {"solid": 1, "built": "banniere", "tourne": 1},
+	"trophee": {"solid": 1, "built": "trophee", "tourne": 1},
+	"lit": {"solid": 1, "built": "lit", "tourne": 1},
 	"feu": {"solid": 1, "built": "feu", "light": 120},
 	"cloture": {"solid": 1, "built": "cloture"},
 	"forge": {"solid": 1, "built": "forge"},
@@ -53,23 +66,65 @@ const OBJ := {
 	"magie": {"solid": 1, "built": "magie"},
 }
 
-## Barre d'outils, dans l'ordre. cost = prix de pose, si = équipement qu'il faut posséder pour la voir, put = objet posé, ground = sol posé
+## Choix de matière ou de couleur. n = nom, c = couleurs des pièces $a, $b, $c du modèle, cost = prix si différent. 16 choix au plus, et toujours ajouter à la fin : c'est le numéro qui est sauvé.
+const TEINTES := {
+	"murs": [{"n": "Bois", "c": ["#b97a4e", "#a96d44", "#e6b680"]}, {"n": "Pierre", "c": ["#9b9db3", "#a9abc0", "#c9cbdb"], "cost": {"pierre": 2}}, {"n": "Colombage", "c": ["#8a5a42", "#f3e6cf", "#8a5a42"], "cost": {"bois": 1, "pierre": 1}},
+		{"n": "Rouge", "c": ["#a8453f", "#b9514a", "#f3e6cf"]}, {"n": "Bleu", "c": ["#4f7fa8", "#5c8db6", "#f3e6cf"]}, {"n": "Vert", "c": ["#5f8f6a", "#6c9d77", "#f3e6cf"]}, {"n": "Jaune", "c": ["#dba544", "#e6b352", "#f3e6cf"]}],
+	"portes": [{"n": "Turquoise", "c": ["#4fa3a5"]}, {"n": "Rouge", "c": ["#c9504c"]}, {"n": "Bleu", "c": ["#4a74b0"]}, {"n": "Vert", "c": ["#5c9a5f"]}, {"n": "Jaune", "c": ["#e8b548"]}, {"n": "Violet", "c": ["#8a63c9"]}],
+	"sols": [{"n": "Bois", "c": ["#d9a873", "#b98454"]}, {"n": "Pierre", "c": ["#a9abc0", "#8c8ea6"], "cost": {"pierre": 1}}, {"n": "Bois sombre", "c": ["#8f6146", "#6f4936"]}, {"n": "Bois clair", "c": ["#efdcbc", "#d3ba92"]}],
+	"toits": [{"n": "Chaume", "c": ["#e0bd6a"]}, {"n": "Gazon", "c": ["#7fb45a"]}, {"n": "Tuile", "c": ["#cf6a4c"], "cost": {"pierre": 1}}, {"n": "Ardoise", "c": ["#66749a"], "cost": {"pierre": 1}}],
+	"tissus": [{"n": "Rouge", "c": ["#d9576a", "#ffd9b8"]}, {"n": "Bleu", "c": ["#4b8fc0", "#e3f1ff"]}, {"n": "Vert", "c": ["#5a9f72", "#eaf5d2"]}, {"n": "Jaune", "c": ["#eab04a", "#fff3cf"]}, {"n": "Violet", "c": ["#8b6cc7", "#eadfff"]}, {"n": "Crème", "c": ["#f2e4cb", "#c98f6a"]}],
+	"trophees": [{"n": "Korrigan", "c": ["#b5484f"], "cost": {"bois": 2, "poudre": 4}}, {"n": "Kobold", "c": ["#8fa8c9"], "cost": {"bois": 2, "corne": 1}}, {"n": "Sanglier", "c": ["#9a6a74"], "cost": {"bois": 2, "defense": 1}}],
+}
+## Pièces posées sur un bord de case (voir Monde.arete) : elles se remplacent l'une l'autre sans rien démonter
+const PAROIS := ["mur", "fenetre", "porte"]
+const RAYONS := {"maison": "Maison", "deco": "Décoration", "atelier": "Ateliers et jardin"}
+const ETAGES := 2   ## étages au-dessus du rez-de-chaussée ; un toit peut encore se poser au-dessus
+const PIECE_MAX := 200   ## cases d'une pièce fermée ; au-delà, ce n'est plus une maison
+## Formes de toit, dans l'ordre du numéro sauvé ; la dernière l'enlève
+const FORMES_TOIT := ["Quatre pans", "Deux pans", "Deux pans, tourné", "Toit plat", "Sans toit"]
+
+## Outils, dans l'ordre. cost = prix de pose, si = équipement qu'il faut posséder pour la voir, put = objet posé, ground = sol posé
+## cat = rangé dans le menu Bâtir (la barre ne montre que les derniers choisis), teintes = choix de matière, d = aide
 const TOOLS := [
 	{"id": "epee", "n": "Épée"},
 	{"id": "baton", "n": "Bâton", "si": "baton"},
 	{"id": "houe", "n": "Houe"},
 	{"id": "graine", "n": "Semer", "cost": {"graine": 1}, "put": "navet"},
-	{"id": "mur", "n": "Mur", "cost": {"bois": 2}, "put": "mur"},
-	{"id": "sol", "n": "Plancher", "cost": {"bois": 1}, "ground": 4},
-	{"id": "porte", "n": "Porte", "cost": {"bois": 3}, "put": "porte"},
-	{"id": "lit", "n": "Lit", "cost": {"bois": 6}, "put": "lit"},
-	{"id": "feu", "n": "Feu", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
-	{"id": "cloture", "n": "Clôture", "cost": {"bois": 1}, "put": "cloture"},
-	{"id": "forge", "n": "Forge", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
-	{"id": "armurerie", "n": "Armurerie", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
-	{"id": "magie", "n": "Magie", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
+	{"id": "batir", "n": "Bâtir"},
 	{"id": "marteau", "n": "Démonter"},
+	{"id": "mur", "n": "Mur", "cat": "maison", "cost": {"bois": 2}, "put": "mur", "teintes": "murs", "d": "Il se pose entre deux cases. Ferme les murs avec une porte : la maison se finit toute seule."},
+	{"id": "fenetre", "n": "Fenêtre", "cat": "maison", "cost": {"bois": 2}, "put": "fenetre", "teintes": "murs", "d": "Elle se pose entre deux cases, ou à la place d’un mur."},
+	{"id": "porte", "n": "Porte", "cat": "maison", "cost": {"bois": 3}, "put": "porte", "teintes": "portes", "d": "Elle se pose entre deux cases, ou à la place d’un mur."},
+	{"id": "sol", "n": "Plancher", "cat": "maison", "cost": {"bois": 1}, "ground": 1, "teintes": "sols"},
+	{"id": "escalier", "n": "Escalier", "cat": "maison", "cost": {"bois": 6}, "put": "escalier", "d": "Il monte droit devant toi, vers l’étage."},
+	{"id": "etage", "n": "Étage", "cat": "maison", "dessus": 1, "teintes": "sols", "d": "Vise une maison finie : elle gagne un étage entier, et le toit monte."},
+	{"id": "toit", "n": "Toit", "cat": "maison", "cost": {"bois": 1}, "dessus": 1, "teintes": "toits", "d": "Vise une maison finie pour changer tout son toit."},
+	{"id": "tapis", "n": "Tapis", "cat": "deco", "cost": {"graine": 2}, "teintes": "tissus", "d": "Se pose sur un plancher, même sous un meuble."},
+	{"id": "lit", "n": "Lit", "cat": "deco", "cost": {"bois": 6}, "put": "lit", "teintes": "tissus"},
+	{"id": "table", "n": "Table", "cat": "deco", "cost": {"bois": 4}, "put": "table"},
+	{"id": "chaise", "n": "Chaise", "cat": "deco", "cost": {"bois": 2}, "put": "chaise", "teintes": "tissus"},
+	{"id": "etagere", "n": "Étagère", "cat": "deco", "cost": {"bois": 5}, "put": "etagere"},
+	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
+	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
+	{"id": "banniere", "n": "Bannière", "cat": "deco", "cost": {"bois": 2, "graine": 2}, "put": "banniere", "teintes": "tissus"},
+	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
+	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
+	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture"},
+	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
+	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
+	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
 ]
+
+static func outil(id: String) -> Dictionary:
+	for o in TOOLS: if o.id == id: return o
+	return {}
+static func prix(id: String, teinte := 0) -> Dictionary:
+	var o := outil(id); var T: Array = TEINTES.get(o.get("teintes", ""), []); return T[teinte].get("cost", o.get("cost", {})) if teinte < T.size() else o.get("cost", {})
+## Modèle d'un objet posé : « mur:2 » pour un mur de la teinte 2
+static func modele(o: String, teinte: int) -> String:
+	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
+const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "banniere": "tissus", "trophee": "trophees"}
 
 ## Dégâts de chaque niveau d'épée
 const EPEES := [1, 2, 3]
@@ -148,5 +203,6 @@ const QUETES := [
 	"Les ronces du nord sont ouvertes : explore !",
 	"Ouvre le coffre d’un donjon (vois la carte)",
 	"Construis l’armurerie et la table de magie",
+	"Bâtis une vraie maison : un toit et un escalier",
 	"Prototype terminé. Ton village t’attend !",
 ]

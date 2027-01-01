@@ -12,7 +12,7 @@ var l_monde := Button.new(); var _noir := ColorRect.new()
 var defile := 0.0; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 10; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
 
 class Touche extends Control:
-	var tex: Texture2D; var trait_ := ""; var texte := ""; var coin := ""; var fond := Interface.VOILE; var choisi := false; var rond := false; var grise := false; var e := 1.0; var appui := false; var action: Callable
+	var tex: Texture2D; var trait_ := ""; var texte := ""; var coin := ""; var fond := Interface.VOILE; var choisi := false; var rond := false; var grise := false; var pastille := Color.TRANSPARENT; var e := 1.0; var appui := false; var action: Callable
 	func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; pivot_offset = size / 2
 	func _process(dt: float) -> void: e = lerpf(e, .88 if appui else 1.0, minf(1, dt * 18)); scale = Vector2.ONE * (e if appui else 2 - e if e < .99 else 1.0); pivot_offset = size / 2
 	func _draw() -> void:
@@ -21,6 +21,7 @@ class Touche extends Control:
 		draw_style_box(s, Rect2(Vector2.ZERO, size)); var c := Interface.PRUNE if choisi else Color.WHITE; var f := get_theme_default_font()
 		if tex: var k := size.x * (.66 if rond or texte else .8); draw_texture_rect(tex, Rect2((size.x - k) / 2, 1 if texte else (size.y - k) / 2, k, k), false, Color(1, 1, 1, .4 if grise else 1.0))
 		if texte: draw_string(f, Vector2(0, size.y - 8), tr(texte), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, c)
+		if pastille.a > 0: draw_circle(Vector2(11, 11), 6.5, Color.WHITE); draw_circle(Vector2(11, 11), 5, pastille)   # matière ou couleur choisie
 		if coin: draw_string(f, Vector2(0, 20 if rond else 14), coin, HORIZONTAL_ALIGNMENT_RIGHT, size.x - (12 if rond else 6), 12, Interface.PRUNE if choisi else Interface.OR)
 		for l in {"g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "e": [[4, 6, 10, 12, 4, 18], [12, 6, 18, 12, 12, 18]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
 			var P := PackedVector2Array(); for i in range(0, l.size(), 2): P.append(Vector2(l[i], l[i + 1]) * size.x / 46.0 * 1.05 + size * .225)
@@ -32,7 +33,7 @@ static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBo
 func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3"}.get(k, "i_" + k)
-	for k in ["mur", "sol", "porte", "lit", "feu", "cloture", "forge", "armurerie", "magie"]: N[k] = k
+	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.PAROIS else Donnees.modele(o.id, 0)
 	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
 	for k in Donnees.FORMES: N[k] = "i_" + k
 	img = R.icones(N); img.epee = img.epee0
@@ -73,8 +74,9 @@ func defiler(dx: float) -> void:
 func rafraichir() -> void:
 	var P: Dictionary = jeu.P
 	for i in outils.size():
-		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil and not jeu.moi.forme; var vu: bool = not o.has("si") or jeu.possede(o.si) > 0; if b.visible != vu: b.visible = vu; defiler(0)
-		var c: Dictionary = o.get("cost", {}); b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
+		var o: Dictionary = Donnees.TOOLS[i]; var b := outils[i]; b.choisi = i == jeu.outil and not jeu.moi.forme; var vu: bool = (not o.has("si") or jeu.possede(o.si) > 0) and (not o.has("cat") or o.id in P.recents or i == jeu.outil); if b.visible != vu: b.visible = vu; defiler(0)
+		var c := Donnees.prix(o.id, jeu.teinte_de(o.id)); if o.has("teintes"): b.pastille = Color(Donnees.TEINTES[o.teintes][jeu.teinte_de(o.id)].c[0])
+		b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if o.id == "graine" else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	outils[0].tex = img["epee%d" % P.epee]; b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else outils[jeu.outil].tex; b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
 	l_monde.text = tr("Monde : %s") % Codes.ecrire(jeu.w.graine)
 	if panneau.visible and jeu.actif and panneau.get_meta("sac", false): ouvrir_sac(true)
@@ -118,7 +120,7 @@ func maj(dt: float) -> void:
 func _dessiner_calque() -> void:
 	if not jeu or not jeu.actif: return
 	var f := calque.get_theme_default_font(); var R: Rendu = jeu.rendu
-	for j in jeu.autres.values(): if j.p.distance_to(jeu.moi.p) < Rendu.LOIN: _ecrire(f, R.ecran(j.p, 1.95), j.nom, Color.WHITE, 14)
+	for j in jeu.autres.values(): if Monde.au_sol(j.p).distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(j.p, 1.95), j.nom, Color.WHITE, 14)
 	for m in jeu.betes: if m.hp < m.maxi and not m.def().has("boss") and m.p.distance_to(jeu.moi.p) < Rendu.LOIN: var p := R.ecran(m.p, 1.7); calque.draw_rect(Rect2(p - Vector2(19, 4), Vector2(38, 7)), PRUNE); calque.draw_rect(Rect2(p - Vector2(17, 2), Vector2(34.0 * maxi(0, m.hp) / m.maxi, 3)), ROSE)
 	for a in textes: _ecrire(f, R.ecran(a.p, a.h), a.s, Color(a.c, minf(1, a.v * 2.5)), 15)
 func _ecrire(f: Font, p: Vector2, s: String, c: Color, t: int) -> void: p -= Vector2(100, 0); calque.draw_string_outline(f, p, s, 1, 200, t, 6, Color(PRUNE, c.a)); calque.draw_string(f, p, s, 1, 200, t, c)
@@ -194,6 +196,37 @@ func ouvrir_etabli(k: String) -> void:
 		b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
+## Menu Bâtir : toutes les pièces, rangées par rayon
+func ouvrir_batir() -> void:
+	var v := _panneau("batir"); _texte(v, "Bâtir", 20); _texte(v, "Choisis une pièce : elle se range dans la barre du bas. Retouche-la pour changer sa couleur.", 13, Color(1, 1, 1, .7))
+	for r in Donnees.RAYONS:
+		_texte(v, Donnees.RAYONS[r], 16, OR); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); v.add_child(g)
+		for o in Donnees.TOOLS:
+			if o.get("cat") != r: continue
+			var b := _bouton(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), true); b.name = "b_" + o.id; b.icon = img[o.id]; b.expand_icon = false; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_theme_constant_override("icon_max_width", 48); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 104)
+			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color(1, 1, 1, .12 if jeu.peut(Donnees.prix(o.id, jeu.teinte_de(o.id))) else .05), 14, 4))
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
+	_bouton(v, "Fermer", func(): panneau.visible = false)
+func _prix(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d %s" % [c[a], tr(Donnees.ITEMS[a]).to_lower()]))
+func _prix_de(id: String, te: int) -> String: return tr("prix de ses murs") if id == "etage" else _prix(Donnees.prix(id, te)) + (tr(" par case") if id == "toit" else "")
+## Matières ou couleurs d'une pièce
+func ouvrir_teintes(id: String) -> void:
+	var o := Donnees.outil(id); var v := _panneau("batir"); _texte(v, o.n, 20); if o.has("d"): _texte(v, o.d, 13, Color(1, 1, 1, .7))
+	var T: Array = Donnees.TEINTES[o.teintes]; var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
+	for i in T.size():
+		var b := _bouton(g, "%s%s\n%s" % [tr(T[i].n), " ✓" if i == jeu.teinte_de(id) else "", _prix_de(id, i)], jeu.choisir_piece.bind(id, i)); b.name = "t_%d" % i; b.custom_minimum_size = Vector2(142, 62); b.add_theme_font_size_override("font_size", 14); var c: Array = T[i].c
+		for k in ["normal", "hover", "pressed"]: var s := _boite(Color(c[0]), 14); s.border_color = Color(c[-1]) if c.size() > 1 else Color.WHITE; s.set_border_width_all(4); b.add_theme_stylebox_override(k, s)
+		var clair := Color(c[0]).get_luminance() > .5
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, PRUNE if clair else Color.WHITE)
+	if id == "toit":   # la forme vaut pour toute la maison visée
+		_texte(v, "Forme", 16, OR); var q := GridContainer.new(); q.columns = 2; q.add_theme_constant_override("h_separation", 8); q.add_theme_constant_override("v_separation", 8); v.add_child(q)
+		for i in Donnees.FORMES_TOIT.size(): var b := _bouton(q, tr(Donnees.FORMES_TOIT[i]) + (" ✓" if i == jeu.forme_toit() else ""), func(): jeu.P.teintes.forme = i; jeu.choisir_piece("toit"), true); b.name = "f_%d" % i; b.custom_minimum_size = Vector2(142, 48); b.add_theme_font_size_override("font_size", 14)
+	_bouton(v, "Toutes les pièces", ouvrir_batir, true); _bouton(v, "Fermer", func(): panneau.visible = false)
+## Fait défiler la barre pour montrer l'outil
+func montrer_outil(i: int) -> void:
+	defiler(0); var x := outils[i].position.x; var d := marge.position.x + 12; var f := marge.end.x - 72
+	defiler(f - x if x > f else d - x if x < d else 0.0)
 ## Menu du bouton retour du téléphone ; un deuxième appui sur retour quitte
 func ouvrir_menu() -> void:
 	var v := _panneau("menu"); _texte(v, "Menu", 20); _bouton(v, "Reprendre", func(): panneau.visible = false)
