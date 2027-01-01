@@ -67,11 +67,11 @@ func solo() -> void:
 	J.sauver(); var h1 := w().exporter().hash(); var q1: int = J.P.q; var p1: Vector2 = J.moi.p; ok("nouveau monde", J.changer_monde(77) and w().graine == 77 and J.P.q == 0); ok("ancien monde retrouvé", J.changer_monde(4242) and w().exporter().hash() == h1 and J.P.q == q1 and J.moi.p == p1)
 	J._lire(); ok("relu après changement", w().graine == 4242)
 	var v1 := Monde.importer({"v": 1, "graine": 9, "t": 50.0, "boss1": true, "modifs": {Vector2i(38, 52): [4, "lit", 0.0], Vector2i(60, 5): [0, "", 0.0]}}); ok("village de la 0.2 repris", v1.boss1 and v1.modifs.size() == 1 and v1.objet(Monde.case_de(v1.depart) + Vector2i(2, 2)) == "lit")
-	J.ui.ouvrir_carte(); await att(.5); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
+	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
-	for f in ["jeu", "interface", "reseau"]:
+	for f in ["jeu", "interface", "reseau", "carte"]:
 		for l in FileAccess.get_file_as_string("res://code/%s.gd" % f).split("\n"):
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
@@ -89,6 +89,25 @@ func heros() -> void:
 	J.choisir(0); ok("outil : reprend sa forme", J.moi.forme == ""); J._recharge = 0; await att(.1); ok("modèle humain", J.rendu._persos[J.moi.id].animal == null)
 	J.transformer(); J.moi.inv = 0; J.moi.pv = 1; J._blesser(5, Vector2.ZERO); ok("tombé : forme perdue", J.moi.forme == ""); J.moi.ko = .01; await att(.1)
 	J.P.pouvoirs = []; J.P.pouvoir = ""; J.P.inv.defense = 1; J.sauver(); J._lire(); ok("ancienne partie : pouvoir rendu", J.P.pouvoirs == ["sanglier"]); J.ui.ouvrir_sac(); await att(.1); J.ui.panneau.visible = false
+## Carte : zone, monde, un doigt, deux doigts
+func carte() -> void:
+	J.moi.p = w().depart; J.ui.ouvrir_carte(); await att(1); var c: Carte = J.ui.panneau.find_child("carte", true, false); var vu := w()._blocs.size(); var m := c.get_global_rect().get_center(); var d := Vector2(50, 0)
+	ok("carte : zone autour du joueur", c.k == Carte.ZONE and c.mil.distance_to(J.moi.p) < 1 and not c._manque and c._ile_y == 128)
+	var juste := true; for i in 200: var q := Vector2i(c.mil) + Vector2i(randi() % 100 - 50, randi() % 100 - 50); var coul := c._im.get_pixel(posmod(q.x, 256), posmod(q.y, 256)); if coul.a < 1 or (w().sol(q) == 1) != coul.is_equal_approx(Color(Carte.TEINTES[0].to_html())): juste = false
+	ok("carte : détail fidèle au monde", juste)
+	var p0 := c.mil; doigt(0, m, true); glisse(0, m + d); var tenu := c.vers() * p0; ok("carte : un doigt déplace", tenu.distance_to(c.size / 2 + d) < 1); doigt(0, m, false)
+	var p1 := c.mil; doigt(0, m - d, true); doigt(1, m + d, true); glisse(0, m - d * 2); glisse(1, m + d * 2); ok("carte : deux doigts zooment sur place", is_equal_approx(c.k, Carte.ZONE * 2) and c.mil.distance_to(p1) < .1); doigt(0, m, false); doigt(1, m, false)
+	glisse(0, m); ok("carte : doigts levés", c._doigts.is_empty() and c.mil.distance_to(p1) < .1)
+	c.voir_monde(); await att(.6); ok("carte : monde entier", is_equal_approx(c.k, Carte.LOIN) and c.mil.distance_to(Vector2(512, 512)) < 1); for i in 9: c.zoomer(1.6); await att(.4)
+	ok("carte : zoom limité", is_equal_approx(c.k, Carte.PRES)); c.voir_zone(); await att(.6); ok("carte : retour à la zone", is_equal_approx(c.k, Carte.ZONE) and c.mil.distance_to(J.moi.p) < 1)
+	var b := Monde.case_de(J.moi.p) + Vector2i(3, 3); var av := w().modifs.duplicate(true); var s0 := w().sol(b); var o0 := w().brut(b); w().poser(b, 4, "mur"); await att(.1); ok("carte : mur posé visible", c._im.get_pixel(b.x % 256, b.y % 256).is_equal_approx(Carte.OBJETS.mur)); w().poser(b, s0, o0); w().modifs = av
+## Captures de la carte, debout puis couché
+func photos_carte() -> void:
+	J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(3, 4); await att(.5)
+	for x in 5: for y in 4: w().poser(V(x - 6, y - 4), 4, "mur" if x in [0, 4] or y in [0, 3] else "", 0)
+	for x in 5: for y in 2: w().poser(V(3 + x, y), 2, "navet", w().t)
+	J.ui.f_dire.visible = false; J.ui.ouvrir_carte(); await photo("c_zone"); var c: Carte = J.ui.panneau.find_child("carte", true, false); c.zoomer(3); await att(.5); await photo("c_pres"); c.voir_monde(); await att(1); await photo("c_monde")
+	root.size = Vector2i(1600, 720); await att(.3); await photo("c_couche")
 ## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
 func retour() -> void:
 	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

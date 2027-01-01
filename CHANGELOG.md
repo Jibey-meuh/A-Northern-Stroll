@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.5.1 (2027-01-01)
+
+- The map now zooms: pinch with two fingers or use + and −, and drag with one finger. / La carte zoome : pince-la à deux doigts ou utilise + et −, et déplace-la avec un doigt.
+- Two views: "My area" shows every tree, path, house and field around you, "The world" shows the whole island. / Deux vues : « Ma zone » montre chaque arbre, chemin, maison et champ autour de toi, « Le monde » montre l'île entière.
+- With the phone held sideways, the map sits beside its buttons. / Téléphone couché, la carte se place à côté de ses boutons.
+
 ## 0.5.0 (2027-01-01)
 
 - Three workbenches to build: the forge (weapons and tools), the armoury (armour and equipment) and the magic table. Tap one to craft. / Trois établis à construire : la forge (armes et outils), l'armurerie (armures et équipements) et la table de magie. Touche-les pour fabriquer.

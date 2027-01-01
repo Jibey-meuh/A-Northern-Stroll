@@ -8,7 +8,7 @@ var hud := Control.new(); var barre := Control.new(); var calque := Control.new(
 var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
 var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(); var f_dire := PanelContainer.new(); var coeurs := Control.new(); var res := Control.new(); var boss := Control.new()
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
-var l_monde := Button.new(); var _carte_tex: ImageTexture; var _carte_g := -1; var _noir := ColorRect.new()
+var l_monde := Button.new(); var _noir := ColorRect.new()
 var defile := 0.0; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 10; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
 
 class Touche extends Control:
@@ -221,32 +221,14 @@ func ouvrir_mondes() -> void:
 	for g in jeu.mondes(): _bouton(v, Codes.ecrire(g) + (" ✓" if g == jeu.w.graine else ""), aller.bind(g), true)
 	_bouton(v, "Retour", fermer_mondes)
 
-# ---------- carte ----------
-const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66")]
-## Un point pour 8 cases, dessiné ligne par ligne pour ne pas figer les vieux téléphones
-func _peindre(w: Monde) -> void:
-	if _carte_g == w.graine: return
-	_carte_g = w.graine; var n := Monde.TAILLE / 8; var im := Image.create(n, n, false, Image.FORMAT_RGB8); im.fill(TEINTES[0]); _carte_tex = ImageTexture.create_from_image(im); var tex := _carte_tex
-	for y in n:
-		for x in n: var c := Vector2i(x * 8 + 4, y * 8 + 4); if w.terre(c): im.set_pixel(x, y, TEINTES[2 if c.y < w.front(c.x) else 1])
-		if y % 4 == 3: tex.update(im); await get_tree().process_frame; if _carte_g != w.graine: return
+# ---------- carte (voir carte.gd) ----------
 func ouvrir_carte() -> void:
-	var v := _panneau("carte"); var w: Monde = jeu.w; _peindre(w); _texte(v, "Carte", 20); var c := Control.new(); c.custom_minimum_size = Vector2(292, 292); c.clip_contents = true; v.add_child(c)
-	# la carte tourne avec la vue : le haut de la carte est le haut de l'écran
-	c.draw.connect(func():
-		var m := Vector2(146, 146); var k := 284.0 / Monde.TAILLE; var lacet: float = jeu.rendu.lacet; var T := Transform2D(lacet, m) * Transform2D(0, Vector2(k, k), 0, Vector2(-512, -512) * k); var f := c.get_theme_default_font()
-		c.draw_rect(Rect2(0, 0, 292, 292), TEINTES[0]); c.draw_set_transform_matrix(T); c.draw_texture_rect(_carte_tex, Rect2(0, 0, Monde.TAILLE, Monde.TAILLE), false)
-		for r in w.routes: c.draw_polyline(r, Color("e3c68e"), 7)
-		if not w.boss1:
-			var L := PackedVector2Array()
-			for x in range(0, Monde.TAILLE, 16): if w.terre(Vector2i(x, w.front(x))): L.append(Vector2(x, w.front(x)))
-			if L.size() > 1: c.draw_polyline(L, Color("6b4f86"), 7)
-		c.draw_set_transform_matrix(Transform2D.IDENTITY)
-		var point := func(p: Vector2, s: String, col: Color, r: float): c.draw_circle(T * p, r + 2, PRUNE); c.draw_circle(T * p, r, col); c.draw_string(f, T * p + Vector2(-10, 4.5), s, HORIZONTAL_ALIGNMENT_CENTER, 20, 12, PRUNE)
-		for i in w.entrees.size(): point.call(Vector2(w.entrees[i]), str(i + 1), Color("c9b6ff"), 8.0)
-		point.call(Vector2(w.autel), "!", ROSE, 8.0); point.call(w.depart, "", OR, 7.0)
-		for j in jeu.autres.values() + [jeu.moi]:
-			var p: Vector2 = j.p; if Monde.sous_terre(p): p = Vector2(w.entrees[Monde.num_donjon(p)])
-			point.call(p, "", Color(Modeles.COULEURS[clampi(j.c, 0, 5)]), 4.0); c.draw_arc(T * p, 7, 0, TAU, 20, Color.WHITE, 2, true))
-	var l := Timer.new(); l.wait_time = .25; l.autostart = true; l.timeout.connect(c.queue_redraw); c.add_child(l)
-	_texte(v, "Jaune : village. Rose : autel. Violet : donjons. Cercle blanc : toi et tes copains.", 13); _texte(v, tr("Code de ce monde : %s") % Codes.ecrire(w.graine), 14, OR); _bouton(v, "Fermer", func(): panneau.visible = false)
+	var v := _panneau("carte"); var g := BoxContainer.new(); g.add_theme_constant_override("separation", 9); v.add_child(g); var c := Carte.new(jeu); c.name = "carte"; g.add_child(c)
+	var d := VBoxContainer.new(); d.custom_minimum_size.x = 250; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_theme_constant_override("separation", 9); g.add_child(d)
+	var sens := func(): g.vertical = get_viewport().get_visible_rect().size.x < 620   # téléphone couché : la carte à gauche, le reste à droite
+	sens.call(); c.resized.connect(sens); get_viewport().size_changed.connect(c.emit_signal.bind("resized"))
+	for a in [["-", 1 / 1.6, 8], ["+", 1.6, Carte.COTE - 52]]:
+		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
+	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
