@@ -6,12 +6,14 @@ const SONS := {
 	"vent": ["s", 420, 180, .1, .12, .8], "terre": ["t", 130, 70, .13, .5, .6], "pose": ["t", 260, 360, .1, .4, .1], "cueille": ["s", 520, 1040, .14, .35, 0],
 	"ploc": ["s", 700, 1250, .07, .25, 0], "pouf": ["t", 620, 130, .22, .35, .3], "aie": ["c", 260, 110, .17, .2, 0], "quete": ["s", 660, 990, .28, .35, 0],
 	"boss": ["d", 90, 45, 1.1, .5, .2], "victoire": ["t", 440, 1320, .6, .4, 0], "tonnerre": ["d", 70, 28, 1.6, .5, .7], "feuilles": ["s", 300, 200, .22, .2, 1],
-	"pas": ["t", 110, 70, .05, .16, .7], "pas_bois": ["t", 190, 120, .05, .2, .2], "clic": ["s", 880, 1180, .05, .2, 0], "babil": ["t", 420, 470, .055, .2, 0],
+	"pas": ["t", 110, 70, .05, .05, .7], "pas_bois": ["t", 190, 120, .05, .065, .2], "clic": ["s", 880, 1180, .05, .2, 0], "babil": ["t", 420, 470, .055, .2, 0],
 	"oiseau": ["s", 2300, 3100, .09, .07, 0], "grillon": ["c", 4100, 4150, .035, .025, 0], "goutte": ["s", 900, 1700, .05, .08, 0],
 }
+## Sons réglés par le volume « Ambiance » (avec la pluie) ; tous les autres suivent « Bruitages »
+const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre"]
 const HZ := 22050
 var _flux := {}; var _voix: Array[AudioStreamPlayer] = []; var _n := 0; var _pluie := AudioStreamPlayer.new()
-var _chant := 2.0; var muet := false
+var _chant := 2.0; var muet := false; var vol_ambiance := 1.0; var vol_bruits := 1.0   # volumes de 0 à 1
 
 func _ready() -> void:
 	for k in SONS: _flux[k] = _fabriquer(SONS[k])
@@ -37,15 +39,16 @@ func _fabriquer(r: Array) -> AudioStreamWAV:
 
 ## loin = distance en cases, pour adoucir les bruits éloignés
 func jouer(k: String, hauteur := 1.0, loin := 0.0) -> void:
-	if muet or loin > 16: return
+	var vol := vol_ambiance if k in AMBIANCE else vol_bruits
+	if muet or vol <= 0 or loin > 16: return
 	var v := _voix[_n]; _n = (_n + 1) % _voix.size()
-	v.stream = _flux[k]; v.pitch_scale = hauteur * randf_range(.93, 1.08); v.volume_db = -loin * 1.3; v.play()
+	v.stream = _flux[k]; v.pitch_scale = hauteur * randf_range(.93, 1.08); v.volume_db = linear_to_db(vol) - loin * 1.3; v.play()
 
 ## Ambiance : pluie, oiseaux le jour, grillons la nuit
 func ambiance(c: Dictionary, dt: float) -> void:
-	if muet: _pluie.stop(); return
+	if muet or vol_ambiance <= 0: _pluie.stop(); return
 	if c.pluie > .03 and not _pluie.playing: _pluie.play()
-	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * .5))
+	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * .5 * vol_ambiance))
 	_chant -= dt
 	if _chant > 0 or c.pluie > .2: return
 	if c.nuit > .6:

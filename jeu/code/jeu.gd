@@ -2,10 +2,11 @@ class_name Jeu extends Node
 ## LE JEU : joueur, actions, commandes tactiles, coopération, sauvegarde. Rendu dans rendu.gd, contenu dans donnees.gd.
 
 const FICHIER := "user://northern_stroll.save"
+const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "fr": false, "image": 3}
-var moi := {"id": 1, "p": Monde.DEPART, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0}
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3}
+var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0}
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
 var _recharge := 0.0; var _coups := {}; var _stick := -1; var _bouge := false; var _agir := -1; var _barre := -1; var _barre_dx := 0.0; var _barre_t: Interface.Touche; var _tenus := {}
 var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO
@@ -20,20 +21,41 @@ func _lire() -> void:
 	var d = null; for f in [FICHIER, FICHIER + ".avant"]: if d == null and FileAccess.file_exists(f): var x := FileAccess.open(f, FileAccess.READ); d = x.get_var() if x else null; if not d is Dictionary: d = null
 	if d: for k in P: if d.get("joueur", {}).has(k) and (P[k] == null or typeof(d.joueur[k]) == typeof(P[k])): P[k] = d.joueur[k]
 	w = Monde.importer(d.get("monde")) if d else null
-	if not w: w = Monde.new(randi_range(1, 16777215))
+	if not w: w = Monde.new(randi() % Codes.NB)
+	elif d.monde.get("v") == 1 and P.lit is Vector2: P.lit += w.depart - Monde.centre(Monde.VIEUX_DEPART)   # le village a déménagé sur la grande île
+	_placer(d.get("p") if d else null)
+## Remet le joueur où il était, sinon au village
+func _placer(p) -> void: moi.p = p if p is Vector2 and w.libre(p, .25) else w.depart
+## Le monde du joueur, avec ce qui n'appartient qu'à ce monde : objectifs, lit, position
+func _carnet() -> Dictionary: var m := w.exporter(); m.merge({"q": P.q, "n": P.n, "lit": P.lit, "p": moi.p}); return m
+## Passe à un autre monde. Le monde quitté est gardé : reprendre son code le rouvre tel quel. Le sac et l'épée suivent le joueur.
+func changer_monde(g: int) -> bool:
+	if g == w.graine: return true
+	if w.modifs or P.q > 0:   # un monde où rien n'a encore été fait n'encombre pas la liste
+		DirAccess.make_dir_recursive_absolute(MONDES); var x := FileAccess.open(MONDES + str(w.graine), FileAccess.WRITE); if not x: return false
+		x.store_var(_carnet()); var faute := x.get_error(); x.close(); if faute != OK: return false
+	var d = null; var f := MONDES + str(g)
+	if FileAccess.file_exists(f): var y := FileAccess.open(f, FileAccess.READ); d = y.get_var() if y else null; if not Monde.importer(d): return false
+	w = Monde.importer(d) if d else Monde.new(g); if not d: d = {}
+	P.q = clampi(d.get("q", 0), 0, Donnees.QUETES.size() - 1); P.n = d.get("n", {}); P.lit = d.get("lit"); betes.clear(); _coups.clear(); _placer(d.get("p")); rendu.charger(w); _mien = _carnet(); _ecrire(); return true
+func mondes() -> Array:
+	var L := [w.graine]; for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
+	return L
 func sauver() -> void:
 	if not actif: return
-	if reseau.hote(): _mien = w.exporter()
+	if reseau.hote(): _mien = _carnet()
+	_ecrire()
+func _ecrire() -> void:
 	var x := FileAccess.open(FICHIER + ".tmp", FileAccess.WRITE); if not x: return
-	x.store_var({"joueur": P, "monde": _mien}); x.close(); var d := DirAccess.open("user://"); if FileAccess.file_exists(FICHIER): d.rename(FICHIER, FICHIER + ".avant")
+	x.store_var({"joueur": P, "monde": _mien, "p": _mien.get("p")}); x.close(); var d := DirAccess.open("user://"); if FileAccess.file_exists(FICHIER): d.rename(FICHIER, FICHIER + ".avant")
 	d.rename(FICHIER + ".tmp", FICHIER)
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_WM_CLOSE_REQUEST: sauver(); if n == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if ui.panneau.visible: ui.panneau.visible = false
+		if ui.panneau.visible: ui.panneau.visible = false; if not actif: ui.fermer_mondes()
 		elif actif: ui.ouvrir_sac()
 		else: get_tree().quit()
-func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; Langue.choisir(P.fr); _qualite()
+func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite()
 func _qualite() -> void:
 	P.image = clampi(P.image, 0, 3); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_2X if P.image == 3 else Viewport.MSAA_DISABLED; v.scaling_3d_scale = [.55, .7, .85, 1.0][P.image]; rendu.ciel.soleil.shadow_enabled = P.image > 0
 func changer_image() -> void: P.image = (P.image + 1) % 4; _reglages(); ui.rafraichir()
@@ -46,6 +68,8 @@ func _surveiller(dt: float) -> void:
 func changer_langue() -> void: P.fr = not P.fr; son.jouer("clic"); _reglages(); ui.rafraichir(); for b in ui.touches: b.queue_redraw()
 func changer_eco() -> void: P.eco = not P.eco; _reglages(); ui.rafraichir()
 func changer_son() -> void: P.muet = not P.muet; _reglages(); ui.rafraichir()
+## Volume « ambiance » ou « bruits », de 0 à 5 ; un petit son fait entendre le résultat
+func changer_volume(cle: String, de: int) -> void: P.muet = false; P[cle] = clampi(P[cle] + de, 0, 5); _reglages(); son.jouer("oiseau" if cle == "ambiance" else "pose")
 
 # ---------- sac ----------
 func peut(c: Dictionary) -> bool: return c.keys().all(func(k): return P.inv.get(k, 0) >= c[k])
@@ -78,7 +102,7 @@ func _butin(k: String, p: Vector2) -> void:
 	var M: Dictionary = Donnees.MOBS[k]; var boss := M.has("boss"); var loin: float = moi.p.distance_to(p); son.jouer("pouf", .6 if boss else 1.0, loin); rendu.poussiere("etoiles" if boss else "poussiere", p, .5); ui.flotter(tr("Vaincu !") if boss else tr("Pouf !"), p, Color("ffe08a"))
 	if loin < (60 if boss else 13): for i in M.drop.size(): gagner(M.drop[i][0], randi_range(M.drop[i][1], M.drop[i][2]), p, i)   # butin partagé
 	if boss: w.boss1 = true; rendu.tout_salir(); son.jouer("victoire"); ui.dire("Twrch Trwyth est apaisé. Au nord, les ronces s’ouvrent sur la Forêt-Noire.", 6)
-func _appeler_boss() -> void: if not betes.any(func(m): return m.def().has("boss")): betes.append(Betes.nouvelle("twrch", Monde.centre(Monde.AUTEL) + Vector2(0, 4.2), 1 + .6 * autres.size()))
+func _appeler_boss() -> void: if not betes.any(func(m): return m.def().has("boss")): betes.append(Betes.nouvelle("twrch", Monde.centre(w.autel) + Vector2(0, 4.2), 1 + .6 * autres.size()))
 func _matin() -> void: if w.est_nuit(): w.t = ceilf(w.t / Donnees.JOUR) * Donnees.JOUR + 6; betes.assign(betes.filter(func(m): return m.def().has("boss"))); rendu.tout_salir()
 
 # ---------- actions ----------
@@ -100,7 +124,7 @@ func _trancher() -> void:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var c := c0 + Vector2i(x, y); var k := w.objet(c); if k == "": continue
-			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune"]): continue
+			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "entree", "sortie", "coffre"]): continue
 			var d := Monde.centre(c).distance_to(f); if d < bd: bd = d; best = c
 	if best == null: son.jouer("vent"); return
 	if _utiliser(best): return
@@ -138,10 +162,24 @@ func _utiliser(c: Vector2i) -> bool:
 				payer({"navet": 3}); compter("autel"); ui.rafraichir(); son.jouer("boss"); ui.dire("La terre tremble… Twrch Trwyth arrive ! Esquive sa charge sur le côté.", 4)
 				if reseau.hote(): _appeler_boss()
 				else: reseau.envoyer("appel", 0, 1)
+		"entree":
+			var i := w.entrees.find(c); if i < 0: return false
+			compter("donjon"); _voyager(w.plan(i).depart); ui.dire(tr("%s. Trouve le coffre, puis reviens par la porte claire.") % tr(w.lieu(moi.p)), 3.5)
+		"sortie": _voyager(Monde.centre(w.entrees[Monde.num_donjon(moi.p)]) + Vector2(0, 1.4))
+		"coffre":
+			if betes.any(func(m): return m.p.distance_to(Monde.centre(c)) < 7): ui.dire("Des monstres gardent le coffre : chasse-les d’abord.", 2.5)
+			else: reseau.envoyer("coffre", c); _coffre(c); poser(c, 5, "coffre_ouvert", w.t)
 		"rune": compter("rune"); son.jouer("quete"); ui.dire("La pierre murmure : « Le Roi des Aulnes t’attend dans une prochaine version. »", 5)
 		_: return false
 	return true
+## Le contenu du coffre va à tous les copains proches
+func _coffre(c: Vector2i) -> void:
+	var p := Monde.centre(c); if moi.p.distance_to(p) > 13: return
+	compter("coffre"); son.jouer("victoire"); rendu.poussiere("etoiles", p, .8); ui.dire("Un trésor ! Le coffre se remplira de nouveau dans quelques jours.", 3); var L: Array = Donnees.COFFRES[w.biome(p)]
+	for i in L.size(): gagner(L[i][0], randi_range(L[i][1], L[i][2]), p, i)
+func _voyager(p: Vector2) -> void: moi.p = p; moi.a = 0.0; moi.rec = Vector2.ZERO; _frole = Monde.case_de(p); son.jouer("pouf", .7); ui.fondu()
 func construire(c: Vector2i) -> void:
+	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
 	var O: Dictionary = Donnees.TOOLS[outil]; var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c)
 	if p.distance_to(moi.p) > 3.5: ui.dire("Trop loin.", 1.2); return
 	if O.id == "marteau":
@@ -153,7 +191,7 @@ func construire(c: Vector2i) -> void:
 		else: return
 		son.jouer("craque"); rendu.poussiere("copeaux", p); return
 	if s == 1: ui.dire("Pas dans l’eau !", 1.4); return
-	var libre := k in ["", "tonte", "gravats", "souche", "souche2", "herbe"]; var champ: bool = k == "navet"
+	var libre := k in ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi"]; var champ: bool = k == "navet"
 	if O.id in ["houe", "graine"] and champ: _utiliser(c); return
 	if O.id == "houe":
 		if not libre or s == 4: ui.dire("Impossible de labourer ici.", 1.4); return
@@ -226,13 +264,14 @@ func heberger(nom: String, v: String) -> void:
 	nom_village = v; entrer(nom); ui.dire("Village ouvert ! Tes copains, sur le même Wi-Fi, touchent Rejoindre avec ce nom.", 5)
 func rejoindre(nom: String, v: String) -> void:
 	if v.strip_edges().length() < 3: ui.etat("Écris le nom du village à rejoindre."); return
-	P.nom = nom; _mien = w.exporter(); _attend = reseau.rejoindre(v); nom_village = v; ui.etat("Recherche du village…" if _attend else "Recherche impossible sur ce réseau.")
+	P.nom = nom; _mien = _carnet(); _attend = reseau.rejoindre(v); nom_village = v; ui.etat("Recherche du village…" if _attend else "Recherche impossible sur ce réseau.")
 func _coupe(raison: String) -> void:
 	if actif: sortir()
 	_attend = false; ui.etat(raison)
 func sortir() -> void:
 	var invite := not reseau.hote(); sauver(); reseau.quitter(); autres.clear(); betes.clear(); actif = false; ui.panneau.visible = false; ui.hud.visible = false; ui.accueil.visible = true; _stick = -1; _agir = -1; moi.id = 1; moi.ko = 0.0
-	if invite and _mien: w = Monde.importer(_mien); rendu.charger(w); moi.p = Monde.DEPART
+	if invite and _mien: w = Monde.importer(_mien); rendu.charger(w); _placer(_mien.get("p"))
+	ui.rafraichir()
 func _recu(sujet: String, d: Variant, de: int) -> void:
 	match sujet:   # tout ce qui vient du réseau est vérifié avant usage
 		"bonjour":
@@ -243,8 +282,9 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 		"monde":
 			if de != 1 or not d is PackedByteArray: return
 			var b: PackedByteArray = d.decompress_dynamic(20_000_000, FileAccess.COMPRESSION_DEFLATE); var m := Monde.importer(bytes_to_var(b)) if b.size() > 4 else null; if not m: _coupe("Le monde reçu est abîmé. Réessaie."); return
-			w = m; betes.clear(); rendu.charger(w); moi.p = Monde.DEPART; _attend = false; entrer(P.nom); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
+			w = m; betes.clear(); rendu.charger(w); moi.p = w.depart; _attend = false; entrer(P.nom); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
 		"case": if d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1)): w.poser(d[0], d[1], d[2], float(d[3])); if actif: son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.centre(d[0]))); rendu.reagir(d[0], "rebond")
+		"coffre": if d is Vector2i and w.objet(d) == "coffre": _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
 		"frappe": if reseau.hote() and d is Array and d.size() == 3 and d[0] is int and d[1] is int and d[2] is Vector2: frapper(d[0], d[1], d[2])
 		"butin": if de == 1 and d is Array and d.size() == 2 and Donnees.MOBS.has(d[0]) and d[1] is Vector2: _butin(d[0], d[1])
@@ -286,6 +326,7 @@ func objectif_atteint(q: int) -> bool:
 		8: return n.has("autel") or w.boss1
 		9: return w.boss1
 		10: return n.has("rune")
+		11: return n.has("coffre")
 	return false
 
 # ---------- boucle ----------
@@ -294,7 +335,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, .06); _t += dt; w.t += dt; _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.epee = P.epee
 	for m in betes: m.flash -= dt
 	if moi.ko > 0:
-		moi.ko -= dt; moi.marche = false; if moi.ko <= 0: moi.ko = 0.0; moi.pv = 10; moi.inv = 2.0; moi.p = P.lit if reseau.hote() and P.lit is Vector2 else Monde.DEPART
+		moi.ko -= dt; moi.marche = false; if moi.ko <= 0: moi.ko = 0.0; moi.pv = 10; moi.inv = 2.0; moi.p = P.lit if reseau.hote() and P.lit is Vector2 else w.depart
 	elif actif: _marcher(dt)
 	if reseau.en_ligne() and actif: _synchro(dt)
 	if reseau.hote() and actif:
@@ -312,6 +353,7 @@ func _marcher(dt: float) -> void:
 	v = v.limit_length(1); moi.marche = v.length() > .12
 	if moi.marche:
 		v = v.rotated(-rendu.lacet); moi.a = atan2(v.x, v.y); moi.p = w.bouger(moi.p, v * 3.7 * dt, .25)[0]; var c := Monde.case_de(moi.p)
-		if c != _frole: _frole = c; if w.objet(c) in ["herbe", "navet"]: rendu.reagir(c, "frole", signf(v.x + .01)); son.jouer("feuilles", 1.6)
+		if c != _frole and not P.n.has("donjon") and w.entrees.any(func(e): return maxi(absi(e.x - c.x), absi(e.y - c.y)) < 4): ui.dire("Un passage sous la colline ! Frappe l’entrée pour descendre.", 2)
+		if c != _frole: _frole = c; if w.objet(c) in ["herbe", "navet"]: rendu.reagir(c, "frole", signf(v.x + .01)); son.jouer("feuilles", 1.6, 4)
 	if moi.rec != Vector2.ZERO: moi.p = w.bouger(moi.p, moi.rec * dt, .25)[0]; moi.rec *= pow(.0001, dt); if moi.rec.length() < .3: moi.rec = Vector2.ZERO
 	if _agir >= 0: agir()
