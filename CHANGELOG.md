@@ -3,6 +3,15 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.7.0 (2027-01-01)
+
+- Friendly animals now roam the island: hens, sheep, Highland cows and foxes. Stand still and they come closer; feed them their favourite food to tame them, then name them, pet them or ask them to follow you. / Des animaux gentils vivent maintenant sur l'île : poules, moutons, vaches des Highlands et renards. Reste immobile et ils s'approchent ; donne-leur leur nourriture préférée pour les apprivoiser, puis nomme-les, caresse-les ou demande-leur de te suivre.
+- Once fed, they give eggs, wool, milk or fairy dust. They also graze on tall grass by themselves. Two adults fed side by side have a baby. / Bien nourris, ils donnent des œufs, de la laine, du lait ou de la poudre de fée. Ils broutent aussi l'herbe tout seuls. Deux adultes nourris côte à côte ont un petit.
+- New gate: you walk through, animals can't. In a pen closed by fences and a gate, they give twice as much. / Nouveau portillon : tu passes, les animaux non. Dans un enclos fermé par des clôtures et un portillon, ils donnent deux fois plus.
+- A fox that follows you bites monsters. / Un renard qui te suit mord les monstres.
+- Hares and deer can be hunted for meat. Eggs and milk give hearts back, and wool makes cushions. / Lièvres et cerfs se chassent pour leur viande. Œufs et lait rendent des cœurs, et la laine fait des coussins.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.6.1 (2027-01-01)
 
 - Houses look the same but are about half as heavy to draw, to keep older phones smooth. / Les maisons gardent le même aspect mais pèsent environ deux fois moins à l'affichage, pour rester fluides sur les téléphones anciens.

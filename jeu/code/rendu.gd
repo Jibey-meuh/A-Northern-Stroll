@@ -60,7 +60,7 @@ func charger(m: Monde) -> void:
 		for v in L.values(): (v.g if v is Dictionary else v).queue_free()
 		L.clear()
 	for v in _vols: v.n.queue_free()
-	_vols.clear()
+	_vols.clear(); _allures.clear()
 	for v in _traits: v.n.queue_free()
 	_traits.clear()
 func _case_change(c: Vector2i) -> void:
@@ -138,7 +138,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			var d: Dictionary = Donnees.OBJ[o]; if d.has("regrow") or d.has("crop"): b.vivant = true
 			if Donnees.ETABLIS.has(o): b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
-			if (o == "porte" or o == "cloture") and _debout(c): r = PI / 2
+			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "souche2": "souche"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
@@ -211,7 +211,7 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 		if s != 6: _planches(b, c, s)
 		if o == "toit": toits.append(c)
 		elif o != "" and o != "tremie":
-			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else PI / 2 if o == "cloture" and _debout(c) else 0.0
+			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else PI / 2 if o in ["cloture", "portillon"] and _debout(c) else 0.0
 			_plus(L, b, Donnees.modele(o, Monde.teinte(w.date(c))), c, r, 1, 0, true)
 			if Donnees.ETABLIS.has(o): b.etablis.append([c, o])
 	if not refaire_toit: return
@@ -269,7 +269,7 @@ func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: fl
 func _close(b: Dictionary, c: Vector2i) -> bool:
 	if not b.closes.has(c): var L := w.piece(c); var v := not L.is_empty() and not w.a_porte(L) and L.all(func(x): return w.couvert(Monde.centre(x))); b.closes[c] = v; for x in L: b.closes[x] = v
 	return b.closes[c]
-func _bati(c: Vector2i) -> bool: return w.brut(c) in ["mur", "fenetre", "porte", "cloture"]
+func _bati(c: Vector2i) -> bool: return w.brut(c) in ["mur", "fenetre", "porte", "cloture", "portillon"]
 func _debout(c: Vector2i) -> bool: return (_bati(c + Vector2i.UP) or _bati(c + Vector2i.DOWN)) and not (_bati(c + Vector2i.LEFT) or _bati(c + Vector2i.RIGHT))
 
 ## Petites réactions du décor. genre : "coup" (l'arbre tremble), "rebond" (objet posé), "frole" (herbe traversée) ; retard en secondes
@@ -356,6 +356,44 @@ func _bete(m: Betes.Bete, dt: float) -> void:
 	P.m.emission_energy_multiplier = .8 if m.flash > 0 else .5 if m.k == "follet" else 0.0
 	for a in P.ailes: a.rotation.z = sin(t * 11 + m.id) * .7
 
+## Animaux gentils : un seul lot par pièce (corps, tête, pattes) et par sorte, donc le nombre d'animaux ne change presque pas le coût d'affichage
+const ALLURES := {   # tete = attache de la tête, pattes = attaches, h = hauteur de patte
+	"poule": {"tete": Vector3(0, .42, .16), "pattes": [Vector3(-.08, .16, 0), Vector3(.08, .16, 0)], "h": .14},
+	"mouton": {"tete": Vector3(0, .62, .34), "pattes": [Vector3(-.17, .26, .2), Vector3(.17, .26, .2), Vector3(-.17, .26, -.22), Vector3(.17, .26, -.22)], "h": .24},
+	"vache": {"tete": Vector3(0, .74, .46), "pattes": [Vector3(-.2, .28, .28), Vector3(.2, .28, .28), Vector3(-.2, .28, -.32), Vector3(.2, .28, -.32)], "h": .26},
+	"renard": {"tete": Vector3(0, .46, .24), "pattes": [Vector3(-.1, .2, .16), Vector3(.1, .2, .16), Vector3(-.1, .2, -.16), Vector3(.1, .2, -.16)], "h": .18},
+}
+const MAX_LOT := 40
+var _lots := {}; var _tour := 0; var _rang := []; var _allures := {}   ## sorte -> [corps, têtes, pattes] ; animal -> {a : orientation douce, n : arrivée, q : baisse de la tête, y : couché}
+func _lot_animaux(k: String) -> Array:
+	if _lots.has(k): return _lots[k]
+	var L := []
+	for i in 3:
+		var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Modeles.maillage("a_" + k + ["", "_tete", "_patte"][i]); mm.instance_count = MAX_LOT * (4 if i == 2 else 1); mm.visible_instance_count = 0
+		mi.multimesh = mm; mi.material_override = _mat_sol; mi.cast_shadow = 1 if i == 0 else 0; add_child(mi); L.append(mm)
+	_lots[k] = L; return L
+func _troupeau(p: Vector2, pas: float) -> void:
+	var dt := pas
+	var nb := {}; var vus := {}; _tour += 1; var L0 := w.animaux.filter(func(m): return Monde.au_sol(m.p).distance_to(p) < 27 and not _invisible(m.p)); var rang := L0.map(func(m): return m.id); var tout: bool = rang != _rang; _rang = rang
+	for m: Animaux.Animal in L0:
+		if nb.get(m.k, 0) >= MAX_LOT: continue
+		var i: int = nb.get(m.k, 0); nb[m.k] = i + 1; vus[m.id] = true; var n: int = 1 if m.suit or m.saut > 0 else 2 if m.s == 1 else 4; if not tout and (_tour + i) % n: continue   # tranquille, il est redessiné une image sur deux, au repos une sur quatre
+		var L := _lot_animaux(m.k); var A: Dictionary = ALLURES[m.k]
+		if not _allures.has(m.id): _allures[m.id] = {"a": m.a, "n": t, "q": 0.0, "y": 0.0}
+		var V: Dictionary = _allures[m.id]; dt = pas * n
+		V.a = lerp_angle(V.a, m.a, minf(1, dt * 9)); var dort: bool = m.s == 4; var mange: bool = m.s in [2, 3]; var ph: float = t + m.id * 1.7
+		V.q = lerpf(V.q, 1.0 if mange else .55 if dort else 0.0, minf(1, dt * 5)); V.y = lerpf(V.y, A.h * .8 if dort else 0.0, minf(1, dt * 4))
+		var va: bool = m.s == 1; var age := m.age(w.t); var g: float = (.5 + .5 * age) * minf(1, .2 + (t - V.n) * 3); var v := 13.0 if m.k != "vache" else 9.0
+		var saut: float = absf(sin(m.saut * TAU)) * .22 if m.saut > 0 else absf(sin(ph * v)) * .05 if va else 0.0; var r := 1 + sin(ph * (1.3 if dort else 2.3)) * .02
+		var G := Transform3D(Basis(Vector3.UP, V.a).scaled(Vector3.ONE * g), pos3(m.p, (saut - V.y) * g)); L[0].set_instance_transform(i, G * Transform3D(Basis(Vector3.BACK, sin(ph * v) * .05 if va else 0.0).scaled(Vector3(2 - r, r, 1)), Vector3.ZERO))
+		var hoche: float = V.q * (.75 + (sin(ph * 9) * .22 if mange else 0.0)) + (sin(ph * v) * .08 if va else 0.0); var tourne: float = 0.0 if va or mange or dort else sin(ph * .8) * .45
+		L[1].set_instance_transform(i, G * Transform3D(Basis(Vector3.UP, tourne) * Basis(Vector3.RIGHT, hoche) * Basis.from_scale(Vector3.ONE * (1.35 - .35 * age)), A.tete))
+		for j in 4:
+			var q: Vector3 = A.pattes[j % A.pattes.size()]; var b := Basis(Vector3.RIGHT, sin(ph * v + (0.0 if j in [0, 3] else PI)) * .7 if va else 0.0)
+			L[2].set_instance_transform(i * 4 + j, G * Transform3D(b, q + Vector3(0, V.y, 0)) if not dort else Transform3D(Basis.from_scale(Vector3.ZERO), G.origin))
+	for k in _lots: for i in 3: _lots[k][i].visible_instance_count = nb.get(k, 0) * (4 if i == 2 else 1)
+	for k in _allures.keys(): if not vus.has(k): _allures.erase(k)
+
 ## Un objet ramassé saute puis vole jusqu'au joueur
 func butin(k: String, de: Vector2, n: int) -> void:
 	for i in mini(n, 4):
@@ -425,7 +463,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	_joueur(moi, dt); for j in autres: if Monde.au_sol(j.p).distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
-	_feux(p, c, ici); _bestioles(p, c, dt)
+	_troupeau(p, dt); _feux(p, c, ici); _bestioles(p, c, dt)
 	return c
 func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	var loin := func(f: Vector2i) -> float: return Monde.centre(Monde.au_sol_c(f)).distance_to(p)

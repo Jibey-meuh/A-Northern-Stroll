@@ -12,7 +12,7 @@ const PAS := 8                      ## cases par point sur l'image de l'île
 const BUDGET := 5000                ## temps de peinture par image, en microsecondes
 const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66")]   ## eau, prairie, Forêt-Noire
 const SOLS := {1: Color("4fa3b8"), 2: Color("8a5f45"), 3: Color("e3c68e"), 4: Color("c98f5a")}
-const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff")}
+const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "portillon": Color("dcae78"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff")}
 
 static var _ile: Image; static var _ile_tex: ImageTexture; static var _ile_g := -1; static var _ile_y := 0   ## gardée d'une ouverture à l'autre
 var jeu: Node; var w: Monde; var k := ZONE; var mil := Vector2.ZERO   ## échelle et case au centre
@@ -99,5 +99,6 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	for i in w.entrees.size(): _point(f, T * Monde.centre(w.entrees[i]), str(i + 1), Color("c9b6ff"), 8)
 	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8); _point(f, T * w.depart, "", Interface.OR, 7)
+	if k >= DETAIL: for m in w.animaux: if m.ami(): _point(f, T * ou(m.p), "", Color.WHITE, 2)
 	for j in jeu.autres.values() + [jeu.moi]: var p := T * ou(j.p); _point(f, p, "", Color(Modeles.COULEURS[clampi(j.c, 0, 5)]), 4); draw_arc(p, 7, 0, TAU, 20, Color.WHITE, 2, true)
 func _point(f: Font, p: Vector2, s: String, c: Color, r: float) -> void: draw_circle(p, r + 2, Interface.PRUNE); draw_circle(p, r, c); if s: draw_string(f, p + Vector2(-10, 4.5), s, HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Interface.PRUNE)

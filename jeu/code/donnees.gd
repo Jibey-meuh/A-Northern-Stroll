@@ -15,9 +15,14 @@ const ITEMS := {
 	"defense": "Défense de Twrch Trwyth",
 	"potion": "Potion de soin",
 	"retour": "Pierre de retour",
+	"oeuf": "Œuf",
+	"lait": "Lait",
+	"laine": "Laine",
+	"gibier": "Gibier",
 }
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour"]
+const USAGES := ["potion", "retour", "oeuf", "lait"]
+const SOINS := {"oeuf": 3, "lait": 5}   ## demi-cœurs rendus quand on les mange
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
 ## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture, plein = occupe toute la case, tourne = regarde le joueur qui le pose
@@ -61,6 +66,8 @@ const OBJ := {
 	"lit": {"solid": 1, "built": "lit", "tourne": 1},
 	"feu": {"solid": 1, "built": "feu", "light": 120},
 	"cloture": {"solid": 1, "built": "cloture"},
+	"portillon": {"built": "portillon", "mobSolid": 1},
+	"coussin": {"built": "coussin"},
 	"forge": {"solid": 1, "built": "forge"},
 	"armurerie": {"solid": 1, "built": "armurerie"},
 	"magie": {"solid": 1, "built": "magie"},
@@ -104,6 +111,7 @@ const TOOLS := [
 	{"id": "lit", "n": "Lit", "cat": "deco", "cost": {"bois": 6}, "put": "lit", "teintes": "tissus"},
 	{"id": "table", "n": "Table", "cat": "deco", "cost": {"bois": 4}, "put": "table"},
 	{"id": "chaise", "n": "Chaise", "cat": "deco", "cost": {"bois": 2}, "put": "chaise", "teintes": "tissus"},
+	{"id": "coussin", "n": "Coussin", "cat": "deco", "cost": {"laine": 1}, "put": "coussin", "teintes": "tissus"},
 	{"id": "etagere", "n": "Étagère", "cat": "deco", "cost": {"bois": 5}, "put": "etagere"},
 	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
 	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
@@ -111,6 +119,7 @@ const TOOLS := [
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
 	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
 	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture"},
+	{"id": "portillon", "n": "Portillon", "cat": "atelier", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
 	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
@@ -124,7 +133,7 @@ static func prix(id: String, teinte := 0) -> Dictionary:
 ## Modèle d'un objet posé : « mur:2 » pour un mur de la teinte 2
 static func modele(o: String, teinte: int) -> String:
 	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
-const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "banniere": "tissus", "trophee": "trophees"}
+const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees"}
 
 ## Dégâts de chaque niveau d'épée
 const EPEES := [1, 2, 3]
@@ -155,14 +164,26 @@ const RECETTES := [
 ## Modèle tenu en main, dans l'ordre envoyé aux copains
 const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton"]
 
-## v = vitesse, r = rayon, vue = distance de détection, nuit = n'apparaît que la nuit, biome = index dans BIOMES
+## v = vitesse, r = rayon, fuit = gibier qui se sauve, vue = distance de détection, nuit = n'apparaît que la nuit, biome = index dans BIOMES
 const MOBS := {
 	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 1, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2]]},
 	"follet": {"n": "Feu follet", "hp": 3, "v": 1.81, "dmg": 1, "r": 0.25, "vue": 5.31, "biome": 0, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 2]]},
 	"kobold": {"n": "Kobold", "hp": 8, "v": 1.69, "dmg": 2, "r": 0.34, "vue": 4.69, "biome": 1, "drop": [["corne", 0, 1], ["pierre", 1, 2]]},
 	"nachtkrapp": {"n": "Nachtkrapp", "hp": 7, "v": 2.44, "dmg": 2, "r": 0.34, "vue": 5.94, "biome": 1, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 3]]},
+	"lievre": {"n": "Lièvre", "hp": 2, "v": 3.3, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 0, "fuit": 1, "drop": [["gibier", 1, 1]]},
+	"cerf": {"n": "Cerf", "hp": 6, "v": 3.1, "dmg": 0, "r": 0.4, "vue": 5.0, "biome": 1, "fuit": 1, "drop": [["gibier", 2, 3]]},
 	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 2, "r": 0.75, "vue": 28.13, "boss": 1, "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
 }
+
+## Animaux à apprivoiser. aime = nourriture, amis = repas pour l'apprivoiser, donne = [objet, min, max] une fois nourri, après « attente » secondes, poids = fréquence, groupe = combien arrivent ensemble, croc = mord les monstres quand il suit un joueur
+const ANIMAUX := {
+	"poule": {"n": "Poule", "v": 1.3, "r": .18, "biomes": [0], "poids": 3, "groupe": 2, "aime": "graine", "amis": 2, "donne": ["oeuf", 1, 2], "attente": 90.0},
+	"mouton": {"n": "Mouton", "v": 1.3, "r": .25, "biomes": [0], "poids": 3, "groupe": 2, "aime": "navet", "amis": 2, "donne": ["laine", 1, 2], "attente": 150.0},
+	"vache": {"n": "Vache des Highlands", "v": 1.1, "r": .3, "biomes": [0], "poids": 2, "groupe": 2, "aime": "navet", "amis": 3, "donne": ["lait", 1, 2], "attente": 150.0},
+	"renard": {"n": "Renard", "v": 1.9, "r": .22, "biomes": [0, 1], "poids": 1, "aime": "gibier", "amis": 2, "donne": ["poudre", 1, 1], "attente": 150.0, "croc": 1},
+}
+## Prénoms donnés au hasard ; le joueur peut les changer
+const NOMS := ["Alma", "Bruna", "Clover", "Dagny", "Elda", "Fern", "Gerda", "Hazel", "Ivar", "Juno", "Kelda", "Linnea", "Maren", "Nils", "Olaf", "Pebble", "Rowan", "Saga", "Tilda", "Una", "Viggo", "Willow", "Ylva", "Anouk", "Birk", "Edda", "Freya", "Gus", "Heather", "Iris"]
 
 ## Transformations gagnées sur les boss, une seule à la fois. boss = qui la donne, preuve = objet qui prouve la victoire dans une ancienne partie, v = vitesse, peau = dégâts en moins
 ## charge : v = vitesse, t = durée, dmg = dégâts (et coups donnés aux arbres et aux rochers), cout = endurance
@@ -204,5 +225,6 @@ const QUETES := [
 	"Ouvre le coffre d’un donjon (vois la carte)",
 	"Construis l’armurerie et la table de magie",
 	"Bâtis une vraie maison : un toit et un escalier",
+	"Apprivoise un animal : reste immobile près de lui, puis touche-le",
 	"Prototype terminé. Ton village t’attend !",
 ]

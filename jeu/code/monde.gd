@@ -29,6 +29,7 @@ var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var lampes := {}            ## Vector2i des lanternes
 var aretes := {}            ## bloc au sol -> {bord: true}, les murs posés entre deux cases
 var socles := {}            ## Vector2i -> hauteur du sol aplani
+var animaux: Array[Animaux.Animal] = []   ## sauvages et apprivoisés ; seuls ces derniers sont sauvés
 var ancien := false         ## monde d'avant les murs fins : Jeu modernise ses maisons
 var hauts := {}             ## bloc au sol -> {case: true}, ce qui existe aux étages
 var depart := Vector2.ZERO  ## centre du village
@@ -259,6 +260,17 @@ func piece(c: Vector2i) -> Array[Vector2i]:
 			vu[x] = true; L.append(x)
 		i += 1
 	return L
+## Vrai si ce point est dans un enclos dont une bête ne peut pas sortir
+func enclos(p: Vector2) -> bool:
+	var L: Array[Vector2i] = [case_de(p)]; var vu := {L[0]: true}; var i := 0
+	while i < L.size():
+		for v in COTES:
+			var x: Vector2i = L[i] + v; if vu.has(x) or cloison(L[i], v) or solide(centre(x), true): continue
+			if L.size() >= PIECE_ENCLOS: return false
+			vu[x] = true; L.append(x)
+		i += 1
+	return true
+const PIECE_ENCLOS := 150
 func a_porte(L: Array[Vector2i]) -> bool: return L.any(func(c): return COTES.any(func(v): return brut(arete(c, v)) == "porte"))
 ## Cases couvertes de la maison qui contient c, au niveau juste sous le toit, toutes pièces comprises. Vide si rien n'est couvert
 func maison(c: Vector2i) -> Array[Vector2i]:
@@ -325,7 +337,7 @@ func solide(p: Vector2, bete := false) -> bool:
 	if k == "": return false
 	var o: Dictionary = Donnees.OBJ[k]; var m := o.has("mobSolid")
 	if not o.has("solid") and not (bete and m): return false
-	if o.has("plein") or k == "ronce" or k == "portail" or m: return true
+	if o.has("plein") or (bete and k == "cloture") or k == "ronce" or k == "portail" or m: return true
 	var q := p - Vector2(c)
 	return q.x > .16 and q.x < .84 and q.y > .22 and q.y < .9   # troncs et rochers : plus étroits que la case
 func libre(p: Vector2, r: float, bete := false) -> bool:
@@ -349,11 +361,12 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "modifs": modifs}
+func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
 	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
+	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)
 	for c in s.modifs:
 		var v = s.modifs[c]
 		if not (c is Vector2i and modif_valide(v)): continue
