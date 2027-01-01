@@ -3,6 +3,13 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.8.0 (2027-01-01)
+
+- Portals: two portals of the same colour are linked. Tap one to come out of the other, along with the animals that follow you. Six colours, shown on the map. / Portails : deux portails de la même couleur sont reliés. Touche l'un pour sortir par l'autre, avec les animaux qui te suivent. Six couleurs, visibles sur la carte.
+- Kitchen: seven meals made from game, eggs, milk, turnips, mushrooms and monster parts. Each gives hearts back, then a bonus for 5 minutes: stamina, strength, speed, protection or healing. Only one bonus at a time, shown next to your hearts. / Cuisine : sept plats à base de gibier, d'œufs, de lait, de navets, de champignons et de morceaux de monstres. Chacun rend des cœurs, puis donne un bonus pendant 5 minutes : endurance, force, vitesse, protection ou soin. Un seul bonus à la fois, affiché à côté des cœurs.
+- Mushrooms can be picked and grow back. Monsters sometimes drop an ear, a tail, a wing or a flame to cook. / Les champignons se cueillent et repoussent. Les monstres laissent parfois une oreille, une queue, une aile ou une flamme à cuisiner.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.7.0 (2027-01-01)
 
 - Friendly animals now roam the island: hens, sheep, Highland cows and foxes. Stand still and they come closer; feed them their favourite food to tame them, then name them, pet them or ask them to follow you. / Des animaux gentils vivent maintenant sur l'île : poules, moutons, vaches des Highlands et renards. Reste immobile et ils s'approchent ; donne-leur leur nourriture préférée pour les apprivoiser, puis nomme-les, caresse-les ou demande-leur de te suivre.

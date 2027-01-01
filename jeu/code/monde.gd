@@ -26,6 +26,7 @@ var t := 20.0
 var boss1 := false
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
+var passages := {}          ## Vector2i -> teinte, les portails posés
 var lampes := {}            ## Vector2i des lanternes
 var aretes := {}            ## bloc au sol -> {bord: true}, les murs posés entre deux cases
 var socles := {}            ## Vector2i -> hauteur du sol aplani
@@ -216,6 +217,8 @@ func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void:
 func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	if o == "feu": feux[c] = true
 	else: feux.erase(c)
+	if o == "passage": passages[c] = teinte(d)
+	else: passages.erase(c)
 	if o == "lanterne": lampes[c] = true
 	else: lampes.erase(c)
 	if c.x >= SOCLE.x:
@@ -356,6 +359,9 @@ func bouger(p: Vector2, d: Vector2, r: float, bete := false) -> Array:
 	else: ok = false
 	return [p, ok]
 
+## Portail suivant de la même couleur, ou null s'il est seul
+func autre_passage(c: Vector2i):
+	var L := passages.keys().filter(func(x): return passages[x] == passages.get(c, -1)); L.sort(); var i := L.find(c); return L[(i + 1) % L.size()] if i >= 0 and L.size() > 1 else null
 func est_nuit() -> bool: return fmod(t, Donnees.JOUR) > Donnees.NUIT
 func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)

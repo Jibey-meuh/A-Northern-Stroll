@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "teintes": {}, "plat": "", "plat_t": 0.0}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -77,7 +77,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await etablis(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); retour()   # à garder en dernier : le jeu se ferme
 ## Maison : murs entre les cases, finition automatique, étage, escalier à pied, toit, matières, meubles, démontage
 func batir() -> void:
 	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 500, "pierre": 300, "graine": 50, "poudre": 20, "corne": 2, "defense": 1}
@@ -259,6 +259,34 @@ func animaux() -> void:
 	J.moi.pv = 4; J.P.inv.lait = 1; J.utiliser_objet("lait"); ok("lait bu", J.moi.pv == 9 and J.P.inv.lait == 0)
 	var venus := 0; for i in 400: w().animaux.clear(); venus += int(Animaux.apparaitre(w(), [J.moi.p] as Array[Vector2]).size() > 0)
 	ok("des animaux viennent au village (%d/400)" % venus, venus > 20); w().animaux.clear(); w().modifs = avant; w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J._spawn = 0; J.moi.pv = 10; J.ui.panneau.visible = false; J.ui.rafraichir()
+## Cuisine, effets des plats, champignons, portails
+func cuisine() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; outil("epee"); var inv: Dictionary = J.P.inv.duplicate(); var avant: Dictionary = w().modifs.duplicate(true); J.P.equip = {}; J.P.epee = 0
+	var o := V(-3, -3); for y in range(-2, 9): for x in range(-2, 9): w().poser(o + Vector2i(x, y), 0, "")
+	J.P.inv = {"bois": 50, "pierre": 50, "poudre": 20}; w().poser(o, 0, "champi"); pres(o); await frapper(1); ok("champignon cueilli", J.P.inv.get("champignon", 0) == 1 and w().brut(o) == "mousse"); w().t += 310; ok("il repousse", w().objet(o) == "champi"); w().poser(o, 0, "")
+	var c := o + Vector2i(2, 2); pres(c); outil("cuisine"); J.construire(c); ok("cuisine posée", w().objet(c) == "cuisine"); outil("epee"); J._recharge = 0; J.agir(); ok("cuisine ouverte", J.ui.panneau.visible and J.ui.panneau.get_meta("etabli") == "cuisine")
+	J.P.inv.merge({"navet": 9, "lait": 3, "oeuf": 5, "champignon": 5, "gibier": 2, "graine": 5, "oreille": 2, "queue": 1, "aile": 1, "flamme": 1}, true); J.ui.ouvrir_etabli("cuisine"); await process_frame
+	for p in Donnees.PLATS:
+		var b: Button = null; for x in J.ui.panneau.find_children("r_i_" + p, "Button", true, false): if not x.is_queued_for_deletion(): b = x
+		if b: b.pressed.emit()
+		await process_frame; ok("cuisiné : " + p, J.P.inv.get(p, 0) == 1)
+	var s0 := J.souffle_max(); J.moi.pv = 2; J.utiliser_objet("soupe"); ok("soupe : cœurs et souffle", J.moi.pv == 8 and J.souffle_max() == s0 + 40); J.utiliser_objet("ragout"); ok("un seul effet à la fois", J.P.plat == "ragout" and J.souffle_max() == s0 and J.bonus("force") == 1 and J.moi.pv == 10)
+	var k := Betes.nouvelle("kobold", J.devant(.8)); J.betes.append(k); J.P.xp = {}; J._recharge = 0; J.agir(); ok("frappe plus fort", k.hp == k.maxi - 2); J.betes.clear(); J.utiliser_objet("crepes"); J.moi.pv = 3; J._digerer(12.1); ok("crêpes : cœurs qui reviennent", J.moi.pv == 4); J.sauver(); var tp: float = J.P.plat_t; J.P.plat = ""; J._lire(); ok("plat sauvé", J.P.plat == "crepes" and J.P.plat_t == tp); J.rendu.charger(w()); J._digerer(400); ok("l'effet passe", J.P.plat == "" and J.bonus("vite") == 0)
+	# portails
+	J.P.teintes.passage = 1; J.P.inv.pierre = 50; J.P.inv.poudre = 30; var a := o + Vector2i(5, 2); pres(a); outil("passage"); J.construire(a); ok("portail posé", w().passages == {a: 1}); var p0: Vector2 = J.moi.p; J._utiliser(a); ok("seul : on reste", J.moi.p == p0)
+	var loin := o + Vector2i(40, 0); for i in 40: if w().sol(loin) != 0 or not w().libre(Monde.centre(loin) + Vector2(0, 1.1), .25): loin.x += 1
+	w().poser(loin, 0, "passage", 2); J._utiliser(a); ok("couleurs différentes : pas reliés", J.moi.p == p0); w().poser(loin, 0, "passage", 1); var m := Animaux.nouvel("vache", J.moi.p + Vector2(1, 0)); m.prive = 3; m.suit = 1; w().animaux.append(m); var n := Animaux.nouvel("poule", J.moi.p + Vector2(-1, 0)); n.prive = 2; w().animaux.append(n)
+	J._utiliser(a); await att(.3); ok("traversé avec la vache, pas la poule", J.moi.p.distance_to(Monde.centre(loin)) < 2 and m.p.distance_to(J.moi.p) < 2.5 and n.p.distance_to(p0) < 4); J._utiliser(loin); ok("et retour", J.moi.p.distance_to(Monde.centre(a)) < 2)
+	var copie := Monde.importer(w().exporter()); ok("portails relus", copie.passages.size() == 2); outil("marteau"); J.construire(a); ok("portail démonté", w().passages.size() == 1 and w().objet(a) == "")
+	w().animaux.clear(); w().modifs = avant; w().passages.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J._spawn = 0; outil("epee"); J.moi.pv = 10; J.ui.rafraichir()
+func photos_cuisine() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; w().t = 60; Ciel.forcee = 0; J.P.inv = {"navet": 6, "graine": 9, "gibier": 2, "lait": 2, "oeuf": 4, "champignon": 3, "bois": 20, "oreille": 2, "queue": 1, "aile": 1, "flamme": 2}; J.ui.f_dire.visible = false
+	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
+	for i in 6: w().poser(V(-4 + i * 2, -3), 0, "passage", i)
+	w().poser(V(-1, 0), 0, "cuisine"); J.P.plat = "ragout"; J.P.plat_t = 200; J.moi.p = Monde.centre(V(0, 1)); var m := Animaux.nouvel("vache", J.moi.p + Vector2(1.3, .3)); m.prive = 3; m.suit = 1; m.nom = "Bruna"; m.repas = w().t; w().animaux.append(m); J.ui.rafraichir(); await photo("k_jour"); w().t = 245; await photo("k_nuit")
+	J.changer_langue(); J.ui.ouvrir_etabli("cuisine"); await photo("k_menu"); for p in Donnees.PLATS: J.P.inv[p] = 1
+	J.ui.ouvrir_sac(true); await photo("k_sac")
 ## Images et coût d'affichage d'un troupeau
 func photos_animaux() -> void:
 	var dessin := func(n: String): print("  ", n, " : triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
