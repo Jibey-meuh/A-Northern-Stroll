@@ -354,4 +354,4 @@ func ouvrir_carte() -> void:
 		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
 	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : village. Rose : autel. Violet : donjons. Bleu : pierre runique. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)

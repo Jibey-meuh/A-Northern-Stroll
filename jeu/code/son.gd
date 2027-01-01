@@ -10,13 +10,14 @@ const SONS := {
 	"esquive": ["s", 300, 640, .17, .2, .8], "forme": ["d", 65, 190, .55, .4, .45], "charge": ["d", 150, 60, .35, .35, .5],
 	"cot": ["d", 480, 720, .07, .14, .12], "bele": ["d", 500, 420, .55, .15, .05, 12], "meugle": ["d", 165, 118, .9, .24, .08], "jappe": ["t", 720, 1150, .1, .25, .1], "croque": ["t", 300, 180, .06, .3, .6],
 	"tisse": ["t", 210, 140, .07, .35, .45], "mijote": ["s", 170, 420, .16, .3, .3], "passage": ["s", 260, 1300, .5, .25, .25, 9],
+	"hulule": ["s", 400, 350, .42, .16, .06, 6], "pic": ["t", 900, 500, .035, .1, .4], "renifle": ["s", 520, 760, .07, .16, .8], "cloche": ["s", 1180, 1165, .9, .3, .02, 7],
 	"enclume": ["c", 1150, 900, .16, .16, .05], "sort": ["s", 620, 1750, .26, .28, .12],
 	"oiseau": ["s", 2300, 3100, .09, .07, 0], "grillon": ["c", 4100, 4150, .035, .025, 0], "goutte": ["s", 900, 1700, .05, .08, 0],
 }
 ## Sons réglés par le volume « Ambiance » (avec la pluie) ; tous les autres suivent « Bruitages »
-const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre"]
+const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre", "hulule", "pic"]
 ## Cris des animaux : [son, retard, hauteur]
-const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]]}
+const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]], "herisson": [["renifle", 0, 1.0], ["renifle", .13, 1.2]]}
 const HZ := 22050
 var _flux := {}; var _voix: Array[AudioStreamPlayer] = []; var _n := 0; var _pluie := AudioStreamPlayer.new()
 var _chant := 2.0; var muet := false; var vol_ambiance := 1.0; var vol_bruits := 1.0   # volumes de 0 à 1
@@ -60,7 +61,11 @@ func ambiance(c: Dictionary, dt: float) -> void:
 	_pluie.volume_db = linear_to_db(maxf(.0001, c.pluie * (.2 if c.abri else .5) * vol_ambiance)); _pluie.pitch_scale = lerpf(_pluie.pitch_scale, .6 if c.abri else 1.0, minf(1, dt * 6))   # sous un toit, la pluie devient un doux tambour
 	_chant -= dt
 	if _chant > 0 or c.pluie > .2: return
-	if c.nuit > .6:
+	if c.foret > .5 and randf() < .35:   # dans la Forêt-Noire : chouette la nuit, pic le jour
+		_chant = randf_range(3, 7)
+		if c.nuit > .6: for l in [[0, 1.0], [.55, .94], [.75, .94]]: get_tree().create_timer(l[0]).timeout.connect(jouer.bind("hulule", l[1]))
+		else: for i in 7: get_tree().create_timer(i * .055).timeout.connect(jouer.bind("pic"))
+	elif c.nuit > .6:
 		_chant = randf_range(.5, 1.6)
 		for i in 3: get_tree().create_timer(i * .07).timeout.connect(jouer.bind("grillon"))
 	else:

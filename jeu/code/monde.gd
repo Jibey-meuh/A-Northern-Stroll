@@ -24,6 +24,8 @@ signal change(c: Vector2i)
 var graine := 1
 var t := 20.0
 var boss1 := false
+var vaincus := {}          ## boss vaincus après le premier : nom -> true
+var rune := Vector2i.ZERO   ## pierre runique, où dort le Roi des Aulnes
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var passages := {}          ## Vector2i -> teinte, les portails posés
@@ -52,8 +54,8 @@ func _init(g := 1) -> void:
 	graine = g; _front.resize(TAILLE)
 	for x in TAILLE: _front[x] = 500 + roundi((bruit(x / 64.0, .5, graine + 5) - .5) * 40)
 	var v := Vector2i(512 + _de(1, -70, 70), 0); v.y = front(v.x) + _de(2, 95, 115); depart = centre(v); var cote := 1 if h(3, 0, graine + 40) < .5 else -1
-	autel = v + Vector2i(cote * _de(4, 50, 70), _de(5, -22, 22)); var rune := Vector2i(v.x, front(v.x) - 24)
-	clairs = [[depart, 6.5, 16.0], [centre(autel), 7.0, 10.0], [centre(rune), 4.0, 8.0]]
+	autel = v + Vector2i(cote * _de(4, 50, 70), _de(5, -22, 22)); rune = Vector2i(v.x, front(v.x) - 24)
+	clairs = [[depart, 6.5, 16.0], [centre(autel), 7.0, 10.0], [centre(rune), 7.0, 9.0]]
 	entrees.append(v + Vector2i(-cote * _de(6, 32, 44), _de(7, -12, 22)))
 	for i in range(1, NB_DONJONS):   # une moitié dans chaque biome, loin les uns des autres
 		var c := Vector2i.ZERO
@@ -152,10 +154,10 @@ func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 			if Vector2((gx - mare.x) / 1.4, gy - mare.y).length() < 2.6 + g8[j] and not v: b.s[i] = 1; continue
 			var r := h(gx, gy, graine); var foret := gy < f
 			if net: b.o[i] = "herbe" if r > .92 else "fleur" if r > .88 and not foret else ""
-			elif r < ((.08 + g8[j] * .3) * (.45 + bois[j]) if foret else (g8[j] * .3 - .04) * (.1 + bois[j] * 1.5)): b.o[i] = "sapin" if foret else "arbre"
+			elif r < ((.08 + g8[j] * .3) * (.45 + bois[j]) if foret else (g8[j] * .3 - .04) * (.1 + bois[j] * 1.5)): b.o[i] = "arbre" if not foret else "aulne" if g16[j] > .66 else "sapin"   # les aulnes poussent en bosquets
 			elif r > .97: b.o[i] = "rocher"
 			elif r > .9: b.o[i] = "herbe"
-			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "champi" if foret else "fleur"
+			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "fleur" if not foret else "myrtillier" if r > .89 else "champi"
 
 # ---------- donjons ----------
 static func sous_terre(p: Vector2) -> bool: return p.x >= DX - DPAS / 2.0
@@ -367,11 +369,11 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
-	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
+	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)
 	for c in s.modifs:
 		var v = s.modifs[c]
@@ -380,5 +382,12 @@ static func importer(s) -> Monde:
 		if vieux: c += case_de(w.depart) - VIEUX_DEPART
 		w.modifs[c] = [v[0], v[1], float(v[2])]; w._noter(c, v[0], v[1], float(v[2]))
 	return w
+## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
+func noter_vaincus(L) -> bool:
+	var n := vaincus.size()
+	if L is Array: for k in L: if k is String and Donnees.MOBS.has(k) and Donnees.MOBS[k].has("boss"): vaincus[k] = true
+	return vaincus.size() > n
+## Numéro du donjon dont c'est le coffre, ou -1
+func donjon_du_coffre(c: Vector2i) -> int: var i := num_donjon(centre(c)); return i if sous_terre(centre(c)) and plan(i).coffre == c else -1
 const VIEUX_DEPART := Vector2i(36, 50)
 static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and ((v[0] >= 0 and v[0] <= 6) or (v[0] >= 16 and v[0] < 44)) and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int) and is_finite(v[2])
