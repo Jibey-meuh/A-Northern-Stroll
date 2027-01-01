@@ -19,9 +19,26 @@ const ITEMS := {
 	"lait": "Lait",
 	"laine": "Laine",
 	"gibier": "Gibier",
+	"champignon": "Champignon",
+	"oreille": "Oreille de korrigan",
+	"flamme": "Flamme de follet",
+	"queue": "Queue de kobold",
+	"aile": "Aile de nachtkrapp",
+	"soupe": "Soupe de navet",
+	"ragout": "Ragoût de gibier",
+	"omelette": "Omelette aux champignons",
+	"crepes": "Crêpes",
+	"oreilles": "Oreilles croustillantes",
+	"queue_rotie": "Queue rôtie",
+	"aile_flambee": "Aile flambée",
 }
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour", "oeuf", "lait"]
+const USAGES := ["potion", "retour", "oeuf", "lait", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee"]
+## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus
+const PLATS := {
+	"soupe": {"coeurs": 6, "t": 300.0, "souffle": 40}, "ragout": {"coeurs": 8, "t": 300.0, "force": 1}, "omelette": {"coeurs": 6, "t": 300.0, "vite": .15}, "crepes": {"coeurs": 4, "t": 300.0, "vie": 12.0},
+	"oreilles": {"coeurs": 4, "t": 300.0, "pare": .2}, "queue_rotie": {"coeurs": 8, "t": 300.0, "force": 1, "pare": .1}, "aile_flambee": {"coeurs": 6, "t": 300.0, "vite": .15, "souffle": 30},
+}
 const SOINS := {"oeuf": 3, "lait": 5}   ## demi-cœurs rendus quand on les mange
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
@@ -47,7 +64,8 @@ const OBJ := {
 	"coffre": {"solid": 1},
 	"coffre_ouvert": {"solid": 1, "regrow": ["coffre", 900]},
 	"fleur": {},
-	"champi": {},
+	"champi": {"hp": 1, "drop": [["champignon", 1, 1]], "next": "mousse"},
+	"mousse": {"regrow": ["champi", 300]},
 	"navet": {"crop": 1},
 	"mur": {"solid": 1, "built": "mur", "plein": 1},
 	"fenetre": {"solid": 1, "built": "fenetre"},
@@ -71,6 +89,8 @@ const OBJ := {
 	"forge": {"solid": 1, "built": "forge"},
 	"armurerie": {"solid": 1, "built": "armurerie"},
 	"magie": {"solid": 1, "built": "magie"},
+	"cuisine": {"solid": 1, "built": "cuisine"},
+	"passage": {"solid": 1, "built": "passage", "tourne": 1},
 }
 
 ## Choix de matière ou de couleur. n = nom, c = couleurs des pièces $a, $b, $c du modèle, cost = prix si différent. 16 choix au plus, et toujours ajouter à la fin : c'est le numéro qui est sauvé.
@@ -81,6 +101,7 @@ const TEINTES := {
 	"sols": [{"n": "Bois", "c": ["#d9a873", "#b98454"]}, {"n": "Pierre", "c": ["#a9abc0", "#8c8ea6"], "cost": {"pierre": 1}}, {"n": "Bois sombre", "c": ["#8f6146", "#6f4936"]}, {"n": "Bois clair", "c": ["#efdcbc", "#d3ba92"]}],
 	"toits": [{"n": "Chaume", "c": ["#e0bd6a"]}, {"n": "Gazon", "c": ["#7fb45a"]}, {"n": "Tuile", "c": ["#cf6a4c"], "cost": {"pierre": 1}}, {"n": "Ardoise", "c": ["#66749a"], "cost": {"pierre": 1}}],
 	"tissus": [{"n": "Rouge", "c": ["#d9576a", "#ffd9b8"]}, {"n": "Bleu", "c": ["#4b8fc0", "#e3f1ff"]}, {"n": "Vert", "c": ["#5a9f72", "#eaf5d2"]}, {"n": "Jaune", "c": ["#eab04a", "#fff3cf"]}, {"n": "Violet", "c": ["#8b6cc7", "#eadfff"]}, {"n": "Crème", "c": ["#f2e4cb", "#c98f6a"]}],
+	"passages": [{"n": "Violet", "c": ["#b18cff", "#e3d4ff"]}, {"n": "Bleu", "c": ["#5fb4f0", "#d3ecff"]}, {"n": "Vert", "c": ["#6fd08a", "#d8f7df"]}, {"n": "Jaune", "c": ["#ffc94d", "#fff0c4"]}, {"n": "Rouge", "c": ["#ff7a86", "#ffdbde"]}, {"n": "Turquoise", "c": ["#4fd0c4", "#d2f7f3"]}],
 	"trophees": [{"n": "Korrigan", "c": ["#b5484f"], "cost": {"bois": 2, "poudre": 4}}, {"n": "Kobold", "c": ["#8fa8c9"], "cost": {"bois": 2, "corne": 1}}, {"n": "Sanglier", "c": ["#9a6a74"], "cost": {"bois": 2, "defense": 1}}],
 }
 ## Pièces posées sur un bord de case (voir Monde.arete) : elles se remplacent l'une l'autre sans rien démonter
@@ -123,6 +144,8 @@ const TOOLS := [
 	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
+	{"id": "cuisine", "n": "Cuisine", "cat": "atelier", "cost": {"bois": 6, "pierre": 6}, "put": "cuisine"},
+	{"id": "passage", "n": "Portail", "cat": "atelier", "cost": {"pierre": 8, "poudre": 6}, "put": "passage", "teintes": "passages", "d": "Deux portails de la même couleur sont reliés. Les animaux qui te suivent passent avec toi."},
 ]
 
 static func outil(id: String) -> Dictionary:
@@ -133,7 +156,7 @@ static func prix(id: String, teinte := 0) -> Dictionary:
 ## Modèle d'un objet posé : « mur:2 » pour un mur de la teinte 2
 static func modele(o: String, teinte: int) -> String:
 	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
-const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees"}
+const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
 
 ## Dégâts de chaque niveau d'épée
 const EPEES := [1, 2, 3]
@@ -144,6 +167,7 @@ const ETABLIS := {
 	"forge": {"n": "Forge", "d": "Armes et outils"},
 	"armurerie": {"n": "Armurerie", "d": "Armures et équipements"},
 	"magie": {"n": "Table de magie", "d": "Sorts, potions et pierres"},
+	"cuisine": {"n": "Cuisine", "d": "De bons plats, aux effets qui durent 5 minutes"},
 }
 ## Recettes. chez = établi, img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
 ## Effet de l'équipement : pare = part des dégâts évités, vite = vitesse en plus, coupe = [décor, force en plus, butin en plus]
@@ -160,16 +184,23 @@ const RECETTES := [
 	{"chez": "magie", "f": "baton", "niv": 1, "n": "Bâton de fée", "d": "Lance un trait magique de loin, 3 dégâts", "img": "baton", "cost": {"bois": 6, "poudre": 8}},
 	{"chez": "magie", "donne": ["potion", 1], "n": "Potion de soin", "d": "Rend tous les cœurs", "img": "i_potion", "cost": {"navet": 2, "poudre": 1}},
 	{"chez": "magie", "donne": ["retour", 1], "n": "Pierre de retour", "d": "Ramène à la maison, même depuis un donjon", "img": "i_retour", "cost": {"pierre": 5, "poudre": 2}},
+	{"chez": "cuisine", "donne": ["soupe", 1], "n": "Soupe de navet", "d": "3 cœurs, et bien plus d’endurance", "img": "i_soupe", "cost": {"navet": 2, "lait": 1}},
+	{"chez": "cuisine", "donne": ["ragout", 1], "n": "Ragoût de gibier", "d": "4 cœurs, et 1 dégât de plus par coup", "img": "i_ragout", "cost": {"gibier": 1, "navet": 2}},
+	{"chez": "cuisine", "donne": ["omelette", 1], "n": "Omelette aux champignons", "d": "3 cœurs, et 15 % plus rapide", "img": "i_omelette", "cost": {"oeuf": 2, "champignon": 1}},
+	{"chez": "cuisine", "donne": ["crepes", 1], "n": "Crêpes", "d": "2 cœurs, puis un demi-cœur toutes les 12 secondes", "img": "i_crepes", "cost": {"oeuf": 1, "lait": 1, "graine": 2}},
+	{"chez": "cuisine", "donne": ["oreilles", 1], "n": "Oreilles croustillantes", "d": "2 cœurs, et évite 20 % des dégâts", "img": "i_oreilles", "cost": {"oreille": 2, "oeuf": 1}},
+	{"chez": "cuisine", "donne": ["queue_rotie", 1], "n": "Queue rôtie", "d": "4 cœurs, 1 dégât de plus et évite 10 % des dégâts", "img": "i_queue_rotie", "cost": {"queue": 1, "champignon": 2}},
+	{"chez": "cuisine", "donne": ["aile_flambee", 1], "n": "Aile flambée", "d": "3 cœurs, plus rapide et plus d’endurance", "img": "i_aile_flambee", "cost": {"aile": 1, "flamme": 1}},
 ]
 ## Modèle tenu en main, dans l'ordre envoyé aux copains
 const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton"]
 
 ## v = vitesse, r = rayon, fuit = gibier qui se sauve, vue = distance de détection, nuit = n'apparaît que la nuit, biome = index dans BIOMES
 const MOBS := {
-	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 1, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2]]},
-	"follet": {"n": "Feu follet", "hp": 3, "v": 1.81, "dmg": 1, "r": 0.25, "vue": 5.31, "biome": 0, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 2]]},
-	"kobold": {"n": "Kobold", "hp": 8, "v": 1.69, "dmg": 2, "r": 0.34, "vue": 4.69, "biome": 1, "drop": [["corne", 0, 1], ["pierre", 1, 2]]},
-	"nachtkrapp": {"n": "Nachtkrapp", "hp": 7, "v": 2.44, "dmg": 2, "r": 0.34, "vue": 5.94, "biome": 1, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 3]]},
+	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 1, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2], ["oreille", 0, 1]]},
+	"follet": {"n": "Feu follet", "hp": 3, "v": 1.81, "dmg": 1, "r": 0.25, "vue": 5.31, "biome": 0, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 2], ["flamme", 0, 1]]},
+	"kobold": {"n": "Kobold", "hp": 8, "v": 1.69, "dmg": 2, "r": 0.34, "vue": 4.69, "biome": 1, "drop": [["corne", 0, 1], ["pierre", 1, 2], ["queue", 0, 1]]},
+	"nachtkrapp": {"n": "Nachtkrapp", "hp": 7, "v": 2.44, "dmg": 2, "r": 0.34, "vue": 5.94, "biome": 1, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 3], ["aile", 0, 1]]},
 	"lievre": {"n": "Lièvre", "hp": 2, "v": 3.3, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 0, "fuit": 1, "drop": [["gibier", 1, 1]]},
 	"cerf": {"n": "Cerf", "hp": 6, "v": 3.1, "dmg": 0, "r": 0.4, "vue": 5.0, "biome": 1, "fuit": 1, "drop": [["gibier", 2, 3]]},
 	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 2, "r": 0.75, "vue": 28.13, "boss": 1, "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
@@ -226,5 +257,7 @@ const QUETES := [
 	"Construis l’armurerie et la table de magie",
 	"Bâtis une vraie maison : un toit et un escalier",
 	"Apprivoise un animal : reste immobile près de lui, puis touche-le",
+	"Construis une cuisine et prépare un plat",
+	"Relie deux portails de la même couleur et traverse-les",
 	"Prototype terminé. Ton village t’attend !",
 ]

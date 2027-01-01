@@ -136,10 +136,10 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if o == "": if w.brut(c) != "": b.vivant = true
 			if o == "": continue
 			var d: Dictionary = Donnees.OBJ[o]; if d.has("regrow") or d.has("crop"): b.vivant = true
-			if Donnees.ETABLIS.has(o): b.etablis.append([c, o])
+			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
-			_plus(L, b, {"portail": "ronce", "souche2": "souche"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
+			_plus(L, b, {"portail": "ronce", "souche2": "souche", "mousse": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
@@ -213,7 +213,7 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 		elif o != "" and o != "tremie":
 			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else PI / 2 if o in ["cloture", "portillon"] and _debout(c) else 0.0
 			_plus(L, b, Donnees.modele(o, Monde.teinte(w.date(c))), c, r, 1, 0, true)
-			if Donnees.ETABLIS.has(o): b.etablis.append([c, o])
+			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 	if not refaire_toit: return
 	var e: Dictionary = b.etages[n]; if e.toit: e.toit.queue_free(); e.toit = null
 	if toits: e.toit = _toiture(k, toits); e.n.add_child(e.toit)
@@ -397,7 +397,7 @@ func _troupeau(p: Vector2, pas: float) -> void:
 ## Un objet ramassé saute puis vole jusqu'au joueur
 func butin(k: String, de: Vector2, n: int) -> void:
 	for i in mini(n, 4):
-		var o := _maille({"pierre": "gravats", "navet": "navet3"}.get(k, "i_" + k), self, Vector3.ZERO, "", _mat_sol); o.scale = Vector3.ONE * .55; var a := randf() * TAU
+		var o := _maille({"pierre": "gravats", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k), self, Vector3.ZERO, "", _mat_sol); o.scale = Vector3.ONE * .55; var a := randf() * TAU
 		_vols.append({"n": o, "k": k, "t": -i * .07, "de": pos3(de, .4), "v": Vector3(cos(a) * .8, 0, sin(a) * .8)})
 func _animer_vols(dt: float, moi: Vector2) -> void:
 	for i in range(_vols.size() - 1, -1, -1):
@@ -419,6 +419,8 @@ func _animer_etablis(p: Vector2, dt: float) -> void:
 	_tic_etabli = 0.0; var pres := {}
 	for b in _blocs.values(): for e in b.etablis: var d := Monde.centre(e[0]).distance_to(p + Vector2(0, _etage * Monde.HAUT)); if d < 11 and (not pres.has(e[1]) or d < pres[e[1]][0]): pres[e[1]] = [d, Monde.centre(e[0])]
 	if pres.has("forge"): poussiere("braises", pres.forge[1] + Vector2(-.18, -.2), 1.5)
+	if pres.has("cuisine"): poussiere("poussiere", pres.cuisine[1], 1.1)
+	if pres.has("passage"): poussiere("magie", pres.passage[1], .9)
 	if pres.has("magie"): poussiere("magie", pres.magie[1], .9)
 
 var _centre := Vector2.ZERO   ## position du joueur, pour ignorer ce qui est loin

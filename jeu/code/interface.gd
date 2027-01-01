@@ -5,7 +5,7 @@ const PRUNE := Color("33263d"); const VOILE := Color("33263de0"); const OR := Co
 const LANGUE := "English / Français"
 var jeu: Node; var img := {}
 var hud := Control.new(); var barre := Control.new(); var calque := Control.new(); var panneau := Control.new(); var accueil := Control.new(); var stick := Control.new()
-var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
+var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var _plat := 0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
 var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(); var f_dire := PanelContainer.new(); var coeurs := Control.new(); var res := Control.new(); var boss := Control.new()
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
 var l_monde := Button.new(); var _noir := ColorRect.new()
@@ -32,7 +32,7 @@ static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBo
 
 func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "houe": "i_houe", "marteau": "i_marteau"}
-	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3"}.get(k, "i_" + k)
+	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k)
 	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.PAROIS else Donnees.modele(o.id, 0)
 	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
 	for k in Donnees.FORMES: N[k] = "i_" + k
@@ -89,6 +89,8 @@ func _coeurs() -> void:
 			var P2 := PackedVector2Array()
 			for p in P: P2.append(Vector2(minf(p.x, i * 27 + 12.2) if q < .9 else p.x, p.y))
 			_sur(coeurs, P2, ROSE)
+	if Donnees.PLATS.has(jeu.P.plat):   # plat en cours et temps restant
+		var f := hud.get_theme_default_font(); var s := "%d:%02d" % [int(jeu.P.plat_t) / 60, int(jeu.P.plat_t) % 60]; coeurs.draw_texture_rect(img[jeu.P.plat], Rect2(139, -3, 27, 27), false); coeurs.draw_string_outline(f, Vector2(168, 17), s, 0, -1, 14, 5, PRUNE); coeurs.draw_string(f, Vector2(168, 17), s, 0, -1, 14)
 func _dessiner_souffle() -> void:
 	var L: float = 130.0 * jeu.souffle_max() / Donnees.ENDURANCE; souffle.draw_style_box(_boite(Color(PRUNE, .6), 4), Rect2(0, 0, L, 8)); var x: float = (L - 2) * jeu.moi.souffle / jeu.souffle_max(); if x > 6: souffle.draw_style_box(_boite(Color("8fdc8a"), 3), Rect2(1, 1, x, 6))
 func _sur(c: Control, P: PackedVector2Array, col: Color) -> void: if Geometry2D.triangulate_polygon(P).size() > 0: c.draw_colored_polygon(P, col)
@@ -109,7 +111,7 @@ func maj(dt: float) -> void:
 	elif l_dire.visible_characters < l_dire.text.length():
 		var av := int(_lettres / 3); _lettres += dt * 45; l_dire.visible_characters = int(_lettres); if int(_lettres / 3) != av: jeu.son.jouer("babil", .9 + randf() * .5)
 	for i in range(textes.size() - 1, -1, -1): textes[i].v -= dt * .8; textes[i].h += dt * .7; if textes[i].v <= 0: textes.remove_at(i)
-	calque.queue_redraw(); if jeu.moi.pv != pv: pv = jeu.moi.pv; coeurs.queue_redraw()
+	calque.queue_redraw(); if jeu.moi.pv != pv or int(jeu.P.plat_t) != _plat: pv = jeu.moi.pv; _plat = int(jeu.P.plat_t); coeurs.queue_redraw()
 	if jeu.moi.souffle != _souffle:
 		_souffle = jeu.moi.souffle; souffle.queue_redraw(); var g: bool = _souffle < Donnees.ESQUIVE.cout; if b_esquive.grise != g: b_esquive.grise = g; b_esquive.queue_redraw()
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
@@ -175,7 +177,7 @@ func ouvrir_sac(garder := false) -> void:
 	if g.get_child_count(): v.add_child(g)
 	else: _texte(v, "Vide pour l’instant.")
 	_texte(v, "Équipement", 20); var eq := [] if P.epee else [tr("Épée de bois")]; for r in Donnees.RECETTES: if r.has("f") and jeu.possede(r.f) == r.niv: eq.append(tr(r.n))
-	_texte(v, ", ".join(eq)); _texte(v, "Pour en fabriquer, construis une forge, une armurerie ou une table de magie (barre du bas), puis touche-la.", 13, Color(1, 1, 1, .7))
+	_texte(v, ", ".join(eq)); _texte(v, "Pour en fabriquer, construis une forge, une armurerie, une table de magie ou une cuisine (menu Bâtir), puis touche-la.", 13, Color(1, 1, 1, .7))
 	_competences(v, P)
 	_texte(v, "Partie", 20); var code := Codes.ecrire(jeu.w.graine); _texte(v, tr("Code de ce monde : %s") % code, 14)
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
