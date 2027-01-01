@@ -16,6 +16,7 @@ var _sales := {}; var _hauteurs := {}; var _effets := []
 var _mat_sol := StandardMaterial3D.new(); var _mat := ShaderMaterial.new(); var _eau := MeshInstance3D.new(); var _mat_perso := StandardMaterial3D.new()
 var _persos := {}; var _betes := {}; var _flammes := {}; var _lampes: Array[OmniLight3D] = []; var _curseur := MeshInstance3D.new()
 var _vols := []; var _part := {}; var _papillons := []; var _tic := 0.0; var t := 0.0
+var rafale := 0.0; var _phase := 0.0   ## coup de vent qui retombe vite ; balancement des arbres cumulé
 signal ramasse(k: String)
 
 func _ready() -> void:
@@ -28,7 +29,9 @@ func _ready() -> void:
 	for i in 3: var l := OmniLight3D.new(); l.omni_range = 7 if i < 2 else 5; l.light_color = Color("ff9a4c") if i < 2 else Color("ffd9a0"); l.omni_attenuation = 1.2; l.light_specular = 0; add_child(l); _lampes.append(l)
 	var q := TorusMesh.new(); q.inner_radius = .56; q.outer_radius = .68; q.rings = 4; q.ring_segments = 4; _curseur.mesh = q; _curseur.scale.y = .2; _curseur.rotation.y = PI / 4; _curseur.cast_shadow = 0
 	var mc := StandardMaterial3D.new(); mc.shading_mode = 0; mc.no_depth_test = true; mc.transparency = 1; mc.disable_fog = true; _curseur.material_override = mc; add_child(_curseur); _curseur.visible = false
-	for k in [["feuilles", "84c766", 9], ["copeaux", "c98d5c", 7], ["eclats", "b9bbcd", 7], ["poussiere", "efe0bd", 6], ["etoiles", "ffe08a", 12], ["coeurs", "ff8fa8", 6]]: _part[k[0]] = _particules(k[1], k[2], k[0])
+	for k in [["feuilles", "84c766", 9], ["copeaux", "c98d5c", 7], ["eclats", "b9bbcd", 7], ["poussiere", "efe0bd", 6], ["etoiles", "ffe08a", 12], ["coeurs", "ff8fa8", 6], ["tourbillon", "9fd67a", 18]]: _part[k[0]] = _particules(k[1], k[2], k[0])
+	var tb: CPUParticles3D = _part.tourbillon; tb.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; tb.emission_ring_axis = Vector3.UP; tb.emission_ring_radius = .9; tb.emission_ring_inner_radius = .6; tb.emission_ring_height = .5
+	tb.lifetime = 1.3; tb.spread = 10; tb.gravity = Vector3(0, 1.4, 0); tb.tangential_accel_min = 7; tb.tangential_accel_max = 10; tb.radial_accel_min = -7; tb.radial_accel_max = -5; tb.explosiveness = .7
 	for i in 7:   # papillons le jour, lucioles la nuit
 		var n := Node3D.new(); var mm := StandardMaterial3D.new(); mm.shading_mode = 0; mm.cull_mode = 2; var ailes := []
 		for s in [-1, 1]: var a := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(.11, .01, .13); a.mesh = b; a.material_override = mm; a.cast_shadow = 0; var g := Node3D.new(); a.position.x = s * .06; g.add_child(a); n.add_child(g); ailes.append(g)
@@ -36,7 +39,7 @@ func _ready() -> void:
 
 func _particules(col: String, n: int, genre: String) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = n; p.explosiveness = .95; p.lifetime = 1.5 if genre == "feuilles" else .6; p.local_coords = false
-	var m := BoxMesh.new(); m.size = Vector3(.11, .03, .09) if genre == "feuilles" else Vector3.ONE * (.11 if genre == "poussiere" else .08); p.mesh = m
+	var m := BoxMesh.new(); m.size = Vector3(.11, .03, .09) if genre in ["feuilles", "tourbillon"] else Vector3.ONE * (.11 if genre == "poussiere" else .08); p.mesh = m
 	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(col); mt.shading_mode = 0 if genre in ["etoiles", "coeurs"] else 1; p.material_override = mt; p.cast_shadow = 0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .45 if genre == "feuilles" else .15; p.direction = Vector3.UP; p.spread = 70; p.initial_velocity_min = .6; p.initial_velocity_max = 1.0 if genre == "feuilles" else 2.4
 	p.gravity = Vector3(.3, -1.6, 0) if genre == "feuilles" else Vector3(0, .6, 0) if genre in ["poussiere", "coeurs"] else Vector3(0, -6, 0); p.angular_velocity_min = -300; p.angular_velocity_max = 300; p.angle_max = 360
@@ -125,13 +128,14 @@ func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: fl
 	L[n].append(Transform3D(Basis(Vector3.UP, r).scaled(Vector3.ONE * e), Vector3((c.x & 15) + .5, altitude(Monde.centre(c)) + dy, (c.y & 15) + .5)))
 func _bati(c: Vector2i) -> bool: return w.brut(c) in ["mur", "porte", "cloture"]
 
-## Petites réactions du décor. genre : "coup" (l'arbre tremble), "rebond" (objet posé), "frole" (herbe traversée)
-func reagir(c: Vector2i, genre: String, sens := 1.0) -> void:
+## Petites réactions du décor. genre : "coup" (l'arbre tremble), "rebond" (objet posé), "frole" (herbe traversée) ; retard en secondes
+func reagir(c: Vector2i, genre: String, sens := 1.0, retard := 0.0) -> void:
 	for e in _effets: if e.c == c and e.g == genre and genre == "frole" and e.t < .5: return
-	_effets.append({"c": c, "g": genre, "t": 0.0, "s": sens})
+	_effets.append({"c": c, "g": genre, "t": -retard, "s": sens})
 func _animer_decor(dt: float) -> void:
 	for i in range(_effets.size() - 1, -1, -1):
-		var e: Dictionary = _effets[i]; e.t += dt; var b = _blocs.get(Monde.bloc_de(e.c)); var fini: bool = e.t > .9
+		var e: Dictionary = _effets[i]; e.t += dt; if e.t < 0: continue
+		var b = _blocs.get(Monde.bloc_de(e.c)); var fini: bool = e.t > .9
 		if fini: _effets.remove_at(i)
 		if not b or not b.place.has(e.c): continue
 		var p: Array = b.place[e.c]; var x := 0.0; var z := 0.0; var q := exp(-5.0 * e.t)
@@ -143,24 +147,43 @@ func _animer_decor(dt: float) -> void:
 
 # ---------- personnages ----------
 func _maille(n: String, parent: Node3D, p := Vector3.ZERO, teinte := "", m: Material = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = Modeles.maillage(n, teinte); i.material_override = m if m else _mat_perso; i.position = p; parent.add_child(i); return i
-## j : Dictionary {id, p, a, c, epee, marche, coup, touche, ko}
+## Corps d'animal d'un joueur transformé, avec son bonnet
+func _animal(g: Node3D, forme: String, col: String) -> Dictionary:
+	var b := Node3D.new(); g.add_child(b); _maille(forme, b); _maille("s_bonnet", b, Vector3(0, .82, .4), col); var L := []
+	for p in [Vector3(-.2, .28, .26), Vector3(.2, .28, .26), Vector3(-.2, .28, -.38), Vector3(.2, .28, -.38)]: L.append(_maille("s_patte", b, p))
+	return {"b": b, "pattes": L}
+func _joueur_animal(P: Dictionary, j: Dictionary) -> void:
+	var fonce: bool = j.fonce > 0; var v := 24.0 if fonce else 15.0; var b: Node3D = P.animal.b; var m := 1.0 if j.marche or fonce else 0.0
+	for i in 4: P.animal.pattes[i].rotation.x = sin(t * v + (0.0 if i in [0, 3] else PI)) * .8 * m
+	b.position = Vector3(0, absf(sin(t * v)) * .08 * m, 0); b.rotation = Vector3(.16 if fonce else sin(t * v) * .05 * m, 0, 0 if m else sin(t * 1.6 + P.ph) * .02)
+	var r := 1 + sin(t * 2.4 + P.ph) * .015; b.scale = Vector3(2 - r, r, 1.12 if fonce else 1.0); _rouler(b, j.roule, .5)
+## Galipette autour du milieu du corps
+func _rouler(b: Node3D, reste: float, mil: float) -> void:
+	if reste <= 0: return
+	var a := (1 - reste / Donnees.ESQUIVE.t) * TAU; b.rotation = Vector3(a, 0, 0); b.position = Vector3(0, mil - mil * cos(a) + .12 * sin(a / 2), -mil * sin(a))
+## j : Dictionary {id, p, a, c, epee, marche, coup, touche, ko, forme, roule, fonce}
 func _joueur(j: Dictionary, dt: float) -> void:
 	var P = _persos.get(j.id)
 	if P and P.c != j.c: P.g.queue_free(); P = null
 	if not P:
 		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); var col: String = Modeles.COULEURS[clampi(j.c, 0, 5)]; add_child(g); var main := Node3D.new(); b.add_child(main)
-		P = {"g": g, "b": b, "c": j.c, "e": -1, "jg": _maille("jambe", b, Vector3(-.12, .22, 0)), "jd": _maille("jambe", b, Vector3(.12, .22, 0)), "corps": _maille("corps", b, Vector3.ZERO, col), "tete": _maille("tete", b, Vector3(0, .68, 0), col), "main": main, "lame": null, "pas": 0.0, "ph": randf() * 9}; _persos[j.id] = P
+		P = {"g": g, "b": b, "c": j.c, "e": -1, "jg": _maille("jambe", b, Vector3(-.12, .22, 0)), "jd": _maille("jambe", b, Vector3(.12, .22, 0)), "corps": _maille("corps", b, Vector3.ZERO, col), "tete": _maille("tete", b, Vector3(0, .68, 0), col), "main": main, "lame": null, "pas": 0.0, "ph": randf() * 9, "f": "", "animal": null, "n": -9.0}; _persos[j.id] = P
+	if P.f != j.forme:
+		P.f = j.forme; P.n = t; P.b.visible = j.forme == ""; if P.animal: P.animal.b.queue_free(); P.animal = null
+		if j.forme != "": P.animal = _animal(P.g, j.forme, Modeles.COULEURS[clampi(j.c, 0, 5)])
+	var ne: float = t - P.n; var gr := 1 - exp(-6 * ne) * cos(ne * 15) * .8; P.g.scale = Vector3(2 - gr, gr, 2 - gr) if ne < 1 else Vector3.ONE   # rebond en changeant de forme
 	if P.e != j.epee: P.e = j.epee; if P.lame: P.lame.queue_free()
 	if not is_instance_valid(P.lame) or P.lame.is_queued_for_deletion(): P.lame = _maille("epee%d" % clampi(j.epee, 0, 2), P.main)
 	var s := sin(t * 13) if j.marche else 0.0; P.g.position = pos3(j.p); P.g.rotation.y = lerp_angle(P.g.rotation.y, j.a, minf(1, dt * 16))
 	P.jg.rotation.x = s * .9; P.jd.rotation.x = -s * .9; P.b.position.y = absf(s) * .07; var r := 1 + sin(t * 2.4 + P.ph) * .015 - (absf(cos(t * 13)) - .5) * (.07 if j.marche else 0.0)
 	P.corps.scale = Vector3(2 - r, r, 2 - r); P.tete.position.y = .68 * r; P.tete.rotation = Vector3(0, 0 if j.marche else sin(t * .7 + P.ph) * .22, s * .07)   # respire et regarde autour de lui
 	P.b.rotation.x = -1.45 if j.ko else 0.0; if j.ko: P.b.position.y = .2
+	_rouler(P.b, j.roule, .45); if P.animal: _joueur_animal(P, j)
 	var k: float = j.coup; P.main.rotation = Vector3(.1 if k > 0 else -.7, 1.7 - (1 - k) * 3.3 if k > 0 else .1, 0); P.main.position = Vector3(.3 - ((1 - k) * .25 if k > 0 else 0.0), .45, .08)
 	P.g.visible = not (j.touche and int(t * 14) % 2 == 1); P.vu = t
 	if j.marche and not j.ko:
 		P.pas += dt
-		if P.pas > .24: P.pas = 0.0; pas.emit(j.id, j.p)
+		if P.pas > (.11 if j.fonce > 0 else .24): P.pas = 0.0; pas.emit(j.id, j.p)
 signal pas(id, p: Vector2)
 func _bete(m: Betes.Bete, dt: float) -> void:
 	var M := m.def(); var boss := M.has("boss"); var P = _betes.get(m.id)
@@ -220,7 +243,8 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	var taille := get_viewport().get_visible_rect().size; var pitch := .62 - incl * .54; var D := (34.0 if taille.x < taille.y else 27.0) * (1 - incl * .68); var vise := ici.y + .6 + incl * 2.6; cam.fov = 24 + incl * 24
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
 	var c := ciel.maj(w, t, dt, ici, incl); var tc := fmod(t, 3600)
-	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", c.vent); _mat.set_shader_parameter("joueur", ici); _mat.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); _mat.set_shader_parameter("horizon", incl); _mat.set_shader_parameter("dedans", 1.0 if w.sol(Monde.case_de(p)) == 4 else 0.0)
+	rafale *= exp(-1.6 * dt); var vent: float = c.vent + rafale; _phase = fmod(_phase + (1.6 + vent * 9) * dt, TAU)
+	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", vent); _mat.set_shader_parameter("phase", _phase); _mat.set_shader_parameter("joueur", ici); _mat.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); _mat.set_shader_parameter("horizon", incl); _mat.set_shader_parameter("dedans", 1.0 if w.sol(Monde.case_de(p)) == 4 else 0.0)
 	_eau.visible = not Monde.sous_terre(p); _eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2)
 	_joueur(moi, dt); for j in autres: if j.p.distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
@@ -259,6 +283,7 @@ func icones(noms: Dictionary) -> Dictionary:
 		var k := Camera3D.new(); k.projection = Camera3D.PROJECTION_ORTHOGONAL; k.size = 1.5; v.add_child(k); k.look_at_from_position(Vector3(3, 3, 4), Vector3.ZERO); var l := DirectionalLight3D.new(); v.add_child(l); l.look_at_from_position(Vector3(-2, 4, 4), Vector3.ZERO); l.light_energy = .75
 		var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = 2; e.ambient_light_color = Color("f5e6ee"); e.ambient_light_energy = .6; k.environment = e
 		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(noms[id]); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
+		if noms[id] == "i_sanglier": o.rotation = Vector3(.35, .35, 0); z *= 1.15
 		if noms[id].begins_with("epee"): o.rotation = Vector3(-1, .2, .9); z *= 1.5
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
 	return out
