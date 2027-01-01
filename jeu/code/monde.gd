@@ -10,7 +10,7 @@ const TAILLE := 1024        ## largeur de l'île en cases
 const DX := 1280            ## les donjons sont rangés au-delà de la mer, un tous les DPAS cases
 const DPAS := 128
 const DCOTE := 64
-const NB_DONJONS := 8
+const NB_DONJONS := 10      ## 0 à 3 : prairie, 4 à 7 : mines du nord, 8 et 9 : marais
 const HAUT := 2048          ## écart en y entre deux niveaux d'une maison (multiple de B)
 const DESSUS := Vector2i(0, HAUT)
 const BORD_H := Vector2i(4096, 0)    ## bord nord de la case c : c + BORD_H. Murs, fenêtres et portes y sont rangés, entre deux cases
@@ -26,6 +26,11 @@ var t := 20.0
 var boss1 := false
 var vaincus := {}          ## boss vaincus après le premier : nom -> true
 var rune := Vector2i.ZERO   ## pierre runique, où dort le Roi des Aulnes
+var isba := Vector2i.ZERO   ## maison à pattes de poule, au cœur du marais
+var porte2 := Vector2i.ZERO ## passage de la Forêt-Noire au marais
+var secs := {}              ## blocs du marais sans étangs : on y avait bâti avant la 0.11
+var habite := false         ## quelqu'un vivait déjà dans le marais avant la 0.11 : il reste ouvert
+var nage := false           ## vrai pendant le pas d'un joueur qui sait nager (forme de grenouille)
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var passages := {}          ## Vector2i -> teinte, les portails posés
@@ -42,7 +47,7 @@ var routes: Array[PackedVector2Array] = []
 var clairs := []            ## lieux dégagés et plats : [centre, rayon dégagé, rayon toujours hors de l'eau]
 var _blocs := {}
 var _imposes := {}          ## chemins, menhirs, cercles de champignons : [sol, objet], sol -1 = « pas d'eau ici »
-var _front := PackedInt32Array()
+var _front := PackedInt32Array(); var _front2 := PackedInt32Array()
 var _plans := {}
 
 class Bloc:
@@ -57,19 +62,21 @@ func _init(g := 1) -> void:
 	autel = v + Vector2i(cote * _de(4, 50, 70), _de(5, -22, 22)); rune = Vector2i(v.x, front(v.x) - 24)
 	clairs = [[depart, 6.5, 16.0], [centre(autel), 7.0, 10.0], [centre(rune), 7.0, 9.0]]
 	entrees.append(v + Vector2i(-cote * _de(6, 32, 44), _de(7, -12, 22)))
-	for i in range(1, NB_DONJONS):   # une moitié dans chaque biome, loin les uns des autres
+	for i in range(1, 8):   # une moitié dans chaque biome, loin les uns des autres
 		var c := Vector2i.ZERO
 		for essai in 60:
 			var x := _de(100 + i * 60 + essai, 110, 914); var f := front(x); var n := 700 + i * 60 + essai
 			c = Vector2i(x, _de(n, f + 50, 900) if i < 4 else _de(n, 110, f - 50))
 			if terre(c) and terre(c + Vector2i(0, 9)) and terre(c - Vector2i(0, 9)) and centre(c).distance_to(depart) > 80 and entrees.all(func(e): return Vector2(e - c).length() > 90): break
 		entrees.append(c)
+	_tracer_marais(v)
 	for e in entrees: clairs.append([centre(e), 4.0, 8.0])
 	_chemin(v, v + Vector2i(0, 8 - v.y + rune.y), 1); _chemin(v, autel + Vector2i(-cote * 4, 0), 2); _chemin(v, entrees[0] + Vector2i(0, 2), 3)
 	# chaque donjon est relié au lieu déjà relié le plus proche de son biome : on peut donc toujours y aller à pied
-	var relies := [[v, autel + Vector2i(0, 3), entrees[0] + Vector2i(0, 2)], [rune + Vector2i(0, 2)]]
+	var nord := Vector2i(porte2.x, front2(porte2.x) - 6); _chemin(rune + Vector2i(2, -2), nord, 20); _chemin(nord, isba + Vector2i(0, 3), 21)
+	var relies := [[v, autel + Vector2i(0, 3), entrees[0] + Vector2i(0, 2)], [rune + Vector2i(0, 2)], [nord, isba + Vector2i(0, 3)]]
 	for i in range(1, NB_DONJONS):
-		var e := entrees[i] + Vector2i(0, 2); var L: Array = relies[0 if i < 4 else 1]; var pres: Vector2i = L[0]
+		var e := entrees[i] + Vector2i(0, 2); var L: Array = relies[biome(centre(e))]; var pres: Vector2i = L[0]
 		for q in L: if Vector2(q - e).length() < Vector2(pres - e).length(): pres = q
 		_chemin(pres, e, 3 + i); L.append(e)
 	# petites curiosités : alignements de menhirs et ronds de sorcières
@@ -83,6 +90,30 @@ func _init(g := 1) -> void:
 	for k in CERCLE: _imposes[autel + k] = [0, "menhir"]
 	_imposes[autel] = [0, "autel"]; _imposes[rune] = [0, "rune"]
 	for e in entrees: _imposes[e] = [0, "entree"]
+	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
+	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
+## Le marais, tout au nord : sa frontière passe loin des mines, et en laisse au moins une dans la forêt. Puis l'isba et les deux kourganes
+func _tracer_marais(v: Vector2i) -> void:
+	var base := 260; var note := -1e9; var ys := range(4, 8).map(func(i): return entrees[i].y)
+	for b in range(170, 305, 5):
+		var sud: int = ys.filter(func(y): return y > b + 24).size(); var ecart: int = ys.map(func(y): return absi(y - b)).min(); var n := minf(ecart, 30) * 3 - absf(b - 265) * .6 + mini(sud, 2) * 60
+		if n > note: note = n; base = b
+	_front2.resize(TAILLE); for x in TAILLE: _front2[x] = base + roundi((bruit(x / 32.0, .5, graine + 6) - .5) * 16)
+	for i in range(4, 8):   # elle contourne les mines trop proches, sans jamais sauter de plus de deux cases d'un coup
+		var e := entrees[i]; var d := e.y - front2(e.x); var manque := 14 - absi(d); if manque <= 0: continue
+		for x in range(-30, 31): _front2[e.x + x] += roundi(manque * (1 - absf(x) / 30)) * (-1 if d >= 0 else 1)
+	porte2.x = v.x + _de(2000, -40, 40); porte2.y = front2(porte2.x)
+	for essai in 60:
+		isba = Vector2i(porte2.x + _de(2010 + essai, -110, 110), porte2.y - _de(2080 + essai, 45, 90)); if _place_marais(isba): break
+	clairs.append([centre(isba), 8.0, 10.0])
+	for i in 2:
+		var c := Vector2i.ZERO
+		for essai in 240:   # un de chaque côté ; faute de place, n'importe où dans le marais, puis plus près des autres
+			var cote := 1 if essai > 120 and essai % 2 else -1
+			c = Vector2i(porte2.x + (-1 if i else 1) * cote * -1 * _de(2200 + i * 300 + essai, 24, 260), _de(2900 + i * 300 + essai, 60, porte2.y - 24)); var l := 40.0 if essai < 200 else 26.0
+			if _place_marais(c) and Vector2(c - isba).length() > l and entrees.all(func(e): return Vector2(e - c).length() > l): break
+		entrees.append(c)
+func _place_marais(c: Vector2i) -> bool: return c.y < front2(c.x) - 20 and c.y > 20 and terre(c) and terre(c + Vector2i(0, 9)) and terre(c - Vector2i(0, 9)) and entrees.all(func(e): return Vector2(e - c).length() > 24)
 
 func _de(n: int, a: int, b: int) -> int: return a + int(h(n, 0, graine + 40) * (b - a + 1))
 func _decor(c: Vector2i, o: String) -> void: if not _imposes.has(c): _imposes[c] = [0, o]
@@ -120,6 +151,8 @@ func _chemin(a: Vector2i, b: Vector2i, s: int) -> void:
 	routes.append(L)
 
 func front(x: int) -> int: return _front[clampi(x, 0, TAILLE - 1)]   ## frontière de la Forêt-Noire, au nord
+func front2(x: int) -> int: return _front2[clampi(x, 0, TAILLE - 1)]   ## frontière du Marais slave, plus au nord encore
+func marais_ouvert() -> bool: return habite or vaincus.has("roi")
 static func _mer(x: int, y: int, g64: float, g16: float) -> bool: return mini(mini(x, y), TAILLE - 1 - maxi(x, y)) < 6 or Vector2(x - 512, y - 512).length() / 512 > .74 + (g64 - .5) * .42 + (g16 - .5) * .07
 ## Terre ou eau, sans fabriquer le bloc (pour la carte et le choix des lieux)
 func terre(c: Vector2i) -> bool: return not (bruit(c.x / 32.0, c.y / 32.0, graine + 13) < .15 or _mer(c.x, c.y, bruit(c.x / 64.0, c.y / 64.0, graine + 11), bruit(c.x / 16.0, c.y / 16.0, graine + 12)))
@@ -141,23 +174,36 @@ func _bloc(k: Vector2i) -> Bloc:
 func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 	if k.x < 0 or k.y < 0 or k.x >= TAILLE / B or k.y >= TAILLE / B: b.s.fill(1); return
 	var g64 := grille(k, 64, graine + 11); var g16 := grille(k, 16, graine + 12); var g32 := grille(k, 32, graine + 13); var g8 := grille(k, 8, graine + 7); var bois := grille(k, 32, graine + 14)
-	var mil := Vector2(k * B) + Vector2(8, 8); var pres := clairs.filter(func(l): return l[0].distance_to(mil) < 12 + l[2]); var porte := int(depart.x); var mare := depart + Vector2(-4, 13)
+	var mil := Vector2(k * B) + Vector2(8, 8); var pres := clairs.filter(func(l): return l[0].distance_to(mil) < 12 + l[2]); var porte := int(depart.x); var mare := depart + Vector2(-4, 13); var etangs := secs.has(k)   # vrai : pas d'étangs ici
 	for x in B:
-		var gx := k.x * B + x; var f := front(gx)
+		var gx := k.x * B + x; var f := front(gx); var f2 := front2(gx)
 		for y in B:
 			var gy := k.y * B + y; var j := y * 17 + x; var i := y * B + x; var dist := 99.0; var sec := false; var net := false
 			for l in pres: dist = l[0].distance_to(Vector2(gx + .5, gy + .5)); if dist < l[2]: sec = true; net = net or dist < l[1]
 			var v = _imposes.get(Vector2i(gx, gy))
 			if not sec and not (v and v[0] != 0) and (g32[j] < .15 or _mer(gx, gy, g64[j], g16[j])): b.s[i] = 1; continue
 			if gy == f or gy == f + 1: b.o[i] = "portail" if absi(gx - porte) < 5 else "ronce"; continue
+			if gy == f2 or gy == f2 + 1: b.o[i] = "portail2" if absi(gx - porte2.x) < 5 else "ronce"; continue
 			if v and v[0] >= 0: b.s[i] = v[0]; b.o[i] = v[1]; continue
 			if Vector2((gx - mare.x) / 1.4, gy - mare.y).length() < 2.6 + g8[j] and not v: b.s[i] = 1; continue
-			var r := h(gx, gy, graine); var foret := gy < f
+			var r := h(gx, gy, graine)
+			if gy < f2: _case_marais(b, i, r, g8[j] + (g16[j] - .5) * .3, g16[j], net, sec or v or etangs); continue
+			var foret := gy < f
 			if net: b.o[i] = "herbe" if r > .92 else "fleur" if r > .88 and not foret else ""
 			elif r < ((.08 + g8[j] * .3) * (.45 + bois[j]) if foret else (g8[j] * .3 - .04) * (.1 + bois[j] * 1.5)): b.o[i] = "arbre" if not foret else "aulne" if g16[j] > .66 else "sapin"   # les aulnes poussent en bosquets
 			elif r > .97: b.o[i] = "rocher"
 			elif r > .9: b.o[i] = "herbe"
 			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "fleur" if not foret else "myrtillier" if r > .89 else "champi"
+
+## Marais : étangs à nénuphars, roseaux sur les rives, saules et aulnes, canneberges
+func _case_marais(b: Bloc, i: int, r: float, creux: float, g16: float, net: bool, au_sec: bool) -> void:
+	if creux < .33 and not au_sec: b.s[i] = 1; b.o[i] = "nenuphar" if r > .86 else ""; return
+	if net: b.o[i] = "herbe" if r > .94 else "roseau" if r > .9 else ""
+	elif r < .02 + maxf(0, creux - .33) * .22: b.o[i] = "aulne" if g16 > .62 else "saule"
+	elif creux < .42 and r > .5: b.o[i] = "roseau"
+	elif r > .975: b.o[i] = "rocher"
+	elif r > .93: b.o[i] = "herbe"
+	elif r > .895: b.o[i] = "canneberge" if r > .905 else "champi"
 
 # ---------- donjons ----------
 static func sous_terre(p: Vector2) -> bool: return p.x >= DX - DPAS / 2.0
@@ -207,8 +253,11 @@ func objet(c: Vector2i) -> String:
 	var k := brut(c)
 	if k == "": return k
 	if k == "portail" and boss1: return ""
+	if k == "portail2" and marais_ouvert(): return ""
+	if k == "isba_bord" and isba_levee(): return ""
 	var r = Donnees.OBJ[k].get("regrow")
 	return r[0] if r and t - date(c) > r[1] else k
+func isba_levee() -> bool: return modifs.has(isba) and modifs[isba][1] == "isba_vide"   ## la maison est partie se battre
 func stade(c: Vector2i) -> int: return clampi(int((t - date(c)) / Donnees.POUSSE), 0, 3)
 
 func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void:
@@ -327,14 +376,14 @@ func suivre_niveau(p: Vector2) -> Vector2:
 static func case_de(p: Vector2) -> Vector2i: return Vector2i(floori(p.x), floori(p.y))
 static func centre(c: Vector2i) -> Vector2: return Vector2(c) + Vector2(.5, .5)
 func biome(p: Vector2) -> int:
-	p = au_sol(p); if sous_terre(p): p = centre(entrees[num_donjon(p)])
-	return 1 if p.y < front(floori(p.x)) else 0
+	p = au_sol(p); if sous_terre(p): return num_donjon(p) / 4
+	return 0 if p.y >= front(floori(p.x)) else 1 if p.y >= front2(floori(p.x)) else 2
 ## Nom du lieu, pour l'affichage
 func lieu(p: Vector2) -> String: return (Donnees.DONJONS if sous_terre(p) else Donnees.BIOMES)[biome(p)]
 
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
-	if s == 1: return true
+	if s == 1: return bete or not nage or mini(c.x, c.y) < 8 or maxi(c.x, c.y) > TAILLE - 8
 	var k := objet(c)
 	if k == "escalier" or k == "tremie":   # deux rampes sur les côtés ; fermé derrière en bas, devant en haut
 		var m := _marches(p); return bete or m.y > .36 or (m.x > .8 if k == "escalier" else m.x < .12)
@@ -342,7 +391,7 @@ func solide(p: Vector2, bete := false) -> bool:
 	if k == "": return false
 	var o: Dictionary = Donnees.OBJ[k]; var m := o.has("mobSolid")
 	if not o.has("solid") and not (bete and m): return false
-	if o.has("plein") or (bete and k == "cloture") or k == "ronce" or k == "portail" or m: return true
+	if o.has("plein") or (bete and k == "cloture") or k == "ronce" or k == "portail" or k == "portail2" or m: return true
 	var q := p - Vector2(c)
 	return q.x > .16 and q.x < .84 and q.y > .22 and q.y < .9   # troncs et rochers : plus étroits que la case
 func libre(p: Vector2, r: float, bete := false) -> bool:
@@ -369,7 +418,7 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 3, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
@@ -381,6 +430,12 @@ static func importer(s) -> Monde:
 		if vieux: if Vector2(c - VIEUX_DEPART).length() > 15: continue   # petite île d'avant la 0.3 : le village déménage avec ses constructions
 		if vieux: c += case_de(w.depart) - VIEUX_DEPART
 		w.modifs[c] = [v[0], v[1], float(v[2])]; w._noter(c, v[0], v[1], float(v[2]))
+	if s.get("v") == 4:
+		w.habite = bool(s.get("habite", false)); if s.get("secs") is Array: for k in s.secs.slice(0, 4096): if k is Vector2i: w.secs[k] = true
+	else:   # monde d'avant le marais : aucun étang autour de ce qui y est déjà bâti, et le passage reste ouvert
+		for c in w.modifs:
+			var m: Array = w.modifs[c]; var q := au_sol_c(c); if c.x >= SOCLE.x or q.x >= TAILLE or q.y >= w.front2(q.x) + 2 or not (plancher(m[0]) or m[0] == 2 or (m[1] != "" and Donnees.OBJ[m[1]].has("built"))): continue
+			w.habite = true; for y in range(-1, 2): for x in range(-1, 2): w.secs[bloc_de(q) + Vector2i(x, y)] = true
 	return w
 ## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
 func noter_vaincus(L) -> bool:

@@ -11,13 +11,14 @@ const SONS := {
 	"cot": ["d", 480, 720, .07, .14, .12], "bele": ["d", 500, 420, .55, .15, .05, 12], "meugle": ["d", 165, 118, .9, .24, .08], "jappe": ["t", 720, 1150, .1, .25, .1], "croque": ["t", 300, 180, .06, .3, .6],
 	"tisse": ["t", 210, 140, .07, .35, .45], "mijote": ["s", 170, 420, .16, .3, .3], "passage": ["s", 260, 1300, .5, .25, .25, 9],
 	"hulule": ["s", 400, 350, .42, .16, .06, 6], "pic": ["t", 900, 500, .035, .1, .4], "renifle": ["s", 520, 760, .07, .16, .8], "cloche": ["s", 1180, 1165, .9, .3, .02, 7],
+	"coa": ["d", 210, 150, .24, .2, .12, 34], "glouglou": ["s", 260, 620, .12, .12, .05], "glousse": ["d", 620, 820, .5, .12, .1, 17], "cri": ["d", 900, 380, .7, .24, .25, 15], "fiole": ["c", 1500, 500, .18, .2, .45],
 	"enclume": ["c", 1150, 900, .16, .16, .05], "sort": ["s", 620, 1750, .26, .28, .12],
 	"oiseau": ["s", 2300, 3100, .09, .07, 0], "grillon": ["c", 4100, 4150, .035, .025, 0], "goutte": ["s", 900, 1700, .05, .08, 0],
 }
 ## Sons réglés par le volume « Ambiance » (avec la pluie) ; tous les autres suivent « Bruitages »
-const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre", "hulule", "pic"]
+const AMBIANCE := ["oiseau", "grillon", "goutte", "tonnerre", "hulule", "pic", "coa", "glouglou"]
 ## Cris des animaux : [son, retard, hauteur]
-const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]], "herisson": [["renifle", 0, 1.0], ["renifle", .13, 1.2]]}
+const CRIS := {"poule": [["cot", 0, 1.0], ["cot", .14, .95], ["cot", .3, 1.35]], "mouton": [["bele", 0, 1.0]], "vache": [["meugle", 0, 1.0]], "renard": [["jappe", 0, 1.0], ["jappe", .16, 1.15]], "herisson": [["renifle", 0, 1.0], ["renifle", .13, 1.2]], "grue": [["glousse", 0, 1.0], ["glousse", .55, 1.1]]}
 const HZ := 22050
 var _flux := {}; var _voix: Array[AudioStreamPlayer] = []; var _n := 0; var _pluie := AudioStreamPlayer.new()
 var _chant := 2.0; var muet := false; var vol_ambiance := 1.0; var vol_bruits := 1.0   # volumes de 0 à 1
@@ -65,6 +66,9 @@ func ambiance(c: Dictionary, dt: float) -> void:
 		_chant = randf_range(3, 7)
 		if c.nuit > .6: for l in [[0, 1.0], [.55, .94], [.75, .94]]: get_tree().create_timer(l[0]).timeout.connect(jouer.bind("hulule", l[1]))
 		else: for i in 7: get_tree().create_timer(i * .055).timeout.connect(jouer.bind("pic"))
+	elif c.marais > .5 and randf() < (.6 if c.nuit > .6 else .3):   # au marais, les grenouilles se répondent
+		_chant = randf_range(1.2, 4); var g := randf_range(.8, 1.5)
+		for i in randi_range(2, 4): get_tree().create_timer(i * .3).timeout.connect(jouer.bind("coa", g * (1.25 if i % 2 else 1.0), 4))
 	elif c.nuit > .6:
 		_chant = randf_range(.5, 1.6)
 		for i in 3: get_tree().create_timer(i * .07).timeout.connect(jouer.bind("grillon"))

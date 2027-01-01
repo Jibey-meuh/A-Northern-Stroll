@@ -10,20 +10,21 @@ const DETAIL := 1.73                ## à partir d'ici, chaque case est dessiné
 const N := 256                      ## côté de l'image de détail : elle se répète, chaque bloc y a sa place fixe
 const PAS := 8                      ## cases par point sur l'image de l'île
 const BUDGET := 5000                ## temps de peinture par image, en microsecondes
-const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66")]   ## eau, prairie, Forêt-Noire
+const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66"), Color("75934f")]   ## eau, prairie, Forêt-Noire, Marais slave
 const SOLS := {1: Color("4fa3b8"), 2: Color("8a5f45"), 3: Color("e3c68e"), 4: Color("c98f5a")}
-const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "aulne": Color("8fae5a"), "myrtillier": Color("5a6fd0"), "rune": Color("9fe6f5"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "portillon": Color("dcae78"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff"), "cuisine": Color("ffa25c")}
+const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "aulne": Color("8fae5a"), "myrtillier": Color("5a6fd0"), "rune": Color("9fe6f5"), "portail2": Color("a884d0"), "saule": Color("9db85c"), "roseau": Color("c2b56a"), "canneberge": Color("d8485a"), "nenuphar": Color("6fb98a"), "isba": Color("ff9a4c"), "isba_bord": Color("8a5a42"), "pieu": Color("f3e6cf"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "portillon": Color("dcae78"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff"), "cuisine": Color("ffa25c")}
 
 static var _ile: Image; static var _ile_tex: ImageTexture; static var _ile_g := -1; static var _ile_y := 0   ## gardée d'une ouverture à l'autre
 var jeu: Node; var w: Monde; var k := ZONE; var mil := Vector2.ZERO   ## échelle et case au centre
 var _im := Image.create(N, N, false, Image.FORMAT_RGBA8); var _tex: ImageTexture; var _faits := {}   ## place dans l'image -> bloc peint
-var _doigts := {}; var _trajet: Tween; var _front := PackedVector2Array(); var _manque := true; var _t := 0.0
+var _doigts := {}; var _trajet: Tween; var _front := PackedVector2Array(); var _front2 := PackedVector2Array(); var _manque := true; var _t := 0.0
 
 func _init(j: Node) -> void:
 	jeu = j; w = j.w; custom_minimum_size = Vector2(COTE, COTE); clip_contents = true; texture_repeat = TEXTURE_REPEAT_ENABLED; texture_filter = TEXTURE_FILTER_NEAREST
 	size_flags_horizontal = SIZE_SHRINK_CENTER; size_flags_vertical = SIZE_SHRINK_BEGIN
 	_im.fill(Color(TEINTES[0], 0)); _tex = ImageTexture.create_from_image(_im); mil = _borner(ou(j.moi.p)); w.change.connect(_change)
 	for x in range(0, Monde.TAILLE, 16): if w.terre(Vector2i(x, w.front(x))): _front.append(Vector2(x, w.front(x)))
+	for x in range(0, Monde.TAILLE, 16): if w.terre(Vector2i(x, w.front2(x))): _front2.append(Vector2(x, w.front2(x)))
 	if _ile_g != w.graine: _ile_g = w.graine; _ile_y = 0; _ile = Image.create(Monde.TAILLE / PAS, Monde.TAILLE / PAS, false, Image.FORMAT_RGB8); _ile.fill(TEINTES[0]); _ile_tex = ImageTexture.create_from_image(_ile)
 ## Sous terre, on est montré à l'entrée du donjon
 func ou(p: Vector2) -> Vector2: return Monde.centre(w.entrees[Monde.num_donjon(p)]) if Monde.sous_terre(p) else Monde.au_sol(p)
@@ -64,9 +65,10 @@ func _process(dt: float) -> void:
 	var fin := Time.get_ticks_usec() + BUDGET
 	if k >= DETAIL and _manque: _detailler(fin)
 	if _ile_y < _ile.get_height() and Time.get_ticks_usec() < fin: _peindre_ile(fin)
+func _teinte(x: int, y: int) -> Color: return TEINTES[1 if y >= w.front(x) else 2 if y >= w.front2(x) else 3]
 func _peindre_ile(fin: int) -> void:
 	while _ile_y < _ile.get_height() and Time.get_ticks_usec() < fin:
-		for x in _ile.get_width(): var c := Vector2i(x * PAS + PAS / 2, _ile_y * PAS + PAS / 2); if w.terre(c): _ile.set_pixel(x, _ile_y, TEINTES[2 if c.y < w.front(c.x) else 1])
+		for x in _ile.get_width(): var c := Vector2i(x * PAS + PAS / 2, _ile_y * PAS + PAS / 2); if w.terre(c): _ile.set_pixel(x, _ile_y, _teinte(c.x, c.y))
 		_ile_y += 1
 	_ile_tex.update(_ile); queue_redraw()
 static func _place(b: Vector2i) -> Vector2i: return Vector2i(posmod(b.x, N / Monde.B), posmod(b.y, N / Monde.B))
@@ -86,8 +88,8 @@ func _peindre_bloc(b: Vector2i) -> void:
 	var neuf := not w._blocs.has(b); var B := w._bloc(b); var p := _place(b) * Monde.B
 	if neuf: w._blocs.erase(b)   # la carte ne remplit pas la mémoire du jeu
 	for i in Monde.B * Monde.B:
-		var x := i % Monde.B; var y := i / Monde.B; var c: Color = SOLS.get(4 if B.s[i] >= 16 else B.s[i], TEINTES[2 if b.y * Monde.B + y < w.front(b.x * Monde.B + x) else 1]); var o := B.o[i]
-		if o and not (o == "portail" and w.boss1): c = OBJETS.get(o, c)
+		var x := i % Monde.B; var y := i / Monde.B; var c: Color = SOLS.get(4 if B.s[i] >= 16 else B.s[i], _teinte(b.x * Monde.B + x, b.y * Monde.B + y)); var o := B.o[i]
+		if o and not (o == "portail" and w.boss1) and not (o == "portail2" and w.marais_ouvert()): c = OBJETS.get(o, c)
 		_im.set_pixel(p.x + x, p.y + y, c)
 
 func _draw() -> void:
@@ -95,10 +97,12 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), TEINTES[0]); draw_set_transform_matrix(T); draw_texture_rect(_ile_tex, Rect2(0, 0, Monde.TAILLE, Monde.TAILLE), false)
 	for r in w.routes: draw_polyline(r, SOLS[3], l)
 	if not w.boss1 and _front.size() > 1: draw_polyline(_front, OBJETS.ronce, l)
+	if not w.marais_ouvert() and _front2.size() > 1: draw_polyline(_front2, OBJETS.ronce, l)
 	if k >= DETAIL: var o := _coin() * Monde.B; draw_texture_rect_region(_tex, Rect2(o, Vector2(N, N)), Rect2(Vector2(_place(_coin()) * Monde.B), Vector2(N, N)))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	for i in w.entrees.size(): _point(f, T * Monde.centre(w.entrees[i]), str(i + 1), Color("c9b6ff"), 8)
 	if w.boss1: _point(f, T * Monde.centre(w.rune), "!", Color("9fe6f5"), 8)
+	if w.marais_ouvert(): _point(f, T * Monde.centre(w.isba), "!", Color("ffa25c"), 8)
 	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8); _point(f, T * w.depart, "", Interface.OR, 7)
 	for c in w.passages: _point(f, T * ou(Monde.centre(c)), "", Color(Donnees.TEINTES.passages[w.passages[c]].c[0]), 5)
 	if k >= DETAIL: for m in w.animaux: if m.ami(): _point(f, T * ou(m.p), "", Color.WHITE, 2)
