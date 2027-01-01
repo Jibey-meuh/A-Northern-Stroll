@@ -1,5 +1,5 @@
 extends SceneTree
-## Essais : godot --path jeu --script res://test/essai.gd -- solo | hote | invite | photos
+## Essais : godot --path jeu --script res://test/essai.gd -- solo | retour | hote | invite | photos
 ## Joue vraiment au jeu et affiche OK / RATÉ.
 var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
@@ -75,6 +75,17 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
+	retour()   # à garder en dernier : le jeu se ferme
+## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
+func retour() -> void:
+	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if J.actif: J.sortir()
+	appui.call(); ok("accueil : demande un deuxième appui", J.ui.l_etat.visible and J.ui.l_etat.text == Jeu.ENCORE); J.ui.ouvrir_mondes(); appui.call(); ok("retour ferme les mondes", J.ui.accueil.visible and not J.ui.panneau.visible); J.entrer("Essai")
+	var bouton := func(t: String): for bt in J.ui.panneau.find_children("*", "Button", true, false): if J.tr(bt.text) == t and not bt.is_queued_for_deletion(): bt.pressed.emit()
+	var ecrit := func(): return FileAccess.open(Jeu.FICHIER, FileAccess.READ).get_var().joueur.inv.get("bois", 0)
+	J.ui.panneau.visible = false; J.ui.ouvrir_sac(); appui.call(); ok("retour ferme le sac", J.actif and not J.ui.panneau.visible); appui.call(); ok("retour ouvre le menu", J.actif and J.ui.panneau.visible)
+	J.P.inv.bois = 71; bouton.call("Save"); ok("menu : sauvegardé", ecrit.call() == 71 and J.actif and not J.ui.panneau.visible and J.ui.l_dire.text == "Game saved.")
+	appui.call(); bouton.call("Resume"); ok("menu : reprendre", J.actif and not J.ui.panneau.visible); appui.call(); J.P.inv.bois = 72; appui.call(); ok("deux retours : sauvegarde et quitte", ecrit.call() == 72 and not J.actif)
 ## Plusieurs graines : lieux atteignables à pied, donjons faisables, temps de fabrication. Option : première graine
 func mondes() -> void:
 	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
@@ -125,7 +136,7 @@ func photos() -> void:
 	await photo("jour"); var a := trouver("arbre"); pres(a); outil("epee"); await frapper(1); await att(.15); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://arbre.png")
 	J.moi.p = Monde.centre(w().entrees[0]) + Vector2(0, 2); await photo("entree"); J._utiliser(w().entrees[0]); await att(.7); await photo("donjon"); J.moi.p = Monde.centre(w().plan(0).coffre) + Vector2(0, 2); J.P.image = 1; J._qualite(); await photo("coffre"); J.rendu.horizon = true; await att(1); await photo("pres_donjon"); J.rendu.horizon = false; await att(1); J.ui.ouvrir_carte(); await att(4); await photo("carte"); J.ui.panneau.visible = false
 	J.moi.p = w().depart + Vector2(40, 60); await photo("loin"); J.rendu.horizon = true; J.moi.p = Monde.centre(w().entrees[0]) + Vector2(2, 5); await att(1.2); await photo("pres_ile"); J.rendu.horizon = false; await att(1); J.moi.p = Vector2(w().depart.x - 7, w().front(int(w().depart.x)) + 6); await photo("frontiere")
-	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac")
+	J.moi.p = w().depart + Vector2(0, 1); J.P.image = 0; J._qualite(); await photo("leger"); J.P.image = 3; J._qualite(); J.rendu.horizon = true; w().t = 196; await att(1.5); await photo("soir"); J.rendu.horizon = false; w().t = 250; Ciel.forcee = 3; await att(3); await photo("nuit"); J.ui.ouvrir_sac(); await photo("sac"); J.ui.ouvrir_menu(); await photo("menu")
 	print("triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func doigt(i: int, p: Vector2, bas: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.pressed = bas; e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()
 func glisse(i: int, p: Vector2, r := Vector2.ZERO) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.relative = root.get_screen_transform().basis_xform(r); e.position = root.get_screen_transform() * p; Input.parse_input_event(e); Input.flush_buffered_events()
