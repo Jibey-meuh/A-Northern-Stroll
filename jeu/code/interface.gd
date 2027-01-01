@@ -116,6 +116,13 @@ func _bouton(p: Control, s: String, a: Callable, clair := false) -> Button:
 	var b := Button.new(); b.text = s; b.custom_minimum_size.y = 48; b.pressed.connect(func(): jeu.son.jouer("clic"); a.call()); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(b)
 	if clair: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color("4fc3b0")))
 	return b
+## Réglage de volume : [−] nom [+]. Le menu n'est pas reconstruit, pour garder sa place dans la page
+func _volume(p: Control, s: String, cle: String, bs: Button) -> void:
+	var h := HBoxContainer.new(); h.name = "vol_" + cle; h.add_theme_constant_override("separation", 8); p.add_child(h); var l := Label.new()
+	var ecrire := func(): l.text = tr(s) % (jeu.P[cle] * 20); bs.text = "Sons : coupés" if jeu.P.muet else "Sons : activés"
+	var moins := _bouton(h, "-", func(): jeu.changer_volume(cle, -1); ecrire.call(), true); h.add_child(l); var plus := _bouton(h, "+", func(): jeu.changer_volume(cle, 1); ecrire.call(), true)
+	for b in [moins, plus]: b.custom_minimum_size.x = 56; b.add_theme_font_size_override("font_size", 22)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ecrire.call()
 func _texte(p: Control, s: String, t := 15, c := Color.WHITE) -> Label: var l := Label.new(); l.text = s; l.add_theme_font_size_override("font_size", t); l.add_theme_color_override("font_color", c); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(l); return l
 func _accueil() -> void:
 	var v := _carte(accueil, 292); _texte(v, "A Northern Stroll", 32).horizontal_alignment = 1; _texte(v, "Le jour, cultive et bâtis ton village. La nuit, le folklore se réveille.", 14)
@@ -145,4 +152,4 @@ func ouvrir_sac(garder := false) -> void:
 	if P.epee + 1 < Donnees.EPEES.size(): var N: Dictionary = Donnees.EPEES[P.epee + 1]; var b := _bouton(v, tr(N.n) + "\n" + ", ".join(N.cost.keys().map(func(k): return "%d/%d %s" % [P.inv.get(k, 0), N.cost[k], tr(Donnees.ITEMS[k]).to_lower()])), jeu.forger); b.disabled = not jeu.peut(N.cost); b.icon = img["epee%d" % (P.epee + 1)]; b.expand_icon = true
 	else: _texte(v, "Ta lame est au sommet de son art.")
 	_texte(v, "Partie", 20); if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
-	_bouton(v, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); _bouton(v, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _bouton(v, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(v, LANGUE, jeu.changer_langue, true); _bouton(v, "Retour à l’accueil", jeu.sortir, true); _bouton(v, "Fermer", func(): panneau.visible = false)
+	_bouton(v, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(v, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(v, "Ambiance : %d %%", "ambiance", bs); _volume(v, "Bruitages : %d %%", "bruits", bs); _bouton(v, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(v, LANGUE, jeu.changer_langue, true); _bouton(v, "Retour à l’accueil", jeu.sortir, true); _bouton(v, "Fermer", func(): panneau.visible = false)

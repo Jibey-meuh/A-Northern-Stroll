@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.2.2 (2027-01-01)
+
+- Footsteps are much quieter. / Les bruits de pas sont bien plus discrets.
+- Two volume settings in the Bag menu: ambience (rain, thunder, birds, crickets) and sound effects. / Deux réglages de volume dans le menu Sac : l'ambiance (pluie, tonnerre, oiseaux, grillons) et les bruitages.
+
 ## 0.2.1 (2027-01-01)
 
 - The version number and its date now show on the title screen. / Le numéro de version et sa date s'affichent sur l'écran d'accueil.
