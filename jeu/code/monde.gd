@@ -113,7 +113,7 @@ func _bloc(k: Vector2i) -> Bloc:
 	var b: Bloc = _blocs.get(k); if b: return b
 	if _blocs.size() > 220: for vieux in _blocs.keys().slice(0, 90): _blocs.erase(vieux)   # les blocs quittés depuis longtemps se refabriquent au besoin
 	b = Bloc.new(); b.s.resize(B * B); b.o.resize(B * B); b.d.resize(B * B)
-	if k.x >= DX >> 4: _bloc_donjon(k, b)
+	if k.x >= (DX - DPAS / 2) >> 4: _bloc_donjon(k, b)
 	else: _bloc_ile(k, b)
 	if modifs:
 		for i in B * B:

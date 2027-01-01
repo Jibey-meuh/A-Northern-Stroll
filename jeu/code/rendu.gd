@@ -59,7 +59,7 @@ func tout_salir() -> void: for k in _blocs: _sales[k] = true
 func _haut(k: Vector2i) -> PackedFloat32Array:
 	if _hauteurs.has(k): return _hauteurs[k]
 	var H := PackedFloat32Array(); H.resize((B + 1) * (B + 1)); const R := 4; const L := B + 2 * R + 1
-	if k.x >= Monde.DX >> 4: _hauteurs[k] = H; return H   # sous terre, tout est plat
+	if k.x >= (Monde.DX - Monde.DPAS / 2) >> 4: _hauteurs[k] = H; return H   # sous terre, tout est plat
 	var G := Monde.grille(k, 8, w.graine + 3); var mil := Vector2(k * B) + Vector2(8, 8); var pres := w.clairs.filter(func(l): return l[0].distance_to(mil) < 30)
 	var S := PackedByteArray(); S.resize(L * L); var o := k * B - Vector2i(R, R); var eau := false
 	for y in L: for x in L: if w.sol(o + Vector2i(x, y)) == 1: S[y * L + x] = 1; eau = true
