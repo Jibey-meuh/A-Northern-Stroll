@@ -21,6 +21,7 @@ const ITEMS := {
 	"gibier": "Gibier",
 	"champignon": "Champignon",
 	"oreille": "Oreille de korrigan",
+	"petale": "Pétales",
 	"flamme": "Flamme de follet",
 	"queue": "Queue de kobold",
 	"aile": "Aile de nachtkrapp",
@@ -63,7 +64,8 @@ const OBJ := {
 	"paroi": {"solid": 1},
 	"coffre": {"solid": 1},
 	"coffre_ouvert": {"solid": 1, "regrow": ["coffre", 900]},
-	"fleur": {},
+	"fleur": {"hp": 1, "drop": [["petale", 1, 2]], "next": "tige"},
+	"tige": {"regrow": ["fleur", 240]},
 	"champi": {"hp": 1, "drop": [["champignon", 1, 1]], "next": "mousse"},
 	"mousse": {"regrow": ["champi", 300]},
 	"navet": {"crop": 1},
@@ -90,6 +92,7 @@ const OBJ := {
 	"armurerie": {"solid": 1, "built": "armurerie"},
 	"magie": {"solid": 1, "built": "magie"},
 	"cuisine": {"solid": 1, "built": "cuisine"},
+	"metier": {"solid": 1, "built": "metier"},
 	"passage": {"solid": 1, "built": "passage", "tourne": 1},
 }
 
@@ -145,6 +148,7 @@ const TOOLS := [
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},
 	{"id": "cuisine", "n": "Cuisine", "cat": "atelier", "cost": {"bois": 6, "pierre": 6}, "put": "cuisine"},
+	{"id": "metier", "n": "Métier à tisser", "cat": "atelier", "cost": {"bois": 8, "graine": 2}, "put": "metier", "d": "Pour coudre des vêtements et les teindre. La laine vient des moutons."},
 	{"id": "passage", "n": "Portail", "cat": "atelier", "cost": {"pierre": 8, "poudre": 6}, "put": "passage", "teintes": "passages", "d": "Deux portails de la même couleur sont reliés. Les animaux qui te suivent passent avec toi."},
 ]
 
@@ -167,6 +171,7 @@ const ETABLIS := {
 	"forge": {"n": "Forge", "d": "Armes et outils"},
 	"armurerie": {"n": "Armurerie", "d": "Armures et équipements"},
 	"magie": {"n": "Table de magie", "d": "Sorts, potions et pierres"},
+	"metier": {"n": "Métier à tisser", "d": "Vêtements et teintures"},
 	"cuisine": {"n": "Cuisine", "d": "De bons plats, aux effets qui durent 5 minutes"},
 }
 ## Recettes. chez = établi, img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
@@ -192,6 +197,41 @@ const RECETTES := [
 	{"chez": "cuisine", "donne": ["queue_rotie", 1], "n": "Queue rôtie", "d": "4 cœurs, 1 dégât de plus et évite 10 % des dégâts", "img": "i_queue_rotie", "cost": {"queue": 1, "champignon": 2}},
 	{"chez": "cuisine", "donne": ["aile_flambee", 1], "n": "Aile flambée", "d": "3 cœurs, plus rapide et plus d’endurance", "img": "i_aile_flambee", "cost": {"aile": 1, "flamme": 1}},
 ]
+## Vêtements, purement décoratifs, cousus au métier à tisser. m = modèle, c = couleur d'origine ("" = couleur du joueur), jambe = modèle des jambes, cost = prix (sans prix : offert)
+## 32 par liste au plus, et toujours ajouter à la fin : c'est le numéro qui est envoyé aux copains.
+const HABITS := {
+	"tunique": {"n": "Tunique", "m": "corps", "c": ""},
+	"pyjama_raye": {"n": "Pyjama rayé", "m": "h_raye", "c": "#7fb2dd", "jambe": "j_pyjama", "cost": {"laine": 2}},
+	"pyjama_pois": {"n": "Pyjama à pois", "m": "h_pois", "c": "#f08fb0", "jambe": "j_pyjama", "cost": {"laine": 2}},
+	"pyjama_etoile": {"n": "Pyjama étoilé", "m": "h_etoile", "c": "#4a568f", "jambe": "j_pyjama", "cost": {"laine": 2, "poudre": 1}},
+	"pull": {"n": "Pull en laine", "m": "h_pull", "c": "#b5484f", "cost": {"laine": 3}},
+	"salopette": {"n": "Salopette", "m": "h_salopette", "c": "#5b7fae", "jambe": "j_salopette", "cost": {"laine": 2, "graine": 2}},
+	"robe": {"n": "Robe à fleurs", "m": "h_robe", "c": "#f2c14e", "jambe": "j_collant", "cost": {"laine": 2, "petale": 3}},
+	"manteau": {"n": "Manteau d’hiver", "m": "h_manteau", "c": "#4f7d6b", "cost": {"laine": 4, "bois": 2}},
+	"poncho": {"n": "Poncho", "m": "h_poncho", "c": "#e0823d", "cost": {"laine": 3}},
+	"cape": {"n": "Cape de voyage", "m": "h_cape", "c": "#8a63c9", "cost": {"laine": 3, "pierre": 1}},
+}
+const BONNETS := {
+	"pointu": {"n": "Bonnet pointu", "m": "bonnet", "c": ""},
+	"aucun": {"n": "Tête nue", "m": "b_aucun", "c": ""},
+	"nuit": {"n": "Bonnet de nuit", "m": "b_nuit", "c": "#7fb2dd", "cost": {"laine": 1}},
+	"sanglier": {"n": "Bonnet sanglier", "m": "b_sanglier", "c": "#9a6a74", "cost": {"laine": 2, "bois": 2}},
+	"lapin": {"n": "Bonnet lapin", "m": "b_lapin", "c": "#f6efe6", "cost": {"laine": 2}},
+	"ours": {"n": "Bonnet ours", "m": "b_ours", "c": "#a8714e", "cost": {"laine": 2}},
+	"renard": {"n": "Bonnet renard", "m": "b_renard", "c": "#e8823d", "cost": {"laine": 2}},
+	"mouton": {"n": "Bonnet mouton", "m": "b_mouton", "c": "#fbf3e4", "cost": {"laine": 3}},
+	"vache": {"n": "Bonnet vache des Highlands", "m": "b_vache", "c": "#c9743f", "cost": {"laine": 2, "lait": 1}},
+	"poule": {"n": "Bonnet poule", "m": "b_poule", "c": "#fff6e6", "cost": {"laine": 2, "oeuf": 1}},
+	"cerf": {"n": "Bonnet cerf", "m": "b_cerf", "c": "#b98454", "cost": {"laine": 2, "bois": 3}},
+	"chat": {"n": "Bonnet chat", "m": "b_chat", "c": "#5c5a75", "cost": {"laine": 2}},
+	"grenouille": {"n": "Bonnet grenouille", "m": "b_grenouille", "c": "#7fc45a", "cost": {"laine": 2, "champignon": 1}},
+	"hibou": {"n": "Bonnet hibou", "m": "b_hibou", "c": "#8f7a66", "cost": {"laine": 2, "poudre": 1}},
+}
+## Teintures : 15 au plus, ajouter à la fin. Le numéro 0 veut dire « couleur d'origine » ; la première d'ici a donc le numéro 1.
+const TEINTURES := ["#f4ede0", "#4a4456", "#9b9db3", "#8a5a42", "#d9504c", "#f0883c", "#f4c94a", "#8cc152", "#3f9d78", "#4fb3c9", "#4467b5", "#8a63c9", "#f28bb5", "#f7c9d4"]
+const PRIX_TEINTURE := {"petale": 2}
+## Couleur d'un vêtement : teinture, sinon couleur d'origine, sinon celle du joueur
+static func couleur_habit(v: Dictionary, teinte: int, joueur: String) -> String: return TEINTURES[teinte - 1] if teinte > 0 and teinte <= TEINTURES.size() else v.c if v.c else joueur
 ## Modèle tenu en main, dans l'ordre envoyé aux copains
 const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton"]
 
@@ -259,5 +299,6 @@ const QUETES := [
 	"Apprivoise un animal : reste immobile près de lui, puis touche-le",
 	"Construis une cuisine et prépare un plat",
 	"Relie deux portails de la même couleur et traverse-les",
+	"Construis un métier à tisser et couds un vêtement",
 	"Prototype terminé. Ton village t’attend !",
 ]
