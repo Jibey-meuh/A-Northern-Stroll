@@ -740,3 +740,70 @@ func mesures() -> void:
 func detail() -> void:
 	var D := {}; for b in J.rendu._blocs.values(): for m in b.lots.values(): if m.visible: var k: String = b.lots.find_key(m); var f: int = m.multimesh.mesh.surface_get_array_len(0) / 3; var e: Array = D.get_or_add(k, [0, f]); e[0] += m.multimesh.instance_count
 	var L := D.keys(); L.sort_custom(func(x, y): return D[x][0] * D[x][1] > D[y][0] * D[y][1]); print("   ", ", ".join(L.slice(0, 9).map(func(k): return "%s %d x %d" % [k, D[k][0], D[k][1]])))
+## Toute l'histoire, du premier arbre à Nidhogg, par les vraies actions du jeu ; la partie est sauvée puis relue à chaque étape
+func progression() -> void:
+	J.entrer("Essai"); J._spawn = 1e9; await histoire()
+func histoire() -> void:
+	var riche := func(): for k in Donnees.ITEMS: J.P.inv[k] = maxi(J.P.inv.get(k, 0), 300)
+	var tape := func(k: String, compte: String, n: int): for i in 40:
+		if J.P.n.get(compte, 0) >= n: break
+		var c := proche(k); if c.x < -9000: break
+		J.moi.p = Monde.centre(c) + Vector2(0, .95); J.moi.a = PI; J._coup_decor(c, 9)
+	var bat := func(id: String, c: Vector2i, te := 0): w().poser(c, 0, ""); J.P.teintes[id] = te; outil(id); J.moi.p = Monde.centre(c) + Vector2(0, 1.1); J.construire(c); return w().objet(c) == id
+	var tue := func(k: String):
+		for i in 300: await process_frame; if J.betes.any(func(m): return m.k == k): break
+		ok("  %s est venu" % k, J.betes.any(func(m): return m.k == k)); for i in 90: for m in J.betes.duplicate(): if m.k == k: J.moi.pv = 10; J.moi.ko = 0.0; J.moi.p = m.p + Vector2(0, 2); J._toucher_bete(m, 4, Vector2.UP); await process_frame
+	var fouille := func(a: int, b: int, boss: String):
+		for i in range(a, b): if w().biome(Monde.centre(w().plan(i).coffre)) == (3 if a == 10 else a / 4):
+			var e := w().entrees[i]; J.moi.p = Monde.centre(e) + Vector2(0, 1.2); J.betes.clear(); J._utiliser(e); ok("  descente %d" % i, Monde.sous_terre(J.moi.p)); var c: Vector2i = w().plan(i).coffre; J.moi.p = Monde.centre(c) + Vector2(0, 1.2)
+			if w().objet(c) != "coffre": w().t += 1000
+			J._utiliser(c); if boss: await tue.call(boss); J.betes.clear(); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J._utiliser(c)
+			ok("  coffre ouvert", w().objet(c) == "coffre_ouvert"); J._utiliser(w().plan(i).sortie); ok("  dehors", not Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25)); break
+	var g := V(0, 0); var garde := -1
+	while J.P.q < Donnees.QUETES.size() - 1 and garde != J.P.q:
+		garde = J.P.q; riche.call(); J.moi.pv = 10; J.moi.ko = 0.0; J.moi.inv = 0; J.ui.panneau.visible = false; if J.moi.forme: J.moi.forme = ""
+		var c := V(-4, 6)
+		match garde:
+			0: await tape.call("arbre", "bois", 8)
+			1: w().poser(c, 0, ""); outil("houe"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J.construire(c)
+			2: for i in 3: var q := c + Vector2i(i, 0); w().poser(q, 2, ""); outil("graine"); J.moi.p = Monde.centre(q) + Vector2(0, 1); J.construire(q)
+			3: for i in 4: var q := V(3 + i, 5); w().poser(q, 0, ""); J.moi.p = Monde.centre(q); outil("mur"); J.murer(Monde.arete(q, Vector2i.UP))
+			4: bat.call("feu", c)
+			5: bat.call("lit", c + Vector2i(0, 2)); J._utiliser(c + Vector2i(0, 2))
+			6: bat.call("forge", c + Vector2i(2, 2)); J._utiliser(c + Vector2i(2, 2)); for r in Donnees.RECETTES: if r.get("f") == "epee": J.fabriquer(r)
+			7: for i in 3: var q := c + Vector2i(i, 0); w().poser(q, 2, "navet", w().t - 900); J.moi.p = Monde.centre(q) + Vector2(0, 1); J._utiliser(q)
+			8: J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
+			9: if not J.betes.any(func(m): return m.k == "twrch"): J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
+		if garde == 9: await tue.call("twrch")
+		match garde:
+			10: J.moi.p = w().depart; J.transformer()
+			11, 21: J.moi.p = Monde.centre(w().rune) + Vector2(0, 1.2); J._utiliser(w().rune)
+			13: bat.call("armurerie", c); bat.call("magie", c + Vector2i(2, 0))
+			14: var o := V(-2, -9); for x in range(-1, 6): for y in range(-1, 6): w().poser(o + Vector2i(x, y), 0, "")
+			15: for i in 9: var a := Animaux.nouvel("poule", J.moi.p + Vector2(.8, 0)); w().animaux.append(a); for n in 9: a.s = 0; a.repas = -1.0; J.offrir(a)
+			16: for r in Donnees.RECETTES: if r.chez == "cuisine": J.fabriquer(r); break
+			17: bat.call("passage", V(5, 8)); bat.call("passage", V(9, 8)); J._utiliser(V(5, 8))
+			18: J.coudre("bonnet", "ours" if Donnees.BONNETS.has("ours") else Donnees.BONNETS.keys()[3])
+			19: tape.call("aulne", "aulne", 5)
+			22: tape.call("roseau", "roseau", 5)
+			24: J.moi.p = Monde.centre(w().isba) + Vector2(0, 2.2); J._utiliser(w().isba)
+			25: J.moi.p = Monde.centre(w().quais[0]) + Vector2(0, 1.6); J._utiliser(w().quais[0]); ok("  sur les monts", w().biome(J.moi.p) == 3 and w().libre(J.moi.p, .25))
+			26: tape.call("cristal", "givre", 5)
+			28: J.moi.p = Monde.centre(w().ygg) + Vector2(0, 2.2); J._utiliser(w().ygg)
+		match garde:
+			12: await fouille.call(0, 4, "")
+			14:
+				var o := V(-2, -9); for i in 4: for b in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(0, i), Vector2i.LEFT], [Vector2i(3, i), Vector2i.RIGHT], [Vector2i(i, 3), Vector2i.DOWN]]: J.moi.p = Monde.centre(o + b[0]); outil("porte" if i == 3 and b[1] == Vector2i.DOWN else "mur"); J.murer(Monde.arete(o + b[0], b[1]))
+				outil("etage"); J.moi.p = Monde.centre(o + Vector2i(1, 1)); J.construire(o + Vector2i(1, 1)); J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.moi.a = PI; outil("escalier"); J.construire(o + Vector2i(1, 1))
+			20: await fouille.call(4, 8, "krampus")
+			21: await tue.call("roi")
+			23: await fouille.call(8, 10, "vodianoi")
+			24: await tue.call("hutte"); await tue.call("yaga")
+			27: await fouille.call(10, 12, "garm")
+			28: await tue.call("nidhogg")
+		outil("epee"); await att(.15); ok("%d. %s" % [garde, Donnees.QUETES[garde]], J.P.q > garde)
+		J.betes.clear(); J.sauver(); var h := w().exporter().hash(); var q0: int = J.P.q; J._lire(); J._ouvrir(); ok("  sauvé et relu", w().exporter().hash() == h and J.P.q == q0)
+	ok("histoire finie", J.P.q == Donnees.QUETES.size() - 1 and w().vaincus.size() >= 5)
+func proche(k: String) -> Vector2i:
+	var c0 := {"arbre": w().depart, "aulne": Monde.centre(w().rune), "roseau": Monde.centre(w().isba), "cristal": Monde.centre(w().ygg)}[k] as Vector2; for r in range(3, 70): for i in range(-r, r + 1): for v in [Vector2i(i, -r), Vector2i(i, r), Vector2i(-r, i), Vector2i(r, i)]: if w().objet(Monde.case_de(c0) + v) == k: return Monde.case_de(c0) + v
+	return Vector2i(-9999, 0)

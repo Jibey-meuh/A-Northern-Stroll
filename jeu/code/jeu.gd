@@ -838,7 +838,8 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 			var b: PackedByteArray = d.decompress_dynamic(20_000_000, FileAccess.COMPRESSION_DEFLATE); var m := Monde.importer(bytes_to_var(b)) if b.size() > 4 else null; if not m: _coupe("Le monde reçu est abîmé. Réessaie."); return
 			w = m; betes.clear(); rendu.charger(w); moi.p = w.depart; _attend = false; entrer(P.nom); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
 		"case":
-			if d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1)): w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
+			if not (d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1))): return
+			w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
 			if d[2] != "toit": rendu.reagir(d[0], "rebond")
 		"coffre": if d is Vector2i and w.objet(d) == "coffre": _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
