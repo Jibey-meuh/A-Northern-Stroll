@@ -25,6 +25,7 @@ signal change(c: Vector2i)
 
 var graine := 1
 var t := 20.0
+var rythme := 0            ## numéro dans Donnees.RYTHMES
 var boss1 := false
 var vaincus := {}          ## boss vaincus après le premier : nom -> true
 var rune := Vector2i.ZERO   ## pierre runique, où dort le Roi des Aulnes
@@ -357,6 +358,7 @@ static func milieu(c: Vector2i) -> Vector2: return centre(c) if c.x < BORD_H.x e
 ## Bord le plus proche d'un point
 static func arete_visee(p: Vector2) -> Vector2i:
 	var c := case_de(p); var q := p - Vector2(c); var L := [q.y, 1 - q.x, 1 - q.y, q.x]; return arete(c, COTES[L.find(L.min())])
+func bord(c: Vector2i, v: Vector2i) -> String: return brut(arete(c, v))
 func cloison(c: Vector2i, v: Vector2i) -> bool: return brut(arete(c, v)) in Donnees.PAROIS
 ## Cases d'une pièce fermée par des murs, vide si elle est ouverte. À l'étage, le vide ouvre la pièce
 func piece(c: Vector2i) -> Array[Vector2i]:
@@ -370,15 +372,43 @@ func piece(c: Vector2i) -> Array[Vector2i]:
 		i += 1
 	return L
 ## Vrai si ce point est dans un enclos dont une bête ne peut pas sortir
-func enclos(p: Vector2) -> bool:
-	var L: Array[Vector2i] = [case_de(p)]; var vu := {L[0]: true}; var i := 0
+func enclos(p: Vector2) -> bool: return not pre(case_de(p)).is_empty()
+## Cases de l'enclos qui contient c, vide s'il est ouvert. dehors : cases qu'on sait déjà ouvertes, complétées au passage
+func pre(c: Vector2i, dehors := {}) -> Array[Vector2i]:
+	var L: Array[Vector2i] = [c]; var vu := {c: true}; var i := 0
 	while i < L.size():
 		for v in COTES:
-			var x: Vector2i = L[i] + v; if vu.has(x) or cloison(L[i], v) or solide(centre(x), true): continue
-			if L.size() >= PIECE_ENCLOS: return false
+			var x: Vector2i = L[i] + v; if vu.has(x) or bord(L[i], v) in Donnees.BORDS or solide(centre(x), true): continue
+			if L.size() >= PIECE_ENCLOS or dehors.has(x): dehors.merge(vu); return [] as Array[Vector2i]
 			vu[x] = true; L.append(x)
 		i += 1
-	return true
+	return L
+## Parties d'avant la 0.18 : une clôture occupait toute une case. La ligne garde sa forme et passe sur les bords (nord et ouest de ses cases) ; un enclos fermé le reste toujours
+func _amincir() -> void:
+	var F := {}; for c in modifs: if c.x < BORD_H.x and modifs[c][1] in Donnees.CLOTURES: F[c] = modifs[c][1]
+	if F.is_empty(): return
+	var pres := []; var vus := {}; var dehors := {}   # enclos fermés, avant de toucher à quoi que ce soit
+	for c in F: for v in COTES:
+		var x: Vector2i = c + v; if F.has(x) or vus.has(x) or dehors.has(x) or solide(centre(x), true): continue
+		var L := pre(x, dehors); if L: pres.append(L)
+		for y in L: vus[y] = true
+	var B := {}; var mettre := func(c: Vector2i, v: Vector2i, k: String): var e := arete(c, v); if brut(e) == "" and B.get(e) != "portillon": B[e] = k
+	const E := Vector2i.RIGHT; const S := Vector2i.DOWN; const N := Vector2i.UP; const O := Vector2i.LEFT
+	for c in F:
+		var k: String = F[c]; var e := F.has(c + E); var s := F.has(c + S); var n := F.has(c + N); var o := F.has(c + O)
+		# un portillon garde une seule place ; en bout de ligne, il prend celle de la clôture d'avant
+		if e: mettre.call(c, N, "portillon" if k == "portillon" or (F[c + E] == "portillon" and not F.has(c + E + E) and (F.has(c + E + S) or F.has(c + E + N))) else "cloture")
+		if s: mettre.call(c, O, "portillon" if (k == "portillon" and not e) or (F[c + S] == "portillon" and not F.has(c + S + S) and (F.has(c + S + E) or F.has(c + S + O)) and not F.has(c + S + E)) else "cloture")
+		if not e and not s and not (n and o):   # bout de ligne, ou clôture seule
+			if n: mettre.call(c, O, k)
+			else: mettre.call(c, N, k)
+		if not e and not s and F.has(c + E + S): mettre.call(c, N, k); mettre.call(c + E, O, "cloture")
+		if not o and not s and F.has(c + O + S): mettre.call(c, O, k); mettre.call(c + O + S, N, "cloture")
+	for c in F: poser(c, sol(c), "")
+	for e in B: poser(e, 6, B[e])
+	for L in pres:   # bordé d'eau, de murs ou de rochers, il pourrait s'être ouvert : on le referme là où étaient ses clôtures
+		if pre(L[0]): continue
+		for c in L: for v in COTES: if F.has(c + v) and bord(c, v) == "": poser(arete(c, v), 6, F[c + v])
 const PIECE_ENCLOS := 150
 func a_porte(L: Array[Vector2i]) -> bool: return L.any(func(c): return COTES.any(func(v): return brut(arete(c, v)) == "porte"))
 ## Cases couvertes de la maison qui contient c, au niveau juste sous le toit, toutes pièces comprises. Vide si rien n'est couvert
@@ -400,12 +430,13 @@ func separe(a: Vector2, b: Vector2) -> bool:
 		if d.y and cloison(c + Vector2i(d.x, 0), Vector2i(0, d.y)): return true
 		c = x
 	return false
+const ARRETE := ["mur", "fenetre", "cloture"]   ## bords qui arrêtent aussi le joueur ; portes et portillons n'arrêtent que les bêtes
 const EPAIS := .07   ## demi-épaisseur d'un mur
 func _touche_mur(p: Vector2, r: float, bete: bool) -> bool:
 	var x := r + EPAIS; var y := r * .6 + EPAIS; var q := au_sol(p)
 	if not (aretes.has(bloc_de(case_de(q - Vector2(x, y)))) or aretes.has(bloc_de(case_de(q + Vector2(x, y)))) or aretes.has(bloc_de(case_de(q + Vector2(x, -y)))) or aretes.has(bloc_de(case_de(q + Vector2(-x, y))))): return false
-	for i in range(ceili(p.x - x), floori(p.x + x) + 1): for j in range(floori(p.y - y), floori(p.y + y) + 1): var k := brut(Vector2i(i, j) + BORD_V); if k == "mur" or k == "fenetre" or (bete and k == "porte"): return true
-	for j in range(ceili(p.y - y), floori(p.y + y) + 1): for i in range(floori(p.x - x), floori(p.x + x) + 1): var k := brut(Vector2i(i, j) + BORD_H); if k == "mur" or k == "fenetre" or (bete and k == "porte"): return true
+	for i in range(ceili(p.x - x), floori(p.x + x) + 1): for j in range(floori(p.y - y), floori(p.y + y) + 1): var k := brut(Vector2i(i, j) + BORD_V); if k in ARRETE or (bete and k in Donnees.BORDS): return true
+	for j in range(ceili(p.y - y), floori(p.y + y) + 1): for i in range(floori(p.x - x), floori(p.x + x) + 1): var k := brut(Vector2i(i, j) + BORD_H); if k in ARRETE or (bete and k in Donnees.BORDS): return true
 	return false
 static func teinte(d: float) -> int: return int(d) & 15
 static func quart(d: float) -> int: return int(d) >> 4 & 3
@@ -473,16 +504,18 @@ func bouger(p: Vector2, d: Vector2, r: float, bete := false) -> Array:
 ## Portail suivant de la même couleur, ou null s'il est seul
 func autre_passage(c: Vector2i):
 	var L := passages.keys().filter(func(x): return passages[x] == passages.get(c, -1)); L.sort(); var i := L.find(c); return L[(i + 1) % L.size()] if i >= 0 and L.size() > 1 else null
+func vitesse() -> float: return Donnees.RYTHMES[rythme][1]
 func est_nuit() -> bool: return fmod(t, Donnees.JOUR) > Donnees.NUIT
 func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 4, "hameaux": villages.map(func(v): return v.c), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "hameaux": villages.map(func(v): return v.c), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
-	var w := Monde.new(s.graine, false); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
+	var w := Monde.new(s.graine, false); w.t = float(s.get("t", 20.0)); if s.get("rythme") is int: w.rythme = clampi(s.rythme, 0, Donnees.RYTHMES.size() - 1)
+	w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)
 	for c in s.modifs:
 		var v = s.modifs[c]
@@ -500,7 +533,7 @@ static func importer(s) -> Monde:
 	if S == null:   # monde d'avant les villages : ils s'installent loin de tout ce qui est bâti, et les souches de l'endroit disparaissent
 		var bati := w.modifs.keys().filter(func(c): var m: Array = w.modifs[c]; return c.x < SOCLE.x and (plancher(m[0]) or m[0] == 2 or (m[1] != "" and (Donnees.OBJ[m[1]].has("built") or Donnees.OBJ[m[1]].has("crop"))))).map(au_sol_c); S = Villages.choisir(w, bati)
 		for c in w.modifs.keys(): if S.any(func(v): return maxi(absi(c.x - v.x), absi(c.y - v.y)) <= Villages.DEMI): w.modifs.erase(c)
-	Villages.fonder(w, S); w._blocs.clear()
+	Villages.fonder(w, S); w._blocs.clear(); w._amincir()
 	return w
 ## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
 func noter_vaincus(L) -> bool:

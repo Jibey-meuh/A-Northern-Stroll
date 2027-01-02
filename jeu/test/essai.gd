@@ -29,7 +29,7 @@ func solo() -> void:
 	J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9}, true); outil("houe"); var c := vide(); pres(c); J.construire(c); ok("terre labourée", w().sol(c) == 2); outil("graine"); J.construire(c); ok("semé", w().objet(c) == "navet")
 	w().t += 80; ok("mûr", w().stade(c) == 3); outil("epee"); pres(c); var n: int = J.P.inv.navet; await frapper(1); ok("récolté", J.P.inv.navet > n and w().objet(c) == "")
 	w().poser(c, 0, "", 0)
-	for t in ["lit", "feu", "cloture"]: outil(t); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J.construire(c); ok("posé : " + t, w().objet(c) == t); outil("marteau"); J.construire(c); ok("démonté : " + t, w().objet(c) == "")
+	for t in ["lit", "feu"]: outil(t); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J.construire(c); ok("posé : " + t, w().objet(c) == t); outil("marteau"); J.construire(c); ok("démonté : " + t, w().objet(c) == "")
 	outil("sol"); J.construire(c); ok("plancher", w().sol(c) == 4)
 	await batir(); J.moi.p = w().depart
 	outil("epee"); J.moi.p = w().depart; var b := Betes.nouvelle("korrigan", J.devant(.8)); J.betes.append(b); await frapper(4); ok("korrigan vaincu", not b in J.betes)
@@ -56,6 +56,7 @@ func solo() -> void:
 	J.sauver(); J.P.ambiance = 5; J.P.bruits = 5; J._lire(); ok("volumes gardés", J.P.ambiance == 0 and J.P.bruits == 3); J.ui.panneau.visible = false; J.P.muet = true; J._reglages()
 	J.sauver(); var m2 := w().exporter(); J._lire(); ok("sauvegarde relue", J.w.exporter().hash() == m2.hash())
 	await arcs()
+	await rythme(); await clotures()
 	await outils()
 	await heros()
 	# donjon : entrer, ouvrir le coffre, ressortir
@@ -285,6 +286,67 @@ func batir() -> void:
 	J.ui.panneau.find_child("b_banniere", true, false).pressed.emit(); await process_frame; await process_frame; J.ui.panneau.find_child("t_4", true, false).pressed.emit(); ok("pièce et couleur choisies", Donnees.TOOLS[J.outil].id == "banniere" and J.teinte_de("banniere") == 4 and not J.ui.panneau.visible and J.P.piece == "banniere" and J.P.recents[0] == "banniere" and J.P.recents.size() == 5)
 	J.choisir(J.outil); ok("retoucher : couleurs", J.ui.panneau.visible); J.ui.panneau.visible = false; J.P.piece = ""; J.P.recents = ["mur", "sol", "porte", "toit"]
 	w().modifs = avant; w().hauts.clear(); w().aretes.clear(); w().socles.clear(); w().feux.clear(); w().lampes.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J.P.n.erase("toit"); J.P.n.erase("escalier"); J._spawn = 0; outil("epee"); J.ui.rafraichir(); J.moi.pv = 10
+## Enclos de t cases à partir de o, portillon au sud dans la colonne p
+func _pre(o: Vector2i, t: Vector2i, p: int) -> void:
+	for x in t.x: w().poser(Monde.arete(o + Vector2i(x, 0), Vector2i.UP), 6, "cloture"); w().poser(Monde.arete(o + Vector2i(x, t.y - 1), Vector2i.DOWN), 6, "portillon" if x == p else "cloture")
+	for y in t.y: w().poser(Monde.arete(o + Vector2i(0, y), Vector2i.LEFT), 6, "cloture"); w().poser(Monde.arete(o + Vector2i(t.x - 1, y), Vector2i.RIGHT), 6, "cloture")
+## Clôtures entre deux cases ; anciennes clôtures, larges d'une case, reprises sans ouvrir un seul enclos
+func clotures() -> void:
+	if not J.actif: J.entrer("Essai")
+	var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv.duplicate(); J.betes.clear(); J._spawn = 999; J.P.inv = {"bois": 200, "pierre": 200}; var o := V(-3, -3)
+	for y in range(-3, 10): for x in range(-3, 10): w().poser(o + Vector2i(x, y), 0, "")
+	J.moi.p = Monde.centre(o); J.moi.a = PI; outil("cloture"); J._recharge = 0; J.agir(); var e := Monde.arete(o, Vector2i.UP); ok("clôture sur le bord, case libre", w().brut(e) == "cloture" and w().brut(o) == "" and J.P.inv.bois == 199)
+	ok("elle arrête le joueur", not w().bouger(Monde.centre(o), Vector2(0, -1), .25)[1]);
+	for c in range(9).map(func(i): return Vector2i(i % 3, i / 3)): for v in Monde.COTES: if not Rect2i(0, 0, 3, 3).has_point(c + v): J.moi.p = Monde.centre(o + c); outil("portillon" if c == Vector2i(1, 2) and v == Vector2i.DOWN else "cloture"); J.murer(Monde.arete(o + c, v))
+	ok("enclos fermé, sans toit ni plancher", w().enclos(Monde.centre(o)) and w().brut(o + Monde.DESSUS) == "" and w().sol(o) == 0 and w().piece(o).is_empty())
+	var g := Monde.centre(o + Vector2i(1, 2)); ok("le portillon : moi oui, les bêtes non", w().bouger(g, Vector2(0, 1), .25)[1] and not w().bouger(g, Vector2(0, 1), .25, true)[1]); ok("on frappe par-dessus", not w().separe(g, g + Vector2(0, 1)))
+	J.moi.p = Monde.centre(o); J.moi.a = PI; outil("marteau"); J._recharge = 0; var b0: int = J.P.inv.bois; J.agir(); ok("démontée et rendue", w().brut(e) == "" and J.P.inv.bois == b0 + 1 and not w().enclos(Monde.centre(o)))
+	for c in range(9).map(func(i): return Vector2i(i % 3, i / 3)): for v in Monde.COTES: if not Rect2i(0, 0, 3, 3).has_point(c + v): J.moi.p = Monde.centre(o + c); outil("porte" if c == Vector2i(0, 0) and v == Vector2i.UP else "mur"); J.murer(Monde.arete(o + c, v))
+	ok("clôtures changées en murs : maison finie", w().brut(o + Monde.DESSUS) == "toit"); await att(.1)
+	# anciennes parties : un enclos simple, puis 300 dessins au hasard, avec des murs et des rochers
+	var ancien := func(F: Dictionary) -> Monde:
+		var m := Monde.new(4242); for y in range(-3, 10): for x in range(-3, 10): m.modifs[o + Vector2i(x, y)] = [0, "", 0.0]
+		for c in F: m.modifs[c] = [0 if c.x < Monde.BORD_H.x else 6, F[c], 0.0]
+		var d := m.exporter(); return Monde.importer(d)
+	var F := {}; for i in 7: for c in [Vector2i(i, 0), Vector2i(i, 6), Vector2i(0, i), Vector2i(6, i)]: F[o + c] = "portillon" if c == Vector2i(3, 6) else "cloture"
+	var m: Monde = ancien.call(F); var B := m.modifs.values().filter(func(v): return v[1] in Donnees.CLOTURES); ok("ancien enclos repris : 24 clôtures, 1 portillon", B.size() == 24 and B.filter(func(v): return v[1] == "portillon").size() == 1 and m.pre(o + Vector2i(3, 3)).size() == 36 and m.modifs.keys().all(func(c): return c.x >= Monde.BORD_H.x or not m.modifs[c][1] in Donnees.CLOTURES)); ok("relu une seconde fois : rien ne bouge", Monde.importer(m.exporter()).exporter().hash() == m.exporter().hash())
+	var rates_ := 0; var nb := 0; var perdus := 0; var R := RandomNumberGenerator.new(); R.seed = 5
+	for i in 300:
+		F = {}; for y in 7: for x in 7: if R.randf() < .45: F[o + Vector2i(x, y)] = ["cloture", "cloture", "cloture", "portillon", "rocher"][R.randi() % 5]
+		for j in 4: F[Monde.arete(o + Vector2i(R.randi() % 7, R.randi() % 7), Monde.COTES[R.randi() % 4])] = "mur"
+		var vieux := Monde.new(4242); for y in range(-3, 10): for x in range(-3, 10): vieux.poser(o + Vector2i(x, y), 0, "")
+		for c in F: vieux.poser(c, 0 if c.x < Monde.BORD_H.x else 6, F[c])
+		m = ancien.call(F); for y in 7: for x in 7: var c := o + Vector2i(x, y); if not vieux.solide(Monde.centre(c), true) and vieux.enclos(Monde.centre(c)): nb += 1; rates_ += int(not m.enclos(Monde.centre(c)))
+		if F.values().has("cloture") and not m.modifs.values().any(func(v): return v[1] in Donnees.CLOTURES): perdus += 1
+		for c in F: if c.x >= Monde.BORD_H.x and m.brut(c) != "mur": perdus += 1
+	ok("300 vieux dessins : %d cases d'enclos, %d ouverte(s), %d pertes" % [nb, rates_, perdus], nb > 300 and rates_ == 0 and perdus == 0)
+	w().modifs = avant; for D in [w().hauts, w().aretes, w().socles, w().feux, w().lampes, w()._blocs]: D.clear()
+	J.rendu.charger(w()); J.P.inv = inv; J.P.n.erase("toit"); J._spawn = 0; outil("epee"); J.ui.panneau.visible = false; J.ui.rafraichir(); J.moi.p = w().depart
+## Images : colombages, clôtures en pente, ancienne clôture, réglage
+func photos_colombages() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); w().t = 60; Ciel.forcee = 0
+	for y in range(-9, 9): for x in range(-9, 9): if w().sol(V(x, y)) != 1: w().poser(V(x, y), w().sol(V(x, y)), "")
+	var o := V(-5, -5); for i in 6: for c in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(0, mini(i, 4)), Vector2i.LEFT], [Vector2i(5, mini(i, 4)), Vector2i.RIGHT], [Vector2i(i, 4), Vector2i.DOWN]]: w().poser(Monde.arete(o + c[0], c[1]), 6, "porte" if i == 2 and c[1] == Vector2i.DOWN else "fenetre" if i % 2 else "mur", 0 if i == 2 and c[1] == Vector2i.DOWN else 2)
+	J._finir(w().piece(o), true); J.P.inv = {"bois": 900, "pierre": 900}; J._monter_etage(w().maison(o)); J.P.inv = {"bois": 84}; _pre(V(2, -4), Vector2i(5, 4), 2); for i in 3: w().poser(V(-4 + i, 4), 2, "navet", w().t - 80)
+	_pre(V(-5, 3), Vector2i(5, 3), 2); J.moi.p = w().depart + Vector2(1, 1.5); J.ui.f_dire.visible = false; J.ui._msg = 0; await att(1.5); J.ui.f_dire.visible = false; await photo("c_dehors")
+	J.rendu.horizon = true; J.moi.p = Monde.centre(V(-1, 2)); J.moi.a = PI; await att(2); await photo("c_pres"); J.rendu.horizon = false
+	var P := w().depart; var pire := 0.0   # un enclos sur une vraie pente
+	for y in range(-40, 40, 3): for x in range(-40, 40, 3): var c := V(x, y); if range(36).all(func(i): return w().sol(c + Vector2i(i % 6, i / 6)) == 0) and absf(J.rendu._sommet(c) - J.rendu._sommet(c + Vector2i(5, 5))) > pire: pire = absf(J.rendu._sommet(c) - J.rendu._sommet(c + Vector2i(5, 5))); P = Vector2(c)
+	var q := Vector2i(P); for i in 36: w().poser(q + Vector2i(i % 6, i / 6), 0, "")
+	_pre(q, Vector2i(5, 4), 2); J.moi.p = P + Vector2(2.5, 5.5); await att(2.5); await photo("c_pente")
+	J.ui.ouvrir_teintes("mur"); while J.rendu._a_photographier: await process_frame
+	await photo("c_murs"); J.ui.ouvrir_batir(); while J.rendu._a_photographier: await process_frame
+	J.ui.panneau.get_child(0).scroll_vertical = 9999; await photo("c_batir"); J.ui.ouvrir_sac(true, "partie"); await photo("c_reglages"); J.ui.panneau.visible = false
+## Rapidité du jour et de la nuit : réglage, horloge, sauvegarde, réseau
+func rythme() -> void:
+	if not J.actif: J.entrer("Essai")
+	var R := Donnees.RYTHMES; var t0 := w().t; ok("rythmes traduits, normal au départ", R.all(func(x): return Langue.EN.has(x[0])) and w().rythme == 0 and w().vitesse() == 1)
+	for i in R.size():
+		w().t = 60; J.set_process(false); for n in 50: J._process(.02)
+		ok("%s : %.2f s par seconde" % [R[i][0], w().t - 60], absf(w().t - 60 - R[i][1]) < .01); var copie := Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))); ok("rythme sauvé", copie.rythme == i)
+		J.ui.ouvrir_sac(true, "partie"); var b: Button = J.ui.panneau.find_child("rythme", true, false); ok("bouton à jour", b.text == R[i][0] and not b.disabled); b.pressed.emit(); J.set_process(true); await process_frame
+	ok("retour au premier", w().rythme == 0); var vieux := w().exporter(); vieux.erase("rythme"); ok("monde d'avant : rythme normal", Monde.importer(vieux).rythme == 0); vieux.rythme = 99; ok("numéro abîmé corrigé", Monde.importer(vieux).rythme < R.size())
+	J._recu("rythme", 2, 5); ok("un invité ne règle pas l'heure", w().rythme == 0); J.ui.panneau.visible = false; w().t = t0
 ## Arc-en-ciel : pluie et soleil ensemble, de jour seulement ; images du menu Bâtir
 func _eclaircie() -> void:
 	Ciel.forcee = 2; for i in 60: w().t = 60 + i * Ciel.TRANCHE; if Ciel.eclaircie(w()): return
@@ -739,7 +801,7 @@ func animaux() -> void:
 	m.c = 0; m.s = 0; J.soigner(m); ok("nourri", m.repas >= 0 and not m.pret(w().t)); w().t += 160; J.P.inv.erase("laine"); ok("laine prête", m.pret(w().t)); J.soigner(m); ok("laine ramassée", J.P.inv.laine in [1, 2] and m.repas < 0)
 	# enclos
 	m.p = Monde.centre(o + Vector2i(3, 3)); m.base = m.p; ok("pas encore un enclos", not w().enclos(m.p))
-	for i in 7: for c in [Vector2i(i, 0), Vector2i(i, 6), Vector2i(0, i), Vector2i(6, i)]: w().poser(o + c, 0, "portillon" if c == Vector2i(3, 6) else "cloture")
+	_pre(o, Vector2i(7, 7), 3)
 	ok("enclos fermé", w().enclos(m.p)); J.P.inv.laine = 0; m.repas = w().t - 200; J.demander(m.id, "prendre"); ok("enclos : deux fois plus", J.P.inv.laine in [2, 4]); J.moi.p = Monde.centre(o + Vector2i(3, 8)); var sorti := false; var V0 := Vector2(.05, 1)
 	for a in 16: var q := Monde.centre(o + Vector2i(3, 3)); for i in 60: q = w().bouger(q, Vector2.from_angle(a * TAU / 16) * .12, .25, true)[0]; if not Rect2(Vector2(o), Vector2(7, 7)).has_point(q): sorti = true
 	ok("aucune fuite de l'enclos", not sorti); var q := Monde.centre(o + Vector2i(3, 5)); for i in 30: q = w().bouger(q, Vector2(0, .1), .25)[0]
@@ -755,7 +817,7 @@ func animaux() -> void:
 	# le renard mord, le gibier fuit
 	w().animaux.clear(); var r := Animaux.nouvel("renard", J.moi.p + Vector2(1, 0)); r.prive = 2; r.suit = 1; w().animaux.append(r); var k := Betes.nouvelle("kobold", r.p + Vector2(.8, 0)); J.betes.append(k); await att(.2); ok("le renard mord", k.hp < k.maxi); J.betes.clear(); r.suit = 0
 	J.demander(r.id, "liberer"); ok("rendu à la liberté", not r.ami() and w().exporter().animaux.is_empty()); w().animaux.clear()
-	for y in 7: for x in 7: w().poser(o + Vector2i(x, y), 0, "")
+	for y in 8: for x in 8: for b_ in [Vector2i.ZERO, Monde.BORD_H, Monde.BORD_V]: w().poser(o + Vector2i(x, y) + b_, 6 if b_.x else 0, "")
 	var l := Betes.nouvelle("lievre", J.moi.p + Vector2(0, -1.5)); J.betes.append(l); var l0: float = l.p.distance_to(J.moi.p); await att(1); ok("le lièvre se sauve", l.p.distance_to(J.moi.p) > l0 + .8); var g0: int = J.P.inv.gibier; J.frapper(l.id, 2, Vector2.UP); ok("gibier", J.P.inv.gibier == g0 + 1); J.betes.clear()
 	J.moi.pv = 4; J.P.inv.lait = 1; J.utiliser_objet("lait"); ok("lait bu", J.moi.pv == 9 and J.P.inv.lait == 0)
 	var venus := 0; for i in 400: w().animaux.clear(); venus += int(Animaux.apparaitre(w(), [J.moi.p] as Array[Vector2]).size() > 0)
@@ -794,7 +856,7 @@ func photos_animaux() -> void:
 	var dessin := func(n: String): print("  ", n, " : triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 15; J.P.inv = {"navet": 6, "graine": 9, "gibier": 2, "laine": 3, "lait": 2, "oeuf": 4, "bois": 20}; w().t = 60; Ciel.forcee = 0
 	for y in range(-9, 8): for x in range(-9, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
-	var o := V(-4, -5); for i in 9: for c in [Vector2i(i, 0), Vector2i(i, 6), Vector2i(0, mini(i, 6)), Vector2i(8, mini(i, 6))]: w().poser(o + c, 0, "portillon" if c == Vector2i(4, 6) else "cloture")
+	var o := V(-4, -5); _pre(o, Vector2i(9, 7), 4)
 	J.moi.p = Monde.centre(o + Vector2i(5, 7)); J.moi.a = PI; J.ui.rafraichir(); J.ui.f_dire.visible = false; await photo("a_sans"); dessin.call("sans animaux")
 	var i := 0
 	for k in ["mouton", "vache", "poule", "mouton", "vache", "poule", "mouton", "vache"]: var m := Animaux.nouvel(k, Monde.centre(o + Vector2i(1 + i % 4 * 2, 1 + i / 4 * 3))); m.prive = 3; m.nom = Donnees.NOMS[i]; m.a = [.6, -.5, 1.2, .1, .9, -.8, .3, .7][i]; m.repas = w().t if i % 3 else w().t - 400; m.s = [0, 2, 0, 1, 0, 2, 4, 0][i]; m.c = 99; m.ne = w().t - 20 if i in [5, 6] else Animaux.ADULTE; m.base = m.p; m.d = Vector2(.01, 0); w().animaux.append(m); i += 1

@@ -181,7 +181,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
-			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
+			if o == "porte" and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
@@ -209,13 +209,19 @@ func _murs(b: Dictionary, k: Vector2i) -> void:
 	var coins := {}
 	for e in w.aretes.get(k, {}):
 		var n := Monde.niveau_c(e); _etage_de(b, n); var m := Monde.milieu(Monde.au_sol_c(e) + (Monde.BORD_V if Monde.debout(e) else Monde.BORD_H)) - Vector2(k * B)
-		_poser_mur(b, Donnees.modele("pan_" + w.brut(e), Monde.teinte(w.date(e))), e, PI / 2 if Monde.debout(e) else 0.0, Vector3(m.x, _pied(e), m.y), n)
+		var o := w.brut(e); var nu: bool = o in Donnees.CLOTURES and not n and not Monde.deux_cotes(e).any(func(c): return Monde.plancher(w.sol(c)))
+		var h := [_sommet(Monde.deux_cotes(e)[0]), _sommet(Monde.deux_cotes(e)[0] + (Vector2i.DOWN if Monde.debout(e) else Vector2i.RIGHT))] if nu else [_pied(e), _pied(e)]   # dans l'herbe, une clôture suit la pente
+		_poser_mur(b, Donnees.modele("pan_" + o, Monde.teinte(w.date(e))), e, PI / 2 if Monde.debout(e) else 0.0, Vector3(m.x, (h[0] + h[1]) / 2, m.y), n, h[0] - h[1] if Monde.debout(e) else h[1] - h[0])
 	for q in [k, k + Vector2i.LEFT, k + Vector2i.UP]:
 		for e in w.aretes.get(q, {}):
 			var c := Monde.deux_cotes(e)[0]
 			for x in [c, c + (Vector2i.DOWN if Monde.debout(e) else Vector2i.RIGHT)]: if Monde.bloc_de(Monde.au_sol_c(x)) == k: coins.get_or_add(x, []).append(e)
 	for c in coins:
-		var E: Array = coins[c]; var mat := -1; var h := -9.0; var change := false
+		var E: Array = coins[c].filter(func(e): return w.brut(e) in Donnees.PAROIS)
+		if E.is_empty():   # rien que des clôtures : un piquet à chaque bout
+			var haut: float = coins[c].map(func(e): return _pied(e) if Monde.niveau_c(c) or Monde.deux_cotes(e).any(func(x): return Monde.plancher(w.sol(x))) else _sommet(c)).max()
+			_poser_mur(b, "piquet", Vector2i(-1, -1), 0, Vector3(c.x & 15, haut, c.y & 15), Monde.niveau_c(c)); continue
+		var mat := -1; var h := -9.0; var change := false
 		for e in E:
 			h = maxf(h, _pied(e)); if w.brut(e) == "porte": continue
 			var t_ := Monde.teinte(w.date(e)); change = change or (mat >= 0 and mat != t_); mat = t_
@@ -226,9 +232,12 @@ func _pied(e: Vector2i) -> float:
 	var nu := -9.0; var sol := -9.0
 	for s in Monde.deux_cotes(e): var h := _base(Monde.centre(s)); nu = maxf(nu, h); if Monde.plancher(w.sol(s)): sol = maxf(sol, h)
 	return sol if sol > -9 else nu
-func _poser_mur(b: Dictionary, n: String, e: Vector2i, r: float, p: Vector3, niv: int) -> void:
+## Hauteur du terrain au coin nord-ouest d'une case
+func _sommet(c: Vector2i) -> float: return _haut(Monde.bloc_de(c))[(c.y & 15) * (B + 1) + (c.x & 15)]
+## pente : ce que le panneau monte d'un bout à l'autre
+func _poser_mur(b: Dictionary, n: String, e: Vector2i, r: float, p: Vector3, niv: int, pente := 0.0) -> void:
 	if e.x >= 0: b.place[e] = ["", p]
-	_fixe(b, n, niv * 2 + 1, Transform3D(Basis(Vector3.UP, r), p))
+	_fixe(b, n, niv * 2 + 1, Transform3D(Basis(Vector3(0, pente, 0) + Basis(Vector3.UP, r).x, Vector3.UP, Basis(Vector3.UP, r).z), p))
 func _fixe(b: Dictionary, n: String, cle: int, tr: Transform3D) -> void: var F: Array = b.fixes.get_or_add(cle, [[], []]); F[0].append(n); F[1].append(tr)
 ## Murs d'un côté, planchers et tapis de l'autre (sans ombre) : soudés en un seul maillage par niveau, quels que soient les modèles et les couleurs. Clé = niveau x 2, + 1 pour les murs
 static var _patrons := {}
@@ -254,7 +263,7 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 		if s != 6: _planches(b, c, s)
 		if o == "toit": toits.append(c)
 		elif o != "" and o != "tremie":
-			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else PI / 2 if o in ["cloture", "portillon"] and _debout(c) else 0.0
+			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else 0.0
 			_plus(L, b, Donnees.modele(o, Monde.teinte(w.date(c))), c, r, 1, 0, true)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 	if not refaire_toit: return
@@ -316,7 +325,7 @@ func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: fl
 func _close(b: Dictionary, c: Vector2i) -> bool:
 	if not b.closes.has(c): var L := w.piece(c); var v := not L.is_empty() and not w.a_porte(L) and L.all(func(x): return w.couvert(Monde.centre(x))); b.closes[c] = v; for x in L: b.closes[x] = v
 	return b.closes[c]
-func _bati(c: Vector2i) -> bool: return w.brut(c) in ["mur", "fenetre", "porte", "cloture", "portillon"]
+func _bati(c: Vector2i) -> bool: return w.brut(c) in Donnees.PAROIS
 func _debout(c: Vector2i) -> bool: return (_bati(c + Vector2i.UP) or _bati(c + Vector2i.DOWN)) and not (_bati(c + Vector2i.LEFT) or _bati(c + Vector2i.RIGHT))
 
 ## Petites réactions du décor. genre : "coup" (l'arbre tremble), "rebond" (objet posé), "frole" (herbe traversée) ; retard en secondes
@@ -665,6 +674,8 @@ static func maquette(id: String, te: int, forme := 0, mur := 0) -> Array:
 		"etage":
 			piece.call(2, 2, 0, mur, ["porte", "fenetre"], ["mur", "fenetre"], false); for x in 2: for y in 2: pose.call("sol:%d" % te, Vector3(x + .5, ETAGE - .06, y + .5))
 			piece.call(2, 2, ETAGE, mur, [], [], true)
+		"cloture", "portillon":
+			for i in 3: pose.call("piquet", Vector3(i, 0, 2)); if i < 2: pose.call("piquet", Vector3(2, 0, i)); pose.call("pan_cloture", Vector3(2, 0, i + .5), PI / 2); pose.call("pan_" + id if i == 0 else "pan_cloture", Vector3(i + .5, 0, 2))
 		"sol": for x in 2: for y in 2: pose.call("sol:%d" % te, Vector3(x + .5, 0, y + .5))
 		_: var m: String = Donnees.outil(id).get("put", id); pose.call(Donnees.modele(m, te) if Modeles.LISTE.has(Donnees.modele(m, te).get_slice(":", 0)) else "i_" + id, Vector3.ZERO)
 	return R

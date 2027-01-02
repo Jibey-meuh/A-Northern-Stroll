@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.18.0 (2027-01-02)
+
+- Timber-framed walls now have crossed beams, under the windows too, in your houses and in the villages. / Les murs à colombages ont maintenant des poutres croisées, sous les fenêtres aussi, chez toi comme dans les villages.
+- Fences and gates go between two tiles, like walls. They follow the slope, they can run along a house, a field or a balcony, and you can reach over them. / Les clôtures et les portillons se posent entre deux cases, comme les murs. Ils suivent la pente, peuvent longer une maison, un champ ou un balcon, et on agit par-dessus.
+- Games already started: your fences are kept and move to the edge of their tiles, and every closed pen stays closed. / Parties commencées : tes clôtures sont gardées et passent au bord de leurs cases, et chaque enclos fermé reste fermé.
+- New setting, Day and night: fast (2 min 30), normal (5 min), slow (10 min) or very slow (20 min). It belongs to the world and the host sets it. Crops, animals, weather and events follow. / Nouveau réglage, Jour et nuit : rapide (2 min 30), normal (5 min), lent (10 min) ou très lent (20 min). Il est propre au monde et c'est l'hôte qui le choisit. Cultures, animaux, météo et événements suivent.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.17.0 (2027-01-02)
 
 - Five tools at the bottom of the screen, no more: axe, sword, pickaxe, hoe and Build. Press and hold one of them to put another in its place. / Cinq outils en bas de l'écran, pas plus : hache, épée, pioche, houe et Bâtir. Appuie longtemps sur l'un d'eux pour en mettre un autre à sa place.

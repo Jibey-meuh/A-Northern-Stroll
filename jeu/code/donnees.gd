@@ -2,6 +2,8 @@ class_name Donnees
 ## TOUT LE CONTENU DU JEU. Ajouter un monstre, un objet ou une culture = ajouter une ligne ici. Distances en cases, temps en secondes.
 
 const JOUR := 300.0   ## durée d'un cycle ; la nuit commence à NUIT
+## Rapidité du jour et de la nuit, réglée par l'hôte et sauvée avec le monde (le numéro : ajouter à la fin) : [nom, secondes du monde par seconde]. Cultures, animaux, météo et événements suivent l'heure du monde
+const RYTHMES := [["Jour et nuit : normal, 5 min", 1.0], ["Jour et nuit : lent, 10 min", .5], ["Jour et nuit : très lent, 20 min", .25], ["Jour et nuit : rapide, 2 min 30", 2.0]]
 const NUIT := 200.0
 const POUSSE := 25.0   ## secondes par stade de culture (3 stades)
 
@@ -183,6 +185,9 @@ const TEINTES := {
 }
 ## Pièces posées sur un bord de case (voir Monde.arete) : elles se remplacent l'une l'autre sans rien démonter
 const PAROIS := ["mur", "fenetre", "porte"]
+## Posées sur les bords elles aussi, mais elles ne ferment pas une maison : on voit et on frappe par-dessus
+const CLOTURES := ["cloture", "portillon"]
+const BORDS := PAROIS + CLOTURES
 const RAYONS := {"maison": "Maison", "deco": "Décoration", "atelier": "Ateliers et jardin"}
 const ETAGES := 2   ## étages au-dessus du rez-de-chaussée ; un toit peut encore se poser au-dessus
 const PIECE_MAX := 200   ## cases d'une pièce fermée ; au-delà, ce n'est plus une maison
@@ -220,7 +225,7 @@ const TOOLS := [
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
 	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
 	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
-	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture"},
+	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture", "d": "Elle se pose entre deux cases, comme les murs."},
 	{"id": "portillon", "n": "Portillon", "cat": "atelier", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
 	{"id": "myrtillier", "n": "Myrtillier", "cat": "atelier", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
 	{"id": "canneberge", "n": "Canneberge", "cat": "atelier", "cost": {"canneberge": 3}, "put": "canneberge_nu", "d": "Elle donne des canneberges, encore et encore. On en trouve dans le marais."},
