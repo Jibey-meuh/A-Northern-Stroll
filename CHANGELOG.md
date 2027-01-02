@@ -3,6 +3,15 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.27.0 (2027-01-02)
+**Flowers everywhere / Des fleurs partout**
+
+- Plant flowers outside: daffodils, tulips, ranunculus, peonies, amaryllis, lilies, orchids and irises, in the Garden tab of the build menu. Each one costs 2 petals. A shoot comes up first, then it blooms; once picked, it grows back. The hammer removes it. / Plante des fleurs dehors : jonquilles, tulipes, renoncules, pivoines, amaryllis, lys, orchidées et iris, dans l'onglet Jardin du menu Bâtir. Chacune coûte 2 pétales. Une pousse sort d'abord, puis elle fleurit ; cueillie, elle repousse. Le marteau l'enlève.
+- The Celtic Glade has fields of daisies, poppies and cornflowers that sway as you walk through. There is always a daisy field close to where you start. You can plant these three at home too. / La Clairière celte a des champs de marguerites, de coquelicots et de bleuets, qui bougent quand tu les traverses. Il y a toujours un champ de marguerites près du départ. Ces trois fleurs se plantent aussi chez toi.
+- Four o'clock bushes: their flowers stay closed by day and open at nightfall, with a soft glow. They grow wild at the edge of the woods, and you can plant them. / Buissons de belles de nuit : leurs fleurs restent fermées le jour et s'ouvrent à la nuit tombée, avec une douce lueur. Ils poussent à l'orée des bois, et tu peux en planter.
+- In worlds already started, flowers appear in the empty grass of the Glade. Everything you built, and all trees and rocks, stay where they are. / Dans les mondes déjà commencés, des fleurs apparaissent dans l'herbe vide de la Clairière. Tout ce que tu as construit, ainsi que les arbres et les rochers, reste à sa place.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.26.1 (2027-01-02)
 **Tabs in the build menu / Des onglets dans le menu Bâtir**
 

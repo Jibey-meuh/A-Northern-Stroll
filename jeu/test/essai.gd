@@ -79,7 +79,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await champignons(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await champignons(); await fleurs(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 func textes_villages() -> Array:
 	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
 	for D in Donnees.ETALS.values(): for x in D.get("dit", []): L.append(x[1])
@@ -1037,6 +1037,34 @@ func photos_champignons() -> void:
 	J.ui.ouvrir_etabli("cuisine"); await process_frame; await process_frame; (J.ui.panneau.get_child(0) as ScrollContainer).scroll_vertical = 1500; await photo("m_plats"); J.ui.panneau.visible = false
 	for i in Monde.NB_DONJONS: var q := w().plan(i); var ici := Vector2i.ZERO; for c in q.o: if q.o[c] == "luisant" and w().libre(Monde.centre(Monde.origine(i) + c) + Vector2(1, 1), .25): ici = Monde.origine(i) + c; if ici: J.moi.p = Monde.centre(ici) + Vector2(1, 1); break
 	J.ui.f_dire.visible = false; J.betes.clear(); await photo("m_donjon"); J.P.plat = "luisante"; await att(3); J.betes.clear(); await photo("m_donjon2"); J.P.plat = ""; w().t = 260; J.moi.p = Monde.centre(w().isba) + Vector2(3, 9); await att(3); J.ui.f_dire.visible = false; await photo("m_marais")
+## Fleurs : planter, attendre, cueillir, enlever ; champs de la prairie et belles de nuit sauvages
+func fleurs() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; var inv: Dictionary = J.P.inv.duplicate(); var avant: Dictionary = w().modifs.duplicate(true)
+	var o := V(-3, -3); for y in range(-1, 3): for x in range(-1, 3): w().poser(o + Vector2i(x, y), 0, "")
+	for k in Donnees.FLEURS:
+		J.P.inv = {"petale": 2}; pres(o); outil(k); J.construire(o); var juste: bool = w().objet(o) == "tige_" + k and J.P.inv.petale == 0; w().t += Donnees.GERME - 5; juste = juste and w().objet(o) == "tige_" + k; w().t += 10; ok("plantée, puis fleurie : " + k, juste and w().objet(o) == k)
+		await att(.05); outil("epee"); await frapper(1); juste = w().brut(o) == "tige_" + k and J.P.inv.petale == (J.P.inv.petale if k in Donnees.PRES else 1); w().t += 250; juste = juste and w().objet(o) == k and Monde.importer(w().exporter()).objet(o) == k; J.P.inv.petale = 0; outil("marteau"); J.construire(o); ok("  cueillie, repousse, gardée, enlevée", juste and J.P.inv.petale == 1 and w().brut(o) == "")
+	w().poser(o, 0, "tulipe"); J.P.inv = {"bois": 9}; outil("table"); J.construire(o); ok("on bâtit par-dessus", w().objet(o) == "table")
+	for g in 4:
+		var m := Monde.new(200 + g); var D := {}; var pres_ := 0; var hors := 0
+		for y in range(480, 900, 2): for x in range(300, 720): var c := Vector2i(x, y); var k := m.brut(c); if k in Donnees.FLEURS: D[k] = D.get(k, 0) + 1; if m.biome(Monde.centre(c)) or m.sol(c) or m.village(Monde.centre(c)) >= 0: hors += 1
+		for y in range(-8, 9): for x in range(-8, 9): if m.brut(Monde.case_de(m.champ) + Vector2i(x, y)) == "marguerite": pres_ += 1
+		print("  ", D, " près du départ : ", pres_); ok("champs dans la prairie seulement", hors == 0 and Donnees.PRES.all(func(k): return D.get(k, 0) > 20) and D.get("belle", 0) > 5)
+	w().modifs = avant; w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J._spawn = 0; outil("epee"); J.moi.pv = 10; J.ui.rafraichir()
+func photos_fleurs() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; J._ev = "x"; J._veille = 9999; Evenements.force = ""; Evenements.force_passant = ""; Ciel.forcee = 0; w().t = 60; J.P.inv = {"petale": 20, "graine": 20, "bois": 20}; J.ui.f_dire.visible = false
+	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1: w().poser(V(x, y), 0, "")
+	for i in 12: for j in 2: w().poser(V(-3 + i % 6 + (j if i < 6 else 0) * 0, -2 + i / 6 * 3 + j), 0, Donnees.FLEURS[i])
+	w().poser(V(3, -1), 0, "tige_lys", w().t); J.moi.p = Monde.centre(V(0, 0)) + Vector2(-.5, 0); J.P.zoom = 0; J._reglages(); J.rendu.charger(w()); J.ui.rafraichir(); await att(2.5); J.ui.f_dire.visible = false; await photo("f_jour")
+	w().t = 250; J.ui.f_dire.visible = false; await photo("f_nuit"); w().t = 60; J.changer_langue(); J.ui.ouvrir_batir("jardin"); await att(3); (J.ui.panneau.get_child(-1) as ScrollContainer).scroll_vertical = 400; await photo("f_menu"); J.ui.panneau.visible = false; J.changer_langue()
+	J.P.zoom = 2; J._reglages(); J.moi.p = w().champ; await att(3); J.ui.f_dire.visible = false; await photo("f_champ")
+	for k in ["coquelicot", "bleuet", "belle"]:
+		var b := Vector2i.ZERO; var n := 0
+		for y in range(480, 860, 8): for x in range(200, 820, 8):
+			var s := 0; for j in range(-6, 7, 3): for i in range(-6, 7, 3): if w().brut(Vector2i(x + i, y + j)) == k: s += 1
+			if s > n: n = s; b = Vector2i(x, y)
+		J.moi.p = Monde.centre(b); J.betes.clear(); w().t = 250 if k == "belle" else 60; await att(3); J.ui.f_dire.visible = false; await photo("f_" + k)
 ## Cases atteignables à pied depuis a ; casse = en abattant ce qui se casse, sauf un mur fissuré
 func atteint(m: Monde, a: Vector2i, casse: bool, n := 6000) -> Dictionary:
 	var vu := {a: true}; var f := [a]; var i := 0
@@ -1305,9 +1333,16 @@ func icone() -> void:
 	J.rendu.icones({"k": "korrigan"}); var v: SubViewport = J.rendu.get_child(-1); v.size = Vector2i(512, 512); v.get_child(0).look_at_from_position(Vector3(.6, 1.2, 4), Vector3.ZERO); v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; await att(.5); v.get_texture().get_image().save_png("user://icone.png")
 ## Coût de chaque scène chargée, chiffres de l'ordinateur d'essai : triangles et appels de dessin (sous xvfb-run), puis temps de calcul du jeu par image, moyen et pire.
 ## Une seule scène : mesures prairie (ou maison, animaux, recolte, foret, marais, monts, horizon, donjon, boss, marche)
+## Le coin de prairie le plus fleuri du monde
+func _plein_champ() -> Vector2:
+	var b := Vector2.ZERO; var n := -1
+	for y in range(480, 860, 12): for x in range(200, 820, 12):
+		var s := 0; for j in range(-20, 21, 5): for i in range(-20, 21, 5): if w().brut(Vector2i(x + i, y + j)) in Donnees.PRES: s += 1
+		if s > n: n = s; b = Vector2(x + .5, y + .5)
+	return b
 func mesures() -> void:
 	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
-	var vi: Villages.Village = w().villages[5]; var lieux := {"ville": Monde.centre(vi.c) + Vector2(1.5, 2.5), "village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
+	var vi: Villages.Village = w().villages[5]; var lieux := {"ville": Monde.centre(vi.c) + Vector2(1.5, 2.5), "village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "champ": _plein_champ(), "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
 	var A := OS.get_cmdline_user_args(); if "zoom" in A: J.P.zoom = 4; J._reglages()
 	for n in lieux:
 		if lieux.keys().any(func(l): return l in A) and not n in A: continue

@@ -605,7 +605,7 @@ func _remercier_passant(k: String) -> void:
 	son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2)
 ## Pose le petit pont du troll à côté de lui ; il disparaît au bout de quelques jours
 func _ponter() -> void:
-	for i in 24: var c := Monde.case_de(passant.p + Vector2.from_angle(i * 2.4 + .8) * (1.6 + i * .08)); if w.sol(c) in [0, 3] and w.brut(c) in ["", "herbe", "fleur", "tonte"]: poser(c, w.sol(c), "pont", w.t); rendu.reagir(c, "rebond"); return
+	for i in 24: var c := Monde.case_de(passant.p + Vector2.from_angle(i * 2.4 + .8) * (1.6 + i * .08)); if w.sol(c) in [0, 3] and w.brut(c) in Donnees.RASES: poser(c, w.sol(c), "pont", w.t); rendu.reagir(c, "rebond"); return
 func payer_peage() -> void: if not moi.ko and peut({"pierre": 1}): payer({"pierre": 1}); son.jouer("pierre", 1.3); ui.rafraichir(); ui.panneau.visible = false; ui.dire("Le troll compte la pierre, puis la recompte. Tu peux traverser.", 2.5)
 ## Le héros enrhumé est remplacé par toi : n'importe quel monstre compte
 func _noter_prophetie(k: String) -> void:
@@ -617,7 +617,7 @@ func _noter_prophetie(k: String) -> void:
 func _aube() -> void:
 	var L = P.n.get("passants"); var C = L.get("trolls") if L is Dictionary else null; if not C is Dictionary or C.e != 1 or C.g != w.graine or Evenements.tranche(w.t) <= C.t: return
 	var D: Dictionary = Donnees.PASSANTS.trolls; var n: int = C.n; var ou: Array = C.get("ou", []); L.erase("trolls"); if n < D.dispute.size(): return
-	for q in ou: var c := Monde.case_de(q); if w.sol(c) in [0, 3] and w.brut(c) in ["", "herbe", "fleur", "tonte"]: poser(c, w.sol(c), "troll_pierre"); rendu.reagir(c, "rebond"); rendu.poussiere("poussiere", q, .8)
+	for q in ou: var c := Monde.case_de(q); if w.sol(c) in [0, 3] and w.brut(c) in Donnees.RASES: poser(c, w.sol(c), "troll_pierre"); rendu.reagir(c, "rebond"); rendu.poussiere("poussiere", q, .8)
 	son.jouer("pierre", .6); _remercier_passant("trolls"); ui.dire(D.merci, 4); sauver()
 ## Hôte, à chaque tic d'apparition (duree secondes) : étoiles, cèpes ou branches autour de chaque joueur
 func _semer(duree: float) -> void:
@@ -805,7 +805,7 @@ func _viser(f: Vector2):
 	return best
 func _coup_decor(c: Vector2i, dmg: int, plus := 0) -> void:
 	var k := w.objet(c); var o: Dictionary = Donnees.OBJ[k]; var n: int = _coups.get(c, 0) + dmg; var p := Monde.centre(c); var sens := 1.0 if p.x > moi.p.x else -1.0
-	_effet_coup(c, k, sens); reseau.envoyer("secoue", [c, k, sens]); var tendre := k in ["herbe", "champi", "fleur", "myrtillier", "canneberge", "roseau", "plaquebiere", "etoile", "cepe", "branche", "jarre"] or Donnees.CHAMPIS.has(k); if not tendre: pratiquer("bucheron", 1)
+	_effet_coup(c, k, sens); reseau.envoyer("secoue", [c, k, sens]); var tendre := k in ["herbe", "champi", "fleur", "myrtillier", "canneberge", "roseau", "plaquebiere", "etoile", "cepe", "branche", "jarre"] or Donnees.CHAMPIS.has(k) or k in Donnees.FLEURS; if not tendre: pratiquer("bucheron", 1)
 	if n >= o.hp:
 		_coups.erase(c); poser(c, w.sol(c), o.next, w.t); if k != "herbe": son.jouer("cueille" if tendre else "craque"); rendu.poussiere("poussiere", p, .2); rendu.reagir(c, "rebond")
 		for i in o.drop.size(): var q := randi_range(o.drop[i][1], o.drop[i][2]) + int(not tendre and chance("bucheron", .1)) + plus; gagner(o.drop[i][0], q, p, i); if o.drop[i][0] in ["bois", "aulne", "roseau", "givre"]: compter(o.drop[i][0], q)
@@ -843,6 +843,7 @@ func _effet_coup(c: Vector2i, k: String, sens: float) -> void:
 		"jarre": son.jouer("pierre", 1.7, loin); rendu.poussiere("eclats", p, .3)
 		"branche": son.jouer("bois", 1.3, loin); rendu.poussiere("feuilles", p, .2)
 		"fleur", "myrtillier", "canneberge", "roseau", "plaquebiere": son.jouer("feuilles", 1.7, loin)
+		_ when k in Donnees.FLEURS: son.jouer("feuilles", 1.7, loin)
 		"herbe": son.jouer("feuilles", 1.4, loin); rendu.poussiere("feuilles", p, .4)
 func _utiliser(c: Vector2i) -> bool:
 	match w.objet(c):
@@ -1017,11 +1018,11 @@ func construire(c: Vector2i) -> void:
 	if O.has("ground"): poser(c, Monde.sol_bati(te), "")   # à côté d'une maison, la terrasse se met à son niveau
 	if O.has("ground") and not Monde.niveau_c(c): for v in Monde.COTES: if w.socles.has(c + v): poser(c + Monde.SOCLE, 5, "socle", w.socles[c + v]); break
 	if O.has("ground"): pass
-	else: poser(c, s, O.put, w.t if O.put in ["navet", "myrtillier_nu", "canneberge_nu", "plaquebiere_nu"] else d)
+	else: poser(c, s, O.put, w.t if O.put in ["navet", "myrtillier_nu", "canneberge_nu", "plaquebiere_nu"] else w.t - Donnees.OBJ[O.put].regrow[1] + Donnees.GERME if O.put in Donnees.TIGES else d)
 	if O.id == "escalier": _ouvrir_tremie(c, d)
 	compter(O.id); pratiquer("fermier" if O.id == "graine" else "batisseur", 1 if O.id in ["graine", "sol"] else 2); _bruit_pose(O, p, 0)
 	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire("Touche l’établi pour fabriquer.", 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
-const LIBRES := ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi", "mousse", "tige", "souche3", "myrtillier", "myrtillier_nu", "souche4", "roseau", "roseau_nu", "canneberge", "canneberge_nu", "souche5", "souche6", "eclats_givre", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "pont", "girolle", "mousse2", "bolet", "mousse3", "luisant", "mousse4", "coffre_mousse_ouvert", "coffre_terre_ouvert"]   ## décor qu'on peut recouvrir
+const LIBRES := ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi", "mousse", "tige", "souche3", "myrtillier", "myrtillier_nu", "souche4", "roseau", "roseau_nu", "canneberge", "canneberge_nu", "souche5", "souche6", "eclats_givre", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "pont", "girolle", "mousse2", "bolet", "mousse3", "luisant", "mousse4", "coffre_mousse_ouvert", "coffre_terre_ouvert"] + Donnees.FLEURS + Donnees.TIGES   ## décor qu'on peut recouvrir
 ## Cases travaillées par la houe : 1, puis 3 de front, sur une, deux ou trois rangées devant le joueur
 func _zone(c: Vector2i) -> Array[Vector2i]:
 	var n: int = valeur("houe", "large"); var u: Vector2 = devant(1) - moi.p; var v := Vector2i(int(signf(u.x)), 0) if absf(u.x) > absf(u.y) else Vector2i(0, int(signf(u.y))); var L: Array[Vector2i] = []
@@ -1166,6 +1167,8 @@ func _demonter(c: Vector2i) -> void:
 		if q == "escalier" and w.brut(c + Monde.DESSUS) == "tremie": poser(c + Monde.DESSUS, 4, "")   # le trou se referme
 	elif Donnees.CHAMPIS.has(k): poser(c, s, ""); gagner(Donnees.CHAMPIS[k][0], 1, p)
 	elif Donnees.CHAMPIS.values().any(func(x): return x[1] == k): poser(c, s, "")   # cueillis : ils ne repousseront plus
+	elif k in Donnees.FLEURS: poser(c, s, ""); gagner("petale", 1, p)
+	elif k in Donnees.TIGES: poser(c, s, "")
 	elif Monde.plancher(s) and k == "": _reprendre_sol(c, s, p)
 	else: return
 	son.jouer("craque"); rendu.poussiere("copeaux", p); ui.rafraichir()
@@ -1475,7 +1478,7 @@ func _direction() -> Vector2:
 ## Herbes frôlées, passages remarqués
 func _fouler(sens: float) -> void:
 	var c := Monde.case_de(moi.p); if c == _frole: return
-	_frole = c; if w.objet(c) in ["herbe", "navet", "myrtillier", "roseau", "canneberge", "plaquebiere"]: rendu.reagir(c, "frole", signf(sens + .01)); son.jouer("feuilles", 1.6, 4)
+	_frole = c; if w.objet(c) in ["herbe", "navet", "myrtillier", "roseau", "canneberge", "plaquebiere"] + Donnees.FLEURS: rendu.reagir(c, "frole", signf(sens + .01)); son.jouer("feuilles", 1.6, 4)
 	if not P.n.has("donjon") and w.entrees.any(func(e): return maxi(absi(e.x - c.x), absi(e.y - c.y)) < 4): ui.dire("Un passage sous la colline ! Frappe l’entrée pour descendre.", 2)
 func _marcher(dt: float) -> void:
 	w.nage = moi.forme != "" and Donnees.FORMES[moi.forme].has("nage"); _avancer(dt); w.nage = false; if w.sol(Monde.case_de(moi.p)) != 1: _rive = moi.p

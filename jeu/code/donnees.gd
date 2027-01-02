@@ -72,6 +72,12 @@ const ITEMS := {
 ## Modèle d'un objet quand il ne s'appelle pas « i_… »
 const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant", "torque": "torque", "coucou": "coucou", "matriochka": "matriochka", "corne_boire": "corne_boire"}
 ## Champignons qui poussent : [objet cueilli, ce qui reste après la cueillette]. Ils se posent aussi devant chez soi (TOOLS) ; le marteau les enlève pour de bon
+## Fleurs à planter (TOOLS) : cueillies, il reste une pousse (TIGES) qui refleurit. Les trois du milieu forment aussi les champs de la prairie, belle est un buisson qui s'ouvre la nuit (decor.gdshader)
+const FLEURS := ["jonquille", "tulipe", "renoncule", "pivoine", "amaryllis", "lys", "orchidee", "iris", "marguerite", "coquelicot", "bleuet", "belle"]
+const TIGES := ["tige_jonquille", "tige_tulipe", "tige_renoncule", "tige_pivoine", "tige_amaryllis", "tige_lys", "tige_orchidee", "tige_iris", "tige_marguerite", "tige_coquelicot", "tige_bleuet", "tige_belle"]
+const PRES := ["marguerite", "coquelicot", "bleuet"]
+const RASES := ["", "herbe", "fleur", "tonte"] + PRES   ## décor si bas qu'un événement peut se poser dessus
+const GERME := 90.0   ## secondes avant la première fleur
 const CHAMPIS := {"champi": ["champignon", "mousse"], "girolle": ["girolle", "mousse2"], "bolet": ["cepe", "mousse3"], "luisant": ["luisant", "mousse4"]}
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
 const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte", "champignon", "girolle", "cepe", "luisant", "poelee", "veloute", "brochette", "luisante", "carte"]
@@ -161,6 +167,30 @@ const OBJ := {
 	"corne_boire": {"solid": 1, "built": "corne_boire", "tourne": 1},
 	"fleur": {"hp": 1, "drop": [["petale", 1, 2]], "next": "tige"},
 	"tige": {"regrow": ["fleur", 240]},
+	"jonquille": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_jonquille"},
+	"tige_jonquille": {"regrow": ["jonquille", 240]},
+	"tulipe": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_tulipe"},
+	"tige_tulipe": {"regrow": ["tulipe", 240]},
+	"renoncule": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_renoncule"},
+	"tige_renoncule": {"regrow": ["renoncule", 240]},
+	"pivoine": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_pivoine"},
+	"tige_pivoine": {"regrow": ["pivoine", 240]},
+	"amaryllis": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_amaryllis"},
+	"tige_amaryllis": {"regrow": ["amaryllis", 240]},
+	"lys": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_lys"},
+	"tige_lys": {"regrow": ["lys", 240]},
+	"orchidee": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_orchidee"},
+	"tige_orchidee": {"regrow": ["orchidee", 240]},
+	"iris": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_iris"},
+	"tige_iris": {"regrow": ["iris", 240]},
+	"marguerite": {"hp": 1, "drop": [["petale", 0, 1]], "next": "tige_marguerite"},
+	"tige_marguerite": {"regrow": ["marguerite", 240]},
+	"coquelicot": {"hp": 1, "drop": [["petale", 0, 1]], "next": "tige_coquelicot"},
+	"tige_coquelicot": {"regrow": ["coquelicot", 240]},
+	"bleuet": {"hp": 1, "drop": [["petale", 0, 1]], "next": "tige_bleuet"},
+	"tige_bleuet": {"regrow": ["bleuet", 240]},
+	"belle": {"hp": 1, "drop": [["petale", 1, 1]], "next": "tige_belle"},
+	"tige_belle": {"regrow": ["belle", 240]},
 	"champi": {"hp": 1, "drop": [["champignon", 1, 1]], "next": "mousse"},
 	"mousse": {"regrow": ["champi", 300]},
 	"girolle": {"hp": 1, "drop": [["girolle", 1, 1]], "next": "mousse2"},
@@ -290,6 +320,18 @@ const TOOLS := [
 	{"id": "myrtillier", "n": "Myrtillier", "cat": "jardin", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
 	{"id": "canneberge", "n": "Canneberge", "cat": "jardin", "cost": {"canneberge": 3}, "put": "canneberge_nu", "d": "Elle donne des canneberges, encore et encore. On en trouve dans le marais."},
 	{"id": "plaquebiere", "n": "Plaquebière", "cat": "jardin", "cost": {"plaquebiere": 3}, "put": "plaquebiere_nu", "d": "Elle donne des plaquebières, encore et encore. On en trouve dans les Monts gelés."},
+	{"id": "jonquille", "n": "Jonquilles", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_jonquille", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "tulipe", "n": "Tulipes", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_tulipe", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "renoncule", "n": "Renoncules", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_renoncule", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "pivoine", "n": "Pivoines", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_pivoine", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "amaryllis", "n": "Amaryllis", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_amaryllis", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "lys", "n": "Lys", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_lys", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "orchidee", "n": "Orchidées", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_orchidee", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "iris", "n": "Iris", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_iris", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "marguerite", "n": "Marguerites", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_marguerite", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "coquelicot", "n": "Coquelicots", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_coquelicot", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "bleuet", "n": "Bleuets", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_bleuet", "d": "Plante-les dehors : elles fleurissent vite, et repoussent une fois cueillies."},
+	{"id": "belle", "n": "Belles de nuit", "cat": "jardin", "cost": {"petale": 2}, "put": "tige_belle", "d": "Ses fleurs se ferment le jour et s’ouvrent à la nuit tombée."},
 	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},

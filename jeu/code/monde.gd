@@ -58,6 +58,7 @@ var cachettes: Array[Vector2i] = []   ## coffres moussus cachés dans les bois, 
 var clairs := []            ## lieux dégagés et plats : [centre, rayon dégagé, rayon toujours hors de l'eau]
 var _blocs := {}
 var _imposes := {}          ## chemins, menhirs, cercles de champignons : [sol, objet], sol -1 = « pas d'eau ici »
+var champ := Vector2.ZERO   ## un champ de fleurs près du village du départ
 var _front := PackedInt32Array(); var _front2 := PackedInt32Array()
 var _plans := {}
 
@@ -69,7 +70,7 @@ class Bloc:
 func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() place les villages lui-même
 	graine = g; _front.resize(TAILLE)
 	for x in TAILLE: _front[x] = 500 + roundi((bruit(x / 64.0, .5, graine + 5) - .5) * 40)
-	var v := Vector2i(512 + _de(1, -70, 70), 0); v.y = front(v.x) + _de(2, 95, 115); depart = centre(v); var cote := 1 if h(3, 0, graine + 40) < .5 else -1
+	var v := Vector2i(512 + _de(1, -70, 70), 0); v.y = front(v.x) + _de(2, 95, 115); depart = centre(v); champ = depart + Vector2(14, -23); var cote := 1 if h(3, 0, graine + 40) < .5 else -1
 	autel = v + Vector2i(cote * _de(4, 50, 70), _de(5, -22, 22)); rune = Vector2i(v.x, front(v.x) - 24)
 	clairs = [[depart, 6.5, 16.0], [centre(autel), 7.0, 10.0], [centre(rune), 7.0, 9.0]]
 	entrees.append(v + Vector2i(-cote * _de(6, 32, 44), _de(7, -12, 22)))
@@ -226,7 +227,7 @@ func _bloc(k: Vector2i) -> Bloc:
 	return b
 func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 	if k.x < 0 or k.y < 0 or k.x >= TAILLE / B or k.y >= TAILLE / B: b.s.fill(1); return
-	var g64 := grille(k, 64, graine + 11); var g16 := grille(k, 16, graine + 12); var g32 := grille(k, 32, graine + 13); var g8 := grille(k, 8, graine + 7); var bois := grille(k, 32, graine + 14)
+	var g64 := grille(k, 64, graine + 11); var g16 := grille(k, 16, graine + 12); var g32 := grille(k, 32, graine + 13); var g8 := grille(k, 8, graine + 7); var bois := grille(k, 32, graine + 14); var pre_ := grille(k, 32, graine + 15); var sorte := grille(k, 32, graine + 16); var ici := champ.distance_to(Vector2(k * B) + Vector2(8, 8)) < 22
 	var mil := Vector2(k * B) + Vector2(8, 8); var pres := clairs.filter(func(l): return l[0].distance_to(mil) < 12 + l[2]); var porte := int(depart.x); var mare := depart + Vector2(-4, 13); var etangs := secs.has(k)   # vrai : pas d'étangs ici
 	var coin := h(k.x, k.y, graine + 60); var champi := "champi" if coin < .4 else "girolle" if coin < .75 else "bolet"   # une seule sorte par bloc : un seul appel de dessin
 	for x in B:
@@ -248,6 +249,11 @@ func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 			elif r > .97: b.o[i] = "rocher"
 			elif r > .9: b.o[i] = "champi" if not foret and r < .912 and bois[j] > .45 and coin < .35 else "herbe"   # en prairie, quelques bois à champignons
 			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "fleur" if not foret else "myrtillier" if r > .89 else champi
+			elif foret or sec or v: pass
+			elif bois[j] > .48 and r > .868 and coin > .6 and coin < .9: b.o[i] = "belle"   # à l'orée des bois
+			else:   # champs de fleurs, clairsemés au bord ; r garde les arbres à leur place
+				var f_ := (pre_[j] - .6) * 8; if ici: f_ = maxf(f_, 1.6 - champ.distance_to(Vector2(gx + .5, gy + .5)) / 6)
+				if f_ > 0 and r > .88 - .55 * minf(f_, 1): b.o[i] = "marguerite" if ici or (sorte[j] > .4 and sorte[j] < .58) else "coquelicot" if sorte[j] < .5 else "bleuet"
 
 ## Marais : étangs à nénuphars, roseaux sur les rives, saules et aulnes, canneberges
 func _case_marais(b: Bloc, i: int, champi: String, r: float, creux: float, g16: float, net: bool, au_sec: bool) -> void:
