@@ -6,7 +6,7 @@ class_name Reseau extends Node
 const PORT := 24680
 const PORT_ANNONCE := 24681
 const MAX_COPAINS := 9      ## 10 joueurs avec l'hébergeur
-const VERSION := "northern22" ## à changer quand les messages changent
+const VERSION := "northern23" ## à changer quand les messages changent
 
 signal recu(sujet: String, d: Variant, de: int)
 signal parti(id: int)

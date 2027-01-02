@@ -42,6 +42,8 @@ var ombre := false          ## vrai pendant le pas d'un joueur qui est une ombre
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var passages := {}          ## Vector2i -> teinte, les portails posés
+var bahuts := {}            ## Vector2i des coffres posés par les joueurs
+var reserves := {}          ## ce qu'ils contiennent : Vector2i -> {objet: nombre}, sauvé avec le monde
 var lampes := {}            ## Vector2i des lanternes et des lampes étoiles
 var tableaux := {}          ## Vector2i des tableaux d'annonces
 var aretes := {}            ## bloc au sol -> {bord: true}, les murs posés entre deux cases
@@ -392,6 +394,8 @@ func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	else: feux.erase(c)
 	if o == "passage": passages[c] = teinte(d)
 	else: passages.erase(c)
+	if o == "bahut": bahuts[c] = true
+	else: bahuts.erase(c)
 	if o == "tableau": tableaux[c] = true
 	else: tableaux.erase(c)
 	if o in ["lanterne", "astre", "lampion"]: lampes[c] = true
@@ -405,6 +409,16 @@ static func _ranger(D: Dictionary, c: Vector2i, plein: bool) -> void:
 	var k := bloc_de(au_sol_c(c))
 	if plein: D.get_or_add(k, {})[c] = true
 	elif D.has(k): D[k].erase(c); if D[k].is_empty(): D.erase(k)
+
+## Ajoute n objets dans un coffre, ou en retire si n < 0. Renvoie ce qui a vraiment bougé
+func mettre(c: Vector2i, k: String, n: int) -> int:
+	var D: Dictionary = reserves.get(c, {}); var avant: int = D.get(k, 0); return fixer(c, k, avant + n) - avant
+func fixer(c: Vector2i, k: String, n: int) -> int:
+	n = clampi(n, 0, RESERVE_MAX); var D: Dictionary = reserves.get_or_add(c, {}); if n: D[k] = n
+	else: D.erase(k)
+	if D.is_empty(): reserves.erase(c)
+	return n
+const RESERVE_MAX := 1000000
 
 # ---------- niveaux et constructions ----------
 static func niveau(p: Vector2) -> int: return clampi(floori((p.y + HAUT - PLAFOND) / HAUT), 0, Donnees.ETAGES + 1)
@@ -488,6 +502,10 @@ func maison(c: Vector2i) -> Array[Vector2i]:
 		for v in COTES: var x: Vector2i = L[i] + v; if not vu.has(x) and brut(x + DESSUS) == "toit": vu[x] = true; L.append(x)
 		i += 1
 	return L
+## Vrai si cette case est dans une maison finie : murs fermés, porte, plancher et toit
+func dedans(c: Vector2i) -> bool:
+	if not plancher(sol(c)) or not couvert(centre(c)): return false
+	var L := piece(c); return not L.is_empty() and (niveau_c(c) > 0 or a_porte(L))
 ## Vrai si un mur sépare deux points proches
 func separe(a: Vector2, b: Vector2) -> bool:
 	if not aretes.has(bloc_de(au_sol_c(case_de(a)))) and not aretes.has(bloc_de(au_sol_c(case_de(b)))): return false
@@ -581,7 +599,7 @@ func feu_proche(p: Vector2, d: float):
 	return null
 
 func _lieux(villes: bool) -> Array: return villages.filter(func(v): return v.ville() == villes).map(func(v): return v.c)
-func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "difficulte": difficulte, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "difficulte": difficulte, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "reserves": reserves, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
@@ -595,6 +613,8 @@ static func importer(s) -> Monde:
 		if vieux: if Vector2(c - VIEUX_DEPART).length() > 15: continue   # petite île d'avant la 0.3 : le village déménage avec ses constructions
 		if vieux: c += case_de(w.depart) - VIEUX_DEPART
 		w.modifs[c] = [v[0], v[1], float(v[2])]; w._noter(c, v[0], v[1], float(v[2]))
+	if s.get("reserves") is Dictionary:
+		for c in s.reserves: if c is Vector2i and s.reserves[c] is Dictionary: for k in s.reserves[c]: if k is String and Donnees.ITEMS.has(k) and s.reserves[c][k] is int: w.fixer(c, k, s.reserves[c][k])
 	if s.get("v") == 4:
 		w.habite = bool(s.get("habite", false)); if s.get("secs") is Array: for k in s.secs.slice(0, 4096): if k is Vector2i: w.secs[k] = true
 	else:   # monde d'avant le marais : aucun étang autour de ce qui y est déjà bâti, et le passage reste ouvert

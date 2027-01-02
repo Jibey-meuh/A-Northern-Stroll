@@ -116,11 +116,12 @@ func rafraichir() -> void:
 	for i in outils.size():
 		var id: String = P.piece if P.barre[i] == "batir" and P.piece else P.barre[i]; var o := Donnees.outil(id); var b := outils[i]; b.choisi = id == Donnees.TOOLS[jeu.outil].id and not jeu.moi.forme; b.texte = Donnees.outil(P.barre[i]).n; b.tex = icone_outil(id); b.points = maxi(0, jeu.possede(id)) if Donnees.MAINS.has(id) else 0
 		var c := Donnees.prix(id, jeu.teinte_de(id)); b.pastille = Color(Donnees.TEINTES[o.teintes][jeu.teinte_de(id)].c[0]) if o.has("teintes") else Color.TRANSPARENT
-		b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if id in ["graine", "houe"] else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
+		b.grise = not jeu.peut(c); b.coin = "x%d" % jeu.avoir("graine") if id in ["graine", "houe"] else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else icone_outil(Donnees.TOOLS[jeu.outil].id); b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); var repas: String = jeu.en_cas(); b_manger.visible = repas != ""; b_manger.coin = str(P.inv.get(repas, 0)); b_manger.tex = img.get(repas); b_manger.queue_redraw(); res.queue_redraw()
 	if accueil.visible and not jeu.actif: aller(_vue)
 	if panneau.visible and jeu.actif and _vest: _vestiaire.call_deferred()
 	elif panneau.visible and jeu.actif and panneau.get_meta("sac", false): _sur_place(ouvrir_sac.bind(true))
+	elif panneau.visible and jeu.actif and panneau.get_meta("coffre", null) != null: _sur_place(ouvrir_coffre.bind(panneau.get_meta("coffre")))
 	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): _sur_place(ouvrir_etabli.bind(panneau.get_meta("etabli")))
 ## Refait un menu sans perdre sa place dans la page
 func _sur_place(ouvrir: Callable) -> void:
@@ -141,7 +142,7 @@ func _dessiner_souffle() -> void:
 	var L: float = 130.0 * jeu.souffle_max() / Donnees.ENDURANCE; souffle.draw_style_box(_boite(Color(PRUNE, .6), 4), Rect2(0, 0, L, 8)); var x: float = (L - 2) * jeu.moi.souffle / jeu.souffle_max(); if x > 6: souffle.draw_style_box(_boite(Color("8fdc8a"), 3), Rect2(1, 1, x, 6))
 func _res() -> void:
 	var x := 0.0; var f := hud.get_theme_default_font()
-	for k in ["bois", "pierre", "navet"]: res.draw_texture_rect(img[k], Rect2(x, 0, 27, 27), false); var s := str(jeu.P.inv.get(k, 0)); res.draw_string_outline(f, Vector2(x + 28, 20), s, 0, -1, 15, 5, PRUNE); res.draw_string(f, Vector2(x + 28, 20), s, 0, -1, 15); x += 44 + s.length() * 9
+	for k in ["bois", "pierre", "navet"]: res.draw_texture_rect(img[k], Rect2(x, 0, 27, 27), false); var s := str(jeu.P.inv.get(k, 0)); res.draw_string_outline(f, Vector2(x + 28, 20), s, 0, -1, 15, 5, PRUNE); res.draw_string(f, Vector2(x + 28, 20), s, 0, -1, 15, OR if jeu.P.inv.get(k, 0) >= Jeu.limite(k) else Color.WHITE); x += 44 + s.length() * 9
 func _boss() -> void:
 	if _boss_v < 0: return
 	var f := hud.get_theme_default_font(); var W := boss.size.x; boss.draw_string_outline(f, Vector2(0, 14), _boss_nom, 1, W, 15, 6, PRUNE); boss.draw_string(f, Vector2(0, 14), _boss_nom, 1, W, 15); var s := _boite(PRUNE, 7); boss.draw_style_box(s, Rect2(0, 20, W, 14)); s = _boite(ROSE, 5); if _boss_v > .01: boss.draw_style_box(s, Rect2(2, 22, maxf(10, (W - 4) * _boss_v), 10))
@@ -387,6 +388,7 @@ func _inventaire(v: Control) -> void:
 	if _poche == "outils": _mes_outils(fond); return
 	var inv: Dictionary = jeu.P.inv; var L := Donnees.ITEMS.keys().filter(func(k): return inv.get(k, 0) > 0 and poche(k) == _poche)
 	if _poche in ["plats", "ingredients"]: _texte(fond, "Les ingrédients se cuisinent : grille-les en touchant un feu, ou prépare de bons plats à la cuisine.", 13, gris)
+	_texte(fond, "Sur toi : 50 bois, 50 pierres et 10 de chaque autre objet, au plus. Un coffre garde le reste.", 13, gris)
 	if L.is_empty(): _texte(fond, "Vide pour l’instant."); return
 	var g := _grille(fond, 290 if _poche == "plats" else 93)
 	for k in L: (_repas if _poche == "plats" else _objet).call(g, k, inv[k])
@@ -406,7 +408,7 @@ func _repas(g: Control, k: String, n: int) -> void:
 	var b := _bouton(h, "Manger", jeu.utiliser_objet.bind(k)); b.name = "u_" + k; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.autowrap_mode = TextServer.AUTOWRAP_OFF; b.add_theme_font_size_override("font_size", 13)
 func _objet(g: Control, k: String, n: int) -> void:
 	var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.custom_minimum_size.x = 93; g.add_child(c); var q := VBoxContainer.new(); c.add_child(q)
-	_vignette(q, img[k], Vector2(76, 44)); _texte(q, str(n), 16, OR).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _texte(q, Donnees.ITEMS[k], 12).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vignette(q, img[k], Vector2(76, 44)); _texte(q, "%d/%d" % [n, Jeu.limite(k)], 15, OR if n < Jeu.limite(k) else ROSE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _texte(q, Donnees.ITEMS[k], 12).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if k in Donnees.USAGES: _bouton(q, "Utiliser", jeu.utiliser_objet.bind(k)).add_theme_font_size_override("font_size", 13)
 func _vignette(p: Control, im: Texture2D, t: Vector2) -> TextureRect: var i := TextureRect.new(); i.texture = im; i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.custom_minimum_size = t; p.add_child(i); return i
 func _heros(v: Control) -> void:
@@ -451,7 +453,7 @@ func ouvrir_fiche(f: String) -> void:
 		_texte(q, tr(r.n) + (" ✓" if i <= nv else ""), 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); if i > nv: _texte(q, _compte(jeu.cout(r.cost)), 13, OR)
 	if nv < M.img.size() - 1: _texte(v, "Le niveau suivant se fabrique à la table de magie (menu Bâtir)." if f == "baton" else "Le niveau suivant se fabrique à la forge (menu Bâtir).", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Retour", ouvrir_sac.bind(true), true); _bouton(v, "Fermer", func(): panneau.visible = false)
-func _compte(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), c[a], tr(Donnees.ITEMS[a]).to_lower()]))
+func _compte(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d/%d %s" % [jeu.avoir(a), c[a], tr(Donnees.ITEMS[a]).to_lower()]))
 
 func _competences(v: Control, P: Dictionary) -> void:
 	if P.pouvoirs:
@@ -474,12 +476,28 @@ func ouvrir_etabli(k: String) -> void:
 		if r.has("f") and jeu.possede(r.f) >= r.niv: if jeu.possede(r.f) == r.niv: faits.append(tr(r.n))
 		if r.has("f") and not jeu.a_faire(r): continue
 		_recette(g, r)
+	if jeu.coffres_pres(): _texte(v, "Ce que contient ton coffre, tout près, compte aussi.", 13, Color(1, 1, 1, .7))
+	elif Donnees.RECETTES.any(func(r): return r.chez == k and (not r.has("f") or jeu.a_faire(r)) and not jeu.tient_au_sac(jeu.cout(r.cost))): _texte(v, "Certains prix dépassent ce que ton sac peut porter. Avec un coffre à moins de 10 cases, ce qu’il contient compte aussi.", 13, OR)
 	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Bouton d'une recette : image, effet, prix
 func _recette(g: Control, r: Dictionary) -> void:
 	var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), jeu.effet(r), _compte(jeu.cout(r.cost))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = not jeu.peut(jeu.cout(r.cost)); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+## Coffre de la maison : un toucher fait passer un objet du sac au coffre, ou l'inverse
+func ouvrir_coffre(c: Vector2i) -> void:
+	if not jeu.w.bahuts.has(c): panneau.visible = false; return
+	var v := _panneau("coffre"); panneau.set_meta("coffre", c); _texte(v, "Coffre", 20); _texte(v, "Il garde tout, sans limite. Touche un objet pour le changer de place.", 14, OR); var P: Dictionary = jeu.P; var D: Dictionary = jeu.w.reserves.get(c, {})
+	var rang := POCHES.keys(); var ordre := func(S: Dictionary) -> Array: var L := Donnees.ITEMS.keys().filter(func(k): return S.get(k, 0) > 0); var K := L.map(func(k): return [rang.find(poche(k)), Donnees.ITEMS.keys().find(k), k]); K.sort(); return K.map(func(x): return x[2])
+	for s in [["Dans ton sac", P.inv, "s_", jeu.ranger_au_coffre], ["Dans le coffre", D, "k_", jeu.prendre_au_coffre]]:
+		var sac: bool = s[2] == "s_"; var L: Array = ordre.call(s[1]); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); _texte(h, s[0], 17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if sac: var t := _bouton(h, "Tout ranger", jeu.tout_ranger.bind(c)); t.name = "tout"; t.autowrap_mode = TextServer.AUTOWRAP_OFF; t.add_theme_font_size_override("font_size", 14); t.disabled = not L.any(func(k): return not k in Donnees.USAGES)
+		if L.is_empty(): _texte(v, "Vide pour l’instant.", 14, Color(1, 1, 1, .7)); continue
+		var g := _grille(v, 93)
+		for k in L:
+			var n: int = s[1][k]; var plein: bool = not sac and jeu._place(k) <= 0; var b := _bouton_image(g, tr(Donnees.ITEMS[k]) + "\n" + ("%d/%d" % [n, Jeu.limite(k)] if sac else tr("%d · sac plein") % n if plein else str(n)), img[k], s[3].bind(c, k), false, not plein); b.name = s[2] + k
+			b.add_theme_constant_override("icon_max_width", 44); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 92); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_texte(v, "« Tout ranger » te laisse repas, potions, pierres de retour et cartes.", 13, Color(1, 1, 1, .7)); _bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Tableau d'annonces : l'événement en cours, le prochain, et trois demandes
 func ouvrir_annonces() -> void:
 	var w: Monde = jeu.w; var v := _panneau("annonces"); var gris := Color(1, 1, 1, .7); _texte(v, "Tableau d’annonces", 20); var E := Evenements.fiche(w); if E: _texte(v, "%s. %s" % [tr(E.n), tr(E.d)], 14, OR)
@@ -490,7 +508,7 @@ func ouvrir_annonces() -> void:
 	if N: img.merge(jeu.rendu.icones(N))
 	var g := _grille(v, 290, 9); var C: Dictionary = jeu.carnet_annonces()
 	for a in L:
-		var fait: bool = a.id in C.faites; var but: String = "%d/%d %s" % [mini(C.n.get(a.id, 0), a.bat[1]), a.bat[1], tr(Donnees.MOBS[a.bat[0]].n)] if a.has("bat") else ", ".join(a.apporte.keys().map(func(k): return "%d/%d %s" % [jeu.P.inv.get(k, 0), a.apporte[k], tr(Donnees.ITEMS[k]).to_lower()]))
+		var fait: bool = a.id in C.faites; var but: String = "%d/%d %s" % [mini(C.n.get(a.id, 0), a.bat[1]), a.bat[1], tr(Donnees.MOBS[a.bat[0]].n)] if a.has("bat") else ", ".join(a.apporte.keys().map(func(k): return "%d/%d %s" % [jeu.avoir(k), a.apporte[k], tr(Donnees.ITEMS[k]).to_lower()]))
 		var b := _bouton(g, tr(a.d) + "\n" + (tr("C’est fait, merci !") if fait else but + "\n" + tr("Récompense : ") + _prix(a.gain)), jeu.rendre_annonce.bind(a)); b.name = "a_" + a.id; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.disabled = not jeu.annonce_prete(a); b.icon = img["m_" + a.bat[0] if a.has("bat") else a.apporte.keys()[0]]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	_texte(v, tr("Nouvelles annonces dans %d jour(s).") % ceili((Evenements.PERIODE - fmod(w.t, Evenements.PERIODE)) / Donnees.JOUR), 13, gris); _bouton(v, "Fermer", func(): panneau.visible = false, true)
@@ -527,7 +545,7 @@ func ouvrir_passant(vues := 1) -> void:
 		_texte(v, D.merci, 16, OR); if k == "troll_pont": var b := _bouton(v, tr("Traverser (1 %s)") % tr(Donnees.ITEMS.pierre).to_lower(), jeu.payer_peage); b.name = "peage"; b.disabled = not jeu.peut({"pierre": 1})
 		_bouton(v, "Fermer", func(): panneau.visible = false, true); return
 	var fini: bool = D.has("dispute") and C.n >= D.dispute.size(); _texte(v, "Ils en ont pour toute la nuit. Reviens au lever du soleil." if fini else D.demande, 15, OR); var s: String = D.get("bouton", "")
-	if D.has("apporte") or D.has("cost"): var A: Dictionary = D.get("apporte", D.get("cost", {})); s = tr(s) + "\n" + ", ".join(A.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), A[a], tr(Donnees.ITEMS[a]).to_lower()]))
+	if D.has("apporte") or D.has("cost"): var A: Dictionary = D.get("apporte", D.get("cost", {})); s = tr(s) + "\n" + ", ".join(A.keys().map(func(a): return "%d/%d %s" % [jeu.avoir(a), A[a], tr(Donnees.ITEMS[a]).to_lower()]))
 	elif D.has("lampes"): s = tr(s) + "\n" + tr("Lanternes : %d/%d") % [mini(jeu.lanternes(), D.lampes), D.lampes]
 	elif D.has("bat") and C.e == 1: _texte(v, tr("Prophétie : %d/%d") % [C.n, D.bat], 16); s = ""
 	elif D.has("dispute"):
@@ -569,7 +587,7 @@ func _vestiaire() -> void:
 		for e in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]: b.add_theme_color_override(e, Color(1, 1, 1, 1.0 if eu else .55))
 	if not metier: _texte(v, "Pour en coudre d’autres et les teindre, construis un métier à tisser (menu Bâtir).", 13, gris)
 	elif a_moi:
-		_texte(v, tr("Teindre : %s. Tu en as %d.") % [_prix(Donnees.PRIX_TEINTURE), jeu.P.inv.get("petale", 0)], 14, OR); var n := _grille(v, 36)
+		_texte(v, tr("Teindre : %s. Tu en as %d.") % [_prix(Donnees.PRIX_TEINTURE), jeu.avoir("petale")], 14, OR); var n := _grille(v, 36)
 		for i in range(1, Donnees.TEINTURES.size() + 1):
 			var b := Button.new(); b.name = "c_%d" % i; b.custom_minimum_size = Vector2(36, 40); b.pressed.connect(jeu.teindre.bind(_onglet, k, i)); b.disabled = not jeu.peut(Donnees.PRIX_TEINTURE); n.add_child(b)
 			for e in ["normal", "hover", "pressed", "disabled"]:
@@ -646,7 +664,7 @@ func ouvrir_menu() -> void:
 ## Vide le panneau et le rouvre sous un autre genre : menu, sac, ou carte
 func _panneau(genre: String) -> VBoxContainer:
 	_vest = null; for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "outils", "batir", "etabli", "vestiaire", "annonces"])
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("coffre", null); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "coffre", "outils", "batir", "etabli", "vestiaire", "annonces"])
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- carte (voir carte.gd) ----------

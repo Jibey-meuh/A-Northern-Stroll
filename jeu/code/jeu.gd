@@ -214,12 +214,75 @@ func changer_son() -> void: P.muet = not P.muet; _reglages(); ui.rafraichir()
 func changer_volume(cle: String, de: int) -> void: P.muet = false; P[cle] = clampi(P[cle] + de, 0, 5); _reglages(); son.jouer("oiseau" if cle == "ambiance" else "pose")
 
 # ---------- sac ----------
-func peut(c: Dictionary) -> bool: return c.keys().all(func(k): return P.inv.get(k, 0) >= c[k])
-func payer(c: Dictionary) -> void: for k in c: P.inv[k] -= c[k]
+var sans_fond := false   ## pour les essais : un sac sans limite
+static func limite(k: String) -> int: return Donnees.SAC.get(k, Donnees.SAC_RESTE)
+## Coffres assez proches pour qu'on y puise et qu'on y range, le plus près d'abord
+func coffres_pres() -> Array:
+	if w.bahuts.is_empty() or serveur: return []
+	var ici := Monde.au_sol(moi.p); var loin := func(c: Vector2i) -> float: return Monde.centre(Monde.au_sol_c(c)).distance_to(ici)
+	var L := w.bahuts.keys().filter(func(c): return loin.call(c) < Donnees.PORTEE_COFFRE); if L.size() > 1: L.sort_custom(func(a, b): return loin.call(a) < loin.call(b))
+	return L
+## Ce qu'on a : dans le sac, et dans les coffres tout proches
+func avoir(k: String) -> int:
+	var n: int = P.inv.get(k, 0); for c in coffres_pres(): n += w.reserves.get(c, {}).get(k, 0)
+	return n
+func peut(c: Dictionary) -> bool: return c.keys().all(func(k): return P.inv.get(k, 0) >= c[k] or avoir(k) >= c[k])
+## Prend dans le sac d'abord, puis dans les coffres proches
+func payer(c: Dictionary) -> void:
+	for k in c:
+		var n: int = mini(c[k], P.inv.get(k, 0)); P.inv[k] = P.inv.get(k, 0) - n; n = c[k] - n; if n <= 0: continue
+		for x in coffres_pres(): var q: int = mini(n, w.reserves.get(x, {}).get(k, 0)); if q: _deplacer(x, k, -q); n -= q
+## Place libre dans le sac pour cet objet
+func _place(k: String) -> int: return 1000000 if sans_fond else maxi(0, limite(k) - P.inv.get(k, 0))
+## Met dans le sac, puis dans un coffre proche. Renvoie [dans le sac, dans le coffre]
+func _garder_objet(k: String, n: int) -> Array:
+	var a := mini(n, _place(k)); if a: P.inv[k] = P.inv.get(k, 0) + a
+	if a == n: return [a, 0]
+	var L := coffres_pres(); if L: _deplacer(L[0], k, n - a)
+	return [a, n - a if L else 0]
+## Vrai s'il y a la place pour ce qu'on va recevoir, une fois le prix payé ; sinon on le dit
+func _tient(G: Dictionary, prix := {}) -> bool:
+	if sans_fond or coffres_pres(): return true
+	for k in G:
+		if P.inv.get(k, 0) - prix.get(k, 0) + G[k] <= maxi(limite(k), P.inv.get(k, 0)): continue   # un vieux sac trop plein peut encore changer une pièce contre une autre
+		ui.panneau.visible = false; ui.dire(tr("Ton sac est plein : %d %s au plus. Range le reste dans un coffre.") % [limite(k), tr(Donnees.ITEMS[k]).to_lower()], 2.5); return false
+	return true
+## Pièce démontée ou changée : le bois et la pierre en trop se perdent, mais un objet plus rare attend qu'il y ait la place
+func _repris(G: Dictionary, prix := {}) -> bool:
+	var R := {}; for k in G: if not Donnees.SAC.has(k): R[k] = G[k]
+	return _tient(R, prix)
+# ---------- coffres de la maison : leur contenu est dans Monde.reserves, et c'est l'hôte qui compte ----------
+## n > 0 : on ajoute, n < 0 : on retire. Chez un invité, le coffre change tout de suite, puis l'hôte confirme
+func _deplacer(c: Vector2i, k: String, n: int) -> void:
+	w.mettre(c, k, n)
+	if reseau.hote(): reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)])
+	else: reseau.envoyer("depot", [c, k, n], 1)
+## Hôte : ce qu'un invité range ou prend. Ce qui n'a pas pu se faire (coffre parti, objet pris par un autre au même instant) lui est compté en retour
+func _depot(c: Vector2i, k: String, n: int, de: int) -> void:
+	var fait := w.mettre(c, k, n) if n < 0 or w.bahuts.has(c) else 0
+	reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)]); if fait != n: reseau.envoyer("trop", [k, n - fait], de)
+	_revoir_coffre()
+func _revoir_coffre() -> void: if ui.panneau.visible and ui.panneau.get_meta("coffre", null) != null: ui.rafraichir()
+## Du sac au coffre (tout ce qu'on a), ou du coffre au sac (ce qui tient)
+func ranger_au_coffre(c: Vector2i, k: String) -> void:
+	var n: int = P.inv.get(k, 0); if n <= 0 or not w.bahuts.has(c) or moi.ko: return
+	P.inv[k] = 0; _deplacer(c, k, n); son.jouer("pose"); compter("range"); ui.rafraichir(); sauver()
+func prendre_au_coffre(c: Vector2i, k: String) -> void:
+	var n := mini(_place(k), w.reserves.get(c, {}).get(k, 0)); if not w.bahuts.has(c) or moi.ko: return
+	if n <= 0: son.jouer("vent"); return
+	_deplacer(c, k, -n); P.inv[k] = P.inv.get(k, 0) + n; son.jouer("ploc"); ui.rafraichir(); sauver()
+## Tout, sauf ce qui sert en chemin : repas, potions, pierres de retour et cartes
+func tout_ranger(c: Vector2i) -> void:
+	if not w.bahuts.has(c) or moi.ko: return
+	for k in P.inv: if P.inv[k] > 0 and not k in Donnees.USAGES: _deplacer(c, k, P.inv[k]); P.inv[k] = 0
+	son.jouer("pose"); son.jouer("ploc"); compter("range"); ui.rafraichir(); sauver()
 func compter(k: String, n := 1) -> void: P.n[k] = P.n.get(k, 0) + n
 func gagner(k: String, n: int, de: Vector2, rang := 0) -> void:
 	if n <= 0: return
-	P.inv[k] = P.inv.get(k, 0) + n; rendu.butin(k, de, n); ui.flotter("+%d %s" % [n, tr(Donnees.ITEMS[k])], moi.p + Vector2(0, -.01 * rang)); ui.rafraichir()
+	var G := _garder_objet(k, n); var eu: int = G[0] + G[1]; var ou: Vector2 = moi.p + Vector2(0, -.01 * rang)
+	if eu: rendu.butin(k, de, eu); ui.flotter("+%d %s" % [eu, tr(Donnees.ITEMS[k])] + (" " + tr("(au coffre)") if G[1] else ""), ou)
+	if eu < n: ui.flotter(tr("Sac plein : %s") % tr(Donnees.ITEMS[k]), ou, ui.ROSE); _remarquer("sac", "Ton sac est plein : 50 bois, 50 pierres, et 10 de chaque autre objet. Pose un coffre dans ta maison pour garder le reste.")
+	ui.rafraichir()
 func choisir(i: int) -> void:
 	if moi.forme != "": transformer(); if moi.forme != "": return   # prendre un outil rend sa forme au joueur
 	var O: Dictionary = Donnees.TOOLS[i]; son.jouer("clic")
@@ -280,9 +343,10 @@ func _tisser() -> void: for i in 4: get_tree().create_timer(i * .11).timeout.con
 func changer_armure_vue() -> void: P.armure_vue = not P.armure_vue; ui.rafraichir()
 func fabriquer(r: Dictionary) -> void:
 	if moi.ko or not peut(cout(r.cost)) or (r.has("f") and not a_faire(r)): return
+	if r.has("donne") and not _tient({r.donne[0]: r.donne[1]}, cout(r.cost)): return
 	var neuf: bool = r.get("f", "") in Donnees.A_MAIN and possede(r.f) < 0; payer(cout(r.cost)); son.jouer({"main": "pose", "forge": "enclume", "armurerie": "pose", "magie": "sort", "cuisine": "mijote", "feu": "mijote"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
 	if r.chez == "cuisine": compter("plat")
-	if r.has("donne"): P.inv[r.donne[0]] = P.inv.get(r.donne[0], 0) + r.donne[1]
+	if r.has("donne"): _garder_objet(r.donne[0], r.donne[1])
 	elif r.f == "epee": P.epee = r.niv
 	elif r.niv: P.equip[r.f] = r.niv
 	if neuf: P.bois.append(r.f); _ranger_neuf(r.f)
@@ -296,7 +360,7 @@ func _ranger_neuf(f: String) -> void:
 		return
 ## Plat, potion, pierre ou carte, depuis le sac. Les ingrédients crus ne se mangent pas
 func utiliser_objet(k: String) -> void:
-	if moi.ko or not k in Donnees.USAGES or not peut({k: 1}): return
+	if moi.ko or not k in Donnees.USAGES or P.inv.get(k, 0) < 1: return
 	if k == "carte": ui.ouvrir_carte(); var x := croix(); if x != Vector2i.ZERO: ui.panneau.find_child("carte", true, false).montrer(Monde.centre(x))
 	if k == "carte": return
 	if (k == "potion" or (Donnees.PLATS.has(k) and not Donnees.PLATS[k].has("t") and not _nouveau(k))) and moi.pv >= pv_max(): ui.panneau.visible = false; ui.dire("Tu es déjà en pleine forme.", 1.5); return
@@ -398,7 +462,7 @@ func _gagner_pouvoir(boss: String) -> void:
 		get_tree().create_timer(8).timeout.connect(func(): if actif: son.jouer("forme"); ui.dire(Donnees.FORMES[f].aide, 5))
 ## Même transformé, on peut dormir, ouvrir un coffre ou un établi, tant qu'aucun monstre n'est près
 func _servir() -> bool:
-	var c = _viser(devant(.7)); if c == null or not w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre"] or betes.any(func(m): return m.p.distance_to(moi.p) < 5): return false
+	var c = _viser(devant(.7)); if c == null or not w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre", "bahut"] or betes.any(func(m): return m.p.distance_to(moi.p) < 5): return false
 	_recharge = .6; _utiliser(c); return true
 func _charger() -> void:
 	if _servir(): return
@@ -525,11 +589,13 @@ func _matin() -> void: if w.est_nuit(): w.t = ceilf(w.t / Donnees.JOUR) * Donnee
 
 # ---------- événements et annonces (voir evenements.gd) ----------
 const CHUTE := .8   ## durée de chute d'une étoile
+var _pres := 0   ## coffres à portée
 var visiteur := {}; var _ev := ""; var _veille := 0.0   ## visiteur = passant dessiné comme un joueur, vide s'il n'y a personne ; _ev = dernier événement annoncé
 ## Chacun suit les événements de son côté : ils ne dépendent que du monde et de son heure
 func _veiller(dt: float) -> void:
 	_veille -= dt; if _veille > 0: return
-	_veille = .5; _flairer(); _peupler(); _accueillir(); var k := Evenements.actuel(w); var E := Evenements.fiche(w)
+	_veille = .5; var pres := coffres_pres().size(); if pres != _pres: _pres = pres; ui.rafraichir()   # ce qu'on peut payer vient de changer
+	_flairer(); _peupler(); _accueillir(); var k := Evenements.actuel(w); var E := Evenements.fiche(w)
 	if k != _ev and (k == "" or not (ui.occupee() or moi.ko or ui.panneau.visible or betes.any(func(m): return m.def().has("boss")))): _ev = k; if k: son.jouer("quete", .8); ui.dire(tr(E.n) + ". " + tr(E.d), 4)
 	var q = Evenements.halte(w) if E.has("visiteur") else null; if q == null: visiteur = {}; return
 	var V: Dictionary = Donnees.VISITEURS[E.visiteur]; var v: Vector2 = moi.p - q; var a: float = atan2(v.x, v.y) if v.length() < 5 else .8
@@ -647,7 +713,7 @@ func passant_pret(k: String) -> bool:
 	return lanternes() >= D.lampes if D.has("lampes") else peut(D.get("apporte", {}))
 func aider_passant(k: String) -> void:
 	if moi.ko or passant.get("k") != k or not passant.has("p") or not passant_pret(k): return
-	var D: Dictionary = Donnees.PASSANTS[k]; var C := carnet_passant(k)
+	var D: Dictionary = Donnees.PASSANTS[k]; var C := carnet_passant(k); if not _tient({D.vend: 1} if D.has("vend") else {} if D.has("bat") or D.has("dispute") else D.gain, D.get("cost", D.get("apporte", {}))): return
 	if D.has("vend"): payer(D.cost); gagner(D.vend, 1, passant.p); compter("troc"); son.jouer("pose")
 	elif D.has("bat"): C.e = 1; son.jouer("quete", .8)
 	elif D.has("dispute"):
@@ -693,6 +759,7 @@ func carnet_annonces() -> Dictionary:
 func annonce_prete(a: Dictionary) -> bool: var C := carnet_annonces(); return not a.id in C.faites and (peut(a.apporte) if a.has("apporte") else C.n.get(a.id, 0) >= a.bat[1])
 func rendre_annonce(a: Dictionary) -> void:
 	if moi.ko or not annonce_prete(a) or not a in Evenements.annonces(w): return
+	if not _tient(a.gain, a.get("apporte", {})): return
 	if a.has("apporte"): payer(a.apporte)
 	carnet_annonces().faites.append(a.id); compter("annonce"); var i := 0; for k in a.gain: gagner(k, a.gain[k], moi.p, i); i += 1
 	son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2); ui._sur_place(ui.ouvrir_annonces); sauver()
@@ -706,11 +773,15 @@ func offres(genre: String, village: int) -> Array:
 	for i in F.size():
 		for n in [possede(F[i]) + 1, 1]:
 			var r := Donnees.recette(F[i], n); if r.is_empty() or not a_faire(r): continue
-			L.insert(i, _promo({"r": r, "cost": cout(r.cost)}, F.size() > 1 and q % F.size() == i)); break
+			L.insert(i, _promo({"r": r, "cost": _portable(cout(r.cost))}, F.size() > 1 and q % F.size() == i)); break
 	if E.has("habits"):
 		var T := []; for g in GARDE_ROBE: for k in GARDE_ROBE[g]: if GARDE_ROBE[g][k].has("cost"): T.append([Monde.h(q, 800 + T.size(), w.graine), g, k])
-		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": cout(GARDE_ROBE[T[i][1]][T[i][2]].cost)}, L.is_empty()))
+		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": _portable(cout(GARDE_ROBE[T[i][1]][T[i][2]].cost))}, L.is_empty()))
 	return L
+## Loin de ses coffres, on ne paie jamais plus que ce que le sac peut contenir
+func _portable(c: Dictionary) -> Dictionary:
+	var R := {}; for k in c: R[k] = mini(c[k], limite(k))
+	return R
 func _promo(o: Dictionary, oui: bool) -> Dictionary:
 	if oui: o.promo = 1; o.cost = o.cost.duplicate(); for k in o.cost: o.cost[k] = ceili(o.cost[k] / 2.0)
 	return o
@@ -728,7 +799,7 @@ func acheter(o: Dictionary, genre: String, village: int) -> void:
 	son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); ui.rafraichir(); sauver()
 func troquer(o: Dictionary, genre := "", village := -1) -> void:
 	if genre and (not o.has("donne") or Donnees.ETALS[genre].has("mange")): acheter(o, genre, village); return
-	if moi.ko or not peut(o.cost) or (not o in Evenements.etal(w, village, genre) if genre else visiteur.is_empty() or not o in Evenements.trocs(w)): return
+	if moi.ko or not peut(o.cost) or (not o in Evenements.etal(w, village, genre) if genre else visiteur.is_empty() or not o in Evenements.trocs(w)) or not _tient({o.donne[0]: o.donne[1]}, o.cost): return
 	payer(o.cost); gagner(o.donne[0], o.donne[1], moi.p if genre else visiteur.p); compter("village" if genre else "troc"); son.jouer("pose"); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); sauver()
 
 # ---------- actions ----------
@@ -856,7 +927,7 @@ func _viser(f: Vector2):
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var c := c0 + Vector2i(x, y); var k := w.objet(c); if k == "": continue
-			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir", "malle", "malle_ouverte"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
+			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir", "malle", "malle_ouverte", "bahut"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
 			var d := Monde.centre(c).distance_to(f); if d < bd: bd = d; best = c
 	return best
 func _coup_decor(c: Vector2i, dmg: int, plus := 0) -> void:
@@ -935,6 +1006,7 @@ func _utiliser(c: Vector2i) -> bool:
 		"forge", "armurerie", "magie", "cuisine", "metier", "feu": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_etabli(w.objet(c))
 		"etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir": for g in gens: if g.role in Donnees.ETALS and g.p.distance_to(Monde.centre(c)) < 1.6: _lacher(); _bavarder(g); return true
 		"malle": _fouiller(c)
+		"bahut": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_coffre(c)
 		"malle_ouverte": ui.dire("Il est vide. Les gens d’ici le rempliront dans quelques jours.", 2)
 		"passage": _traverser(c)
 		"tableau": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); P.n["lu"] = 1; ui.ouvrir_annonces()
@@ -1034,7 +1106,7 @@ func construire(c: Vector2i) -> void:
 	if p.distance_to(moi.p) > 3.5 + .2 * niveau("batisseur"): ui.dire("Trop loin.", 1.2); return
 	if O.has("put") and O.put in Donnees.BORDS: murer(Monde.arete(c, Vector2i.UP)); return
 	if O.id == "marteau": _demonter(c); return
-	if Donnees.ETABLIS.has(k): _utiliser(c); return
+	if Donnees.ETABLIS.has(k) or k == "bahut": _utiliser(c); return
 	if O.id == "houe": _labourer(c); return
 	if s == 1: ui.dire("Pas dans l’eau !", 1.4); return
 	if s == 7: ui.dire("Pas sur la glace !", 1.4); return
@@ -1056,12 +1128,13 @@ func construire(c: Vector2i) -> void:
 			poser(c, Monde.sol_bati(te, Monde.tapis(s)), w.brut(c), w.date(c)); _bruit_pose(O, p, 0); return
 		if s == 6 and not [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(v): return Monde.plancher(w.sol(c + v))): ui.dire("Continue depuis un plancher voisin.", 1.5); return
 	if k != "" and k == O.get("put") and O.has("teintes") and Monde.teinte(w.date(c)) != te:   # autre couleur du même meuble
-		if not _payer_ou_dire(cout): return
-		_rendre(Donnees.prix(k, Monde.teinte(w.date(c))), p); poser(c, s, k, te + 16 * Monde.quart(w.date(c))); _bruit_pose(O, p, 0); return
+		var rendu_ := Donnees.prix(k, Monde.teinte(w.date(c))); if not _peut_ou_dire(cout) or not _repris(rendu_, cout): return
+		payer(cout); _rendre(Donnees.prix(k, Monde.teinte(w.date(c))), p); poser(c, s, k, te + 16 * Monde.quart(w.date(c))); _bruit_pose(O, p, 0); return
 	if O.id != "graine":
 		if not libre: ui.dire("La place est prise.", 1.2); return
 		if s == 2: ui.dire("C’est un champ.", 1.2); return
 	if s == 6 and not O.has("ground"): ui.dire("Il faut un plancher dessous.", 1.5); return
+	if O.has("dedans") and not w.dedans(c): ui.dire("À poser dans une maison finie : des murs fermés, une porte et un toit.", 2.5); return
 	if O.has("put"):
 		if Donnees.OBJ[O.put].has("tourne"): var v: Vector2 = moi.p - p; d = 16.0 * ((0 if v.y > 0 else 2) if absf(v.y) >= absf(v.x) else 1 if v.x > 0 else 3)
 		d += te
@@ -1105,7 +1178,8 @@ func _labourer(c: Vector2i) -> void:
 func teinte_de(id: String) -> int: var O := Donnees.outil(id); return clampi(int(P.teintes.get(id, 0)), 0, Donnees.TEINTES[O.teintes].size() - 1) if O.has("teintes") else 0
 func _peut_ou_dire(c: Dictionary) -> bool:
 	if peut(c): return true
-	ui.dire(tr("Il manque : ") + ", ".join(c.keys().filter(func(a): return P.inv.get(a, 0) < c[a]).map(func(a): return "%d %s" % [c[a] - P.inv.get(a, 0), tr(Donnees.ITEMS[a]).to_lower()])), 2); return false
+	ui.dire(tr("Il manque : ") + ", ".join(c.keys().filter(func(a): return avoir(a) < c[a]).map(func(a): return "%d %s" % [c[a] - avoir(a), tr(Donnees.ITEMS[a]).to_lower()])) + ("" if tient_au_sac(c) else ". " + tr("C’est plus que ton sac ne peut porter : construis près d’un coffre, il compte aussi.")), 2); return false
+func tient_au_sac(c: Dictionary) -> bool: return c.keys().all(func(k): return c[k] <= limite(k))
 func _payer_ou_dire(c: Dictionary) -> bool:
 	if not _peut_ou_dire(c): return false
 	payer(c); return true
@@ -1149,7 +1223,7 @@ func murer(e: Vector2i) -> void:
 	if n and not C.any(func(c): return Monde.plancher(w.sol(c))): ui.dire("Il faut un plancher dessous.", 1.5); return
 	if C.any(func(c): return w.sol(c) in [1, 7]) or (not n and C.any(func(c): return w.brut(c) in ["ronce", "portail", "portail2", "entree", "autel", "rune", "isba", "isba_bord", "isba_vide", "pieu", "ygg", "ygg_bord", "pic"])): ui.dire("Impossible de construire ici.", 1.5); return
 	var avant := w.piece(C[0]); var finie: bool = not avant.is_empty() and (n > 0 or w.a_porte(avant)) if not k in Donnees.PAROIS else [w.piece(C[0]), w.piece(C[1])].all(func(L): return L.is_empty() or n > 0 or w.a_porte(L))
-	if not _peut_ou_dire(cout): return
+	if not _peut_ou_dire(cout) or (k != "" and not _repris(Donnees.prix(k, Monde.teinte(w.date(e))), cout)): return
 	if O.put in Monde.ARRETE:   # pousse le joueur s'il est sur le bord
 		var v := Vector2(1, 0) if Monde.debout(e) else Vector2(0, 1); var loin: float = (moi.p - p).dot(v); var marge := (.25 if Monde.debout(e) else .15) + Monde.EPAIS + .02
 		if absf(loin) < marge and absf((moi.p - p).dot(Vector2(v.y, v.x))) < .9:
@@ -1214,16 +1288,23 @@ func _monter_etage(L: Array[Vector2i]) -> void:
 	for m in murs: poser(m[0], 6, m[1], m[2])
 	_agir = -1; compter("etage"); pratiquer("batisseur", 5); son.jouer("victoire"); rendu.poussiere("etoiles", Monde.centre(L[0]), 1.4); ui.dire("Un étage de plus ! Pose un escalier à l’intérieur pour y monter.", 3); ui.rafraichir(); sauver()
 func _demonter_mur(e: Vector2i) -> void:
+	if not _repris(Donnees.prix(w.brut(e), Monde.teinte(w.date(e)))): return
 	var p := Monde.milieu(e); _rendre(Donnees.prix(w.brut(e), Monde.teinte(w.date(e))), p); poser(e, 6, ""); pratiquer("batisseur", -2); son.jouer("craque"); rendu.poussiere("copeaux", p); ui.rafraichir()
 func _demonter(c: Vector2i) -> void:
 	var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c); var q = Donnees.OBJ[k].get("built") if k != "" else null
 	if k == "tremie": c -= Monde.DESSUS; k = w.objet(c); s = w.sol(c); q = k if k == "escalier" else null   # démonté depuis l'étage
+	if q == "bahut" and w.reserves.has(c): ui.dire("Vide d’abord ce coffre.", 2); return
 	if q:
+		if not _repris(Donnees.prix(q, Monde.teinte(w.date(c)))): return
 		_rendre(Donnees.prix(q, Monde.teinte(w.date(c))), p); poser(c, s, ""); pratiquer("batisseur", -2)   # poser et reprendre en boucle n'apprend rien
 		if q == "escalier" and w.brut(c + Monde.DESSUS) == "tremie": poser(c + Monde.DESSUS, 4, "")   # le trou se referme
-	elif Donnees.CHAMPIS.has(k): poser(c, s, ""); gagner(Donnees.CHAMPIS[k][0], 1, p)
+	elif Donnees.CHAMPIS.has(k):
+		if not _tient({Donnees.CHAMPIS[k][0]: 1}): return
+		poser(c, s, ""); gagner(Donnees.CHAMPIS[k][0], 1, p)
 	elif Donnees.CHAMPIS.values().any(func(x): return x[1] == k): poser(c, s, "")   # cueillis : ils ne repousseront plus
-	elif k in Donnees.FLEURS: poser(c, s, ""); gagner("petale", 1, p)
+	elif k in Donnees.FLEURS:
+		if not _tient({"petale": 1}): return
+		poser(c, s, ""); gagner("petale", 1, p)
 	elif k in Donnees.TIGES: poser(c, s, "")
 	elif Monde.plancher(s) and k == "": _reprendre_sol(c, s, p)
 	else: return
@@ -1248,6 +1329,7 @@ func _moderniser() -> void:
 		for c in bloc: murs.erase(c)
 ## Le tapis d'abord, puis le plancher. Ce dernier n'est pas rendu : il est offert avec la maison
 func _reprendre_sol(c: Vector2i, s: int, p: Vector2) -> void:
+	if Monde.tapis(s) and not _repris(Donnees.prix("tapis")): return
 	if Monde.tapis(s): _rendre(Donnees.prix("tapis"), p); poser(c, Monde.sol_bati(Monde.matiere(s)), ""); pratiquer("batisseur", -.5); return
 	poser(c, 6 if Monde.niveau_c(c) else 0, ""); if w.socles.has(c): poser(c + Monde.SOCLE, 6, ""); pratiquer("batisseur", -1)
 func _blesser(n: int, de: Vector2) -> void:
@@ -1385,6 +1467,9 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 			if not (d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1))): return
 			w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
 			if d[2] != "toit": rendu.reagir(d[0], "rebond")
+		"depot": if reseau.hote() and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.ITEMS.has(d[1]) and d[2] is int and d[2] and absi(d[2]) <= 10000: _depot(d[0], d[1], d[2], de)
+		"reserve": if de == 1 and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.ITEMS.has(d[1]) and d[2] is int: w.fixer(d[0], d[1], d[2]); _revoir_coffre()
+		"trop": if de == 1 and d is Array and d.size() == 2 and d[0] is String and Donnees.ITEMS.has(d[0]) and d[1] is int and absi(d[1]) <= 10000: P.inv[d[0]] = maxi(0, P.inv.get(d[0], 0) + d[1]); ui.rafraichir()
 		"coffre": if d is Vector2i and (w.objet(d) == "coffre" or Donnees.ECRINS.has(w.objet(d))): _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
 		"sort": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 12: rendu.trait_magique(d[0], d[1]); son.jouer("sort", 1, moi.p.distance_to(d[0]))
@@ -1488,6 +1573,7 @@ func objectif_atteint(q: int) -> bool:
 		30: return n.has("village")
 		31: return n.has("cachette")
 		32: return n.has("auberge")
+		33: return n.has("bahut") and n.has("range")
 	return false
 
 # ---------- boucle ----------
