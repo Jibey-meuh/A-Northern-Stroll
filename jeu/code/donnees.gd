@@ -394,6 +394,16 @@ const BARRE := ["gourdin", "houe", "graine", "marteau", "batir"]
 const BARRE_OUTILLEE := ["hache", "epee", "pioche", "houe", "batir"]   ## la même, pour qui a déjà ces outils
 const A_MAIN := ["hache", "pioche", "epee"]   ## outils à fabriquer d'abord à la main, en bois (niv 0), depuis le sac
 const CEDENT := ["marteau", "graine", "gourdin"]   ## cases qu'un premier outil fabriqué peut prendre tout seul, dans cet ordre
+## Combien de fois une pièce sert avant de casser, par niveau : coups donnés (outils, armes), sorts (bâton), coups reçus (armure). 0 = jamais. Cassée, une arme ou un outil ne vaut plus qu'un gourdin
+const SOLIDITE := {"gourdin": [0], "epee": [60, 150, 250, 400], "hache": [60, 150, 250, 400], "pioche": [60, 150, 250, 400], "houe": [0, 150, 250, 400], "baton": [0, 120, 200, 320], "plastron": [0, 40, 60, 80], "casque": [0, 40, 60, 80], "sabots": [0, 40, 60, 80]}
+const REPARER := .25            ## réparer une pièce cassée coûte cette part de son prix, moins si elle est moins usée
+const SANS_REPARER := ["defense"]   ## trophées qu'on ne redemande jamais pour réparer
+## Pièces d'équipement de ce genre, de la plus simple à la meilleure : {niv, n, d, img, cost, chez}. Chacune est un objet à part
+static func pieces(f: String) -> Array:
+	var L := []; if MAINS.has(f) and MAINS[f].n: var r := recette(f, 0); L.append(r if r else {"f": f, "niv": 0, "n": MAINS[f].n, "d": MAINS[f].d, "img": MAINS[f].img[0]})
+	for n in [1, 2, 3]: var r := recette(f, n); if r: L.append(r)
+	return L
+const ARMURES := {"plastron": "Plastron", "casque": "Casque", "sabots": "Bottes"}
 static func recette(f: String, niv: int) -> Dictionary:
 	for r in RECETTES: if r.get("f", "") == f and r.niv == niv: return r
 	return {}
@@ -414,7 +424,7 @@ const ETABLIS := {
 	"metier": {"n": "Métier à tisser", "d": "Vêtements et teintures"},
 	"cuisine": {"n": "Cuisine", "d": "De bons plats, aux effets qui durent 5 minutes"},
 }
-## Recettes (un plat n'a pas de « d » : son effet est lu dans PLATS). chez = établi (ou « main » : dans le sac, sans établi), img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
+## Recettes (un plat n'a pas de « d » : son effet est lu dans PLATS). chez = établi (ou « main » : dans le sac, sans établi), img = modèle de l'icône. Soit f + niv = pièce d'équipement, un objet à part qui s'use (SOLIDITE) et se répare à ce même établi, soit donne = [objet, nombre].
 ## Effet de l'équipement : pare = part des dégâts évités, vite = vitesse en plus. Pour les outils et les armes, les chiffres sont dans MAINS
 const RECETTES := [
 	{"chez": "main", "f": "hache", "niv": 0, "n": "Hachette de bois", "d": "Coupe un arbre en 3 ou 4 coups", "img": "hache0", "cost": {"bois": 4}},
@@ -655,7 +665,7 @@ const VILLAGES := [
 ## Villes : une par biome, dans le même style que ses villages (voir Villages.VILLE)
 const VILLES := [["Kermarec", "Roc’h Veur"], ["Hohenwald", "Nebelburg"], ["Starograd", "Jezerograd"], ["Hrimgard", "Solvhavn"]]
 ## Étals des villages et boutiques des villes : quatre échanges par jour. etal = modèle, gens = couleur, habit et bonnet du vendeur, b = seulement dans les villages de ce biome
-## Boutiques : f = équipement vendu tout fait, au prix de l'établi (le niveau suivant ; un article par jour à moitié prix), habits = vêtements prêts à porter, mange = se mange sur place
+## Boutiques : f = équipement vendu tout fait, au prix de l'établi (une pièce qu'on n'a pas encore ; un article par jour à moitié prix), habits = vêtements prêts à porter, mange = se mange sur place
 const ETALS := {
 	"vivres": {"n": "Vivres", "d": "Tout est frais d’aujourd’hui. Demain, il y aura autre chose.", "etal": "etal", "gens": [0, 5, 2], "trocs": [
 		{"donne": ["graine", 8], "cost": {"bois": 8}}, {"donne": ["oeuf", 2], "cost": {"graine": 6}}, {"donne": ["lait", 2], "cost": {"champignon": 3}}, {"donne": ["gibier", 1], "cost": {"navet": 3}}, {"donne": ["champignon", 3], "cost": {"petale": 4}}, {"donne": ["soupe", 1], "cost": {"bois": 15}},

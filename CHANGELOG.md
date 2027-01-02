@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.32.0 (2027-01-02)
+**Weapons, tools and armour: one by one / Armes, outils et armures : un par un**
+
+- Every weapon, tool and piece of armour is now its own item. Craft the one you want, in any order, keep them all, and choose which one to use in the bag, Tools tab. / Chaque arme, chaque outil et chaque pièce d'armure est maintenant un objet à part. Fabrique celui que tu veux, dans n'importe quel ordre, garde-les tous, et choisis lequel utiliser dans le sac, onglet des outils.
+- They wear out with use: a small bar shows what is left. Armour wears with the blows you take. Repair them at the workshop where they are made: the forge, the magic table or the armoury; wooden tools are repaired in your bag. It costs at most a quarter of the price. / Ils s'usent quand on s'en sert : une petite barre montre ce qu'il en reste. L'armure s'use avec les coups reçus. On les répare à l'atelier où ils se fabriquent : la forge, la table de magie ou l'armurerie ; les outils de bois se réparent dans le sac. Cela coûte au plus un quart du prix.
+- Once broken, a tool or weapon only hits like the club, a staff no longer casts and armour no longer protects, until you repair them. The club and the wooden hoe never wear out. / Cassé, un outil ou une arme ne frappe plus que comme le gourdin, un bâton ne lance plus de sort et une armure ne protège plus, jusqu'à la réparation. Le gourdin et la houe de bois ne s'usent jamais.
+- In games already started, you keep the equipment you have, as good as new. / Dans les parties commencées, tu gardes l'équipement que tu as, comme neuf.
+
 ## 0.31.0 (2027-01-02)
 **A warm home / Au coin du feu**
 

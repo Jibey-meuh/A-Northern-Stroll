@@ -16,7 +16,7 @@ var _vest: VBoxContainer; var _mannequin := {}; var _onglet := "bonnet"; var _es
 var _calque := true; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 0; var pv_max := 0; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
 
 class Touche extends Control:
-	var tex: Texture2D; var trait_ := ""; var texte := ""; var coin := ""; var fond := Interface.VOILE; var choisi := false; var rond := false; var grise := false; var pastille := Color.TRANSPARENT; var points := 0; var e := 1.0; var appui := false; var action: Callable
+	var tex: Texture2D; var trait_ := ""; var texte := ""; var coin := ""; var fond := Interface.VOILE; var choisi := false; var rond := false; var grise := false; var pastille := Color.TRANSPARENT; var usure := 0.0; var e := 1.0; var appui := false; var action: Callable
 	func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; pivot_offset = size / 2
 	func _process(dt: float) -> void:
 		if not appui and e == 1.0: return   # au repos, rien à calculer
@@ -28,7 +28,7 @@ class Touche extends Control:
 		if tex: var k := size.x * (.66 if rond or texte else .8); draw_texture_rect(tex, Rect2((size.x - k) / 2, 1 if texte else (size.y - k) / 2, k, k), false, Color(1, 1, 1, .4 if grise else 1.0))
 		if texte: draw_string(f, Vector2(0, size.y - 8), tr(texte), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, c)
 		if pastille.a > 0: draw_circle(Vector2(11, 11), 6.5, Color.WHITE); draw_circle(Vector2(11, 11), 5, pastille)   # matière ou couleur choisie
-		for i in points: draw_circle(Vector2(9, 11 + i * 8), 2.8, Interface.PRUNE if choisi else Interface.OR)   # niveau de l'outil
+		if usure > 0: var l := size.x - 20; draw_rect(Rect2(10, 5, l, 4), Color(Interface.PRUNE, .35) if choisi else Color(1, 1, 1, .25)); draw_rect(Rect2(10, 5, l * (1 - usure), 4), Interface.couleur_usure(usure))   # ce qui reste avant qu'il casse
 		if coin: draw_string(f, Vector2(0, 20 if rond else 14), coin, HORIZONTAL_ALIGNMENT_RIGHT, size.x - (12 if rond else 6), 12, Interface.PRUNE if choisi else Interface.OR)
 		for l in {"r": [[18.3, 10.2, 21.2, 10.4, 21.2, 13.6, 18.3, 13.8, 17.8, 15.2, 19.6, 17.4, 17.4, 19.6, 15.2, 17.8, 13.8, 18.3, 13.6, 21.2, 10.4, 21.2, 10.2, 18.3, 8.8, 17.8, 6.6, 19.6, 4.4, 17.4, 6.2, 15.2, 5.7, 13.8, 2.8, 13.6, 2.8, 10.4, 5.7, 10.2, 6.2, 8.8, 4.4, 6.6, 6.6, 4.4, 8.8, 6.2, 10.2, 5.7, 10.4, 2.8, 13.6, 2.8, 13.8, 5.7, 15.2, 6.2, 17.4, 4.4, 19.6, 6.6, 17.8, 8.8, 18.3, 10.2], [14.9, 12.0, 14.5, 13.4, 13.4, 14.5, 12.0, 14.9, 10.6, 14.5, 9.5, 13.4, 9.1, 12.0, 9.5, 10.6, 10.5, 9.5, 12.0, 9.1, 13.4, 9.5, 14.5, 10.5, 14.9, 12.0]], "g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "e": [[4, 6, 10, 12, 4, 18], [12, 6, 18, 12, 12, 18]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
 			var P := PackedVector2Array(); for i in range(0, l.size(), 2): P.append(Vector2(l[i], l[i + 1]) * size.x / 46.0 * 1.05 + size * .225)
@@ -114,7 +114,7 @@ func decaler(h: float) -> void:
 func rafraichir() -> void:
 	var P: Dictionary = jeu.P
 	for i in outils.size():
-		var id: String = P.piece if P.barre[i] == "batir" and P.piece else P.barre[i]; var o := Donnees.outil(id); var b := outils[i]; b.choisi = id == Donnees.TOOLS[jeu.outil].id and not jeu.moi.forme; b.texte = Donnees.outil(P.barre[i]).n; b.tex = icone_outil(id); b.points = maxi(0, jeu.possede(id)) if Donnees.MAINS.has(id) else 0
+		var id: String = P.piece if P.barre[i] == "batir" and P.piece else P.barre[i]; var o := Donnees.outil(id); var b := outils[i]; b.choisi = id == Donnees.TOOLS[jeu.outil].id and not jeu.moi.forme; b.texte = Donnees.outil(P.barre[i]).n; b.tex = icone_outil(id); b.usure = jeu.usure(id, jeu.possede(id)) if Donnees.MAINS.has(id) else 0.0
 		var c := Donnees.prix(id, jeu.teinte_de(id)); b.pastille = Color(Donnees.TEINTES[o.teintes][jeu.teinte_de(id)].c[0]) if o.has("teintes") else Color.TRANSPARENT
 		b.grise = not jeu.peut(c); b.coin = "x%d" % jeu.avoir("graine") if id in ["graine", "houe"] else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else icone_outil(Donnees.TOOLS[jeu.outil].id); b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); var repas: String = jeu.en_cas(); b_manger.visible = repas != ""; b_manger.coin = str(P.inv.get(repas, 0)); b_manger.tex = img.get(repas); b_manger.queue_redraw(); res.queue_redraw()
@@ -395,11 +395,31 @@ func _inventaire(v: Control) -> void:
 func _mes_outils(v: Control) -> void:
 	var g := _grille(v, 93)
 	for f in Donnees.CASES:
-		if not Donnees.MAINS.has(f) or (Donnees.MAINS[f].n == "" and jeu.possede(f) == 0) or jeu.possede(f) < 0: continue
-		var b := _bouton_image(g, nom_outil(f), icone_outil(f), ouvrir_fiche.bind(f), false, true); b.name = "f_" + f; b.add_theme_constant_override("icon_max_width", 52); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 96)
-	_texte(v, "Touche un outil pour voir comment il évolue.", 13, Color(1, 1, 1, .7))
-	var neufs := Donnees.RECETTES.filter(func(r): return r.chez == "main" and jeu.possede(r.f) < 0)
+		if Donnees.MAINS.has(f): _mes_pieces(g, f)
+	_texte(v, "Encadré : en main ou sur toi. Touche une pièce pour en changer.", 13, Color(1, 1, 1, .7))
+	if Donnees.ARMURES.keys().any(func(f): return jeu.a_piece(f, 1) or jeu.a_piece(f, 2) or jeu.a_piece(f, 3)): _texte(v, "Armure", 20); var ga := _grille(v, 93); for f in Donnees.ARMURES: _mes_pieces(ga, f)
+	_reparations(v, "main")
+	var neufs := Donnees.RECETTES.filter(func(r): return r.chez == "main" and jeu.a_faire(r))
 	if neufs: _texte(v, "À fabriquer à la main", 20); var m := _grille(v, 290, 9); for r in neufs: _recette(m, r)
+## Toutes les pièces qu'on a dans ce genre : celle en main est encadrée, la barre dit ce qu'il en reste
+func _mes_pieces(g: Control, f: String) -> void:
+	for r in Donnees.pieces(f):
+		if not jeu.a_piece(f, r.niv): continue
+		var mien: bool = jeu.possede(f) == r.niv; var b := _bouton_image(g, tr(r.n), img[r.img], ouvrir_fiche.bind(f), false, true); b.name = "f_" + f if mien else "f_%s_%d" % [f, r.niv]; b.add_theme_constant_override("icon_max_width", 52); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 96); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		if mien: for e in ["normal", "hover", "pressed"]: var x := _boite(Color(1, 1, 1, .14), 14, 5); x.border_color = OR; x.set_border_width_all(3); b.add_theme_stylebox_override(e, x)
+		if jeu.usure(f, r.niv) > 0: var j := _jauge(b, jeu.usure(f, r.niv)); j.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); j.offset_left = 12; j.offset_right = -12; j.offset_top = 7; j.offset_bottom = 12
+static func couleur_usure(u: float) -> Color: return Color("8fdc8a") if u < .5 else Color("ffb347") if u < .8 else ROSE
+func _jauge(p: Control, u: float) -> ProgressBar:
+	var b := ProgressBar.new(); b.show_percentage = false; b.custom_minimum_size.y = 5; b.max_value = 1; b.step = 0; b.value = 1 - u; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for s in [["background", Color(1, 1, 1, .2)], ["fill", couleur_usure(u)]]: var f := StyleBoxFlat.new(); f.bg_color = s[1]; f.set_corner_radius_all(3); b.add_theme_stylebox_override(s[0], f)
+	p.add_child(b); return b
+## Ce qui se répare ici : image, état, prix
+func _reparations(v: Control, chez: String) -> void:
+	var L: Array = jeu.a_reparer(chez); if L.is_empty(): return
+	_texte(v, "À réparer", 20); var g := _grille(v, 290, 9)
+	for r in L:
+		var u: float = jeu.usure(r.f, r.niv); var c: Dictionary = jeu.prix_reparer(r); var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), tr("Cassé") if u >= 1 else tr("Encore solide à %d %%") % ceili(100 - u * 100), _compte(c)], jeu.reparer.bind(r)); b.name = "q_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not jeu.peut(c); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 ## Un plat : image, nombre, effet, et s'il fera monter la vie
 func _repas(g: Control, k: String, n: int) -> void:
 	var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); c.add_child(h); _vignette(h, img[k], Vector2(52, 52))
@@ -417,6 +437,7 @@ func _heros(v: Control) -> void:
 	_texte(v, "Goûte de nouveaux plats et progresse : ta vie monte pour toujours.", 13, Color(1, 1, 1, .7))
 	_texte(v, "Équipement", 20); var eq := []; for r in Donnees.RECETTES: if r.has("f") and not Donnees.MAINS.has(r.f) and jeu.possede(r.f) == r.niv: eq.append(tr(r.n))
 	if eq: _texte(v, ", ".join(eq))
+	if eq: _texte(v, "Pour en changer : Sac, onglet des outils.", 13, Color(1, 1, 1, .7))
 	_texte(v, "Casques, plastrons et bottes se fabriquent à l’armurerie (menu Bâtir).", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Vêtements", ouvrir_vestiaire.bind(false), true).name = "vestiaire"; _competences(v, P)
 func _reglages(v: Control) -> void:
@@ -442,16 +463,18 @@ func ouvrir_outils(i: int) -> void:
 		var b := _bouton_image(g, nom_outil(id) + "\n" + tr(o.d if a_moi else "À fabriquer à la table de magie" if o.has("si") else "À fabriquer dans ton sac"), icone_outil(id), jeu.ranger_outil.bind(i, id), id == jeu.P.barre[i], a_moi); b.name = "c_" + id; b.disabled = not a_moi
 		b.add_theme_constant_override("icon_max_width", 64); b.custom_minimum_size = Vector2(142, 132); b.add_theme_font_size_override("font_size", 13)
 	_bouton(v, "Fermer", func(): panneau.visible = false)
-## Les niveaux d'un outil, du bois au givre : ce qu'on a, et ce qu'il faut pour la suite
+## Toutes les pièces d'un genre, du bois au givre : celles qu'on a (à prendre en main ou à mettre), et où faire les autres
 func ouvrir_fiche(f: String) -> void:
-	var M: Dictionary = Donnees.MAINS[f]; var nv: int = jeu.possede(f); var v := _panneau("outils"); _texte(v, Donnees.outil(f).n, 20); _texte(v, Donnees.outil(f).d, 14, OR); var g := _grille(v, 290, 8)
-	for i in M.img.size():
-		if M.img[i] == "": continue
-		var r: Dictionary = Donnees.recette(f, i) if i else M; var c := PanelContainer.new(); var s := _boite(Color(1, 1, 1, .14 if i <= nv else .06), 14, 6); if i == nv: s.border_color = OR; s.set_border_width_all(3)
+	var arme := Donnees.MAINS.has(f); var v := _panneau("outils"); _texte(v, Donnees.outil(f).n if arme else Donnees.ARMURES[f], 20); _texte(v, Donnees.outil(f).d if arme else "Chaque coup reçu l’use un peu.", 14, OR); var g := _grille(v, 290, 8)
+	for r in Donnees.pieces(f):
+		var i: int = r.niv; var a_moi: bool = jeu.a_piece(f, i); var ici: bool = jeu.possede(f) == i; var c := PanelContainer.new(); var s := _boite(Color(1, 1, 1, .14 if a_moi else .06), 14, 6); if ici: s.border_color = OR; s.set_border_width_all(3)
 		c.name = "n_%d" % i; c.add_theme_stylebox_override("panel", s); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); c.add_child(h)
-		_vignette(h, img[M.img[i]], Vector2(58, 58)).modulate.a = 1.0 if i <= nv + 1 else .5; var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.add_theme_constant_override("separation", 1); h.add_child(q)
-		_texte(q, tr(r.n) + (" ✓" if i <= nv else ""), 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); if i > nv: _texte(q, _compte(jeu.cout(r.cost)), 13, OR)
-	if nv < M.img.size() - 1: _texte(v, "Le niveau suivant se fabrique à la table de magie (menu Bâtir)." if f == "baton" else "Le niveau suivant se fabrique à la forge (menu Bâtir).", 13, Color(1, 1, 1, .7))
+		_vignette(h, img[r.img], Vector2(58, 58)).modulate.a = 1.0 if a_moi else .6; var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.add_theme_constant_override("separation", 2); h.add_child(q)
+		_texte(q, r.n, 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); var u: float = jeu.usure(f, i)
+		if not a_moi: _texte(q, _compte(jeu.cout(r.cost)), 13, OR); _texte(q, "À fabriquer dans ton sac" if r.chez == "main" else tr("À fabriquer : %s") % tr(Donnees.ETABLIS[r.chez].n).to_lower(), 12, Color(1, 1, 1, .7)); continue
+		if u > 0: _jauge(q, u); _texte(q, (tr("Cassé") if u >= 1 else tr("Encore solide à %d %%") % ceili(100 - u * 100)) + " · " + (tr("À réparer dans ton sac") if r.chez == "main" else tr("À réparer : %s") % tr(Donnees.ETABLIS[r.chez].n).to_lower()), 12, ROSE if u >= .8 else Color(1, 1, 1, .7))
+		if ici and arme: _texte(q, "En main", 13, OR)
+		else: var b := _bouton(h, "Enlever" if ici else "Prendre" if arme else "Mettre", func(): jeu.equiper(f, 0 if ici else i); _sur_place(ouvrir_fiche.bind(f))); b.name = "t_%d" % i; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.autowrap_mode = TextServer.AUTOWRAP_OFF; b.add_theme_font_size_override("font_size", 13)
 	_bouton(v, "Retour", ouvrir_sac.bind(true), true); _bouton(v, "Fermer", func(): panneau.visible = false)
 func _compte(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d/%d %s" % [jeu.avoir(a), c[a], tr(Donnees.ITEMS[a]).to_lower()]))
 
@@ -467,14 +490,14 @@ func _competences(v: Control, P: Dictionary) -> void:
 		for s in [["background", Color(1, 1, 1, .15)], ["fill", Color("8fdc8a")]]: var f := StyleBoxFlat.new(); f.bg_color = s[1]; f.set_corner_radius_all(4); b.add_theme_stylebox_override(s[0], f)
 		q.add_child(b); _texte(q, C.d, 12, Color(1, 1, 1, .7))
 
-## Établi : une recette par bouton ; d'un équipement, on ne montre que le niveau suivant
+## Établi : ce qui est à réparer, puis une recette par bouton, sauf les pièces qu'on a déjà
 func ouvrir_etabli(k: String) -> void:
 	if k == "metier": ouvrir_vestiaire(true); return
-	var E: Dictionary = Donnees.ETABLIS[k]; var v := _panneau("etabli"); panneau.set_meta("etabli", k); _texte(v, E.n, 20); _texte(v, E.d, 14, OR); var g := _grille(v, 290, 9); var faits := []
+	var E: Dictionary = Donnees.ETABLIS[k]; var v := _panneau("etabli"); panneau.set_meta("etabli", k); _texte(v, E.n, 20); _texte(v, E.d, 14, OR); _reparations(v, k); if jeu.a_reparer(k): _texte(v, "À fabriquer", 20)
+	var g := _grille(v, 290, 9); var faits := []
 	for r in Donnees.RECETTES:
 		if r.chez != k: continue
-		if r.has("f") and jeu.possede(r.f) >= r.niv: if jeu.possede(r.f) == r.niv: faits.append(tr(r.n))
-		if r.has("f") and not jeu.a_faire(r): continue
+		if r.has("f") and not jeu.a_faire(r): faits.append(tr(r.n)); continue
 		_recette(g, r)
 	if jeu.coffres_pres(): _texte(v, "Ce que contient ton coffre, tout près, compte aussi.", 13, Color(1, 1, 1, .7))
 	elif Donnees.RECETTES.any(func(r): return r.chez == k and (not r.has("f") or jeu.a_faire(r)) and not jeu.tient_au_sac(jeu.cout(r.cost))): _texte(v, "Certains prix dépassent ce que ton sac peut porter. Avec un coffre à moins de 10 cases, ce qu’il contient compte aussi.", 13, OR)
