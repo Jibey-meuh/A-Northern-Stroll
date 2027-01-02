@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -55,7 +55,7 @@ func solo() -> void:
 	ok("volumes séparés", J.son.vol_ambiance == 0 and is_equal_approx(J.son.vol_bruits, .6) and not J.son.muet and vb.get_child(1).text == "Sound effects: 60%"); var nv: int = J.son._n; J.son.jouer("oiseau"); ok("ambiance coupée seule", J.son._n == nv); J.son.jouer("pas"); ok("bruitage au bon volume", J.son._n != nv and is_equal_approx(J.son._voix[nv].volume_db, linear_to_db(.6)))
 	J.sauver(); J.P.ambiance = 5; J.P.bruits = 5; J._lire(); ok("volumes gardés", J.P.ambiance == 0 and J.P.bruits == 3); J.ui.panneau.visible = false; J.P.muet = true; J._reglages()
 	J.sauver(); var m2 := w().exporter(); J._lire(); ok("sauvegarde relue", J.w.exporter().hash() == m2.hash())
-	await arcs()
+	await arcs(); await ciels()
 	await rythme(); await clotures()
 	await outils()
 	await heros()
@@ -371,6 +371,29 @@ func arcs() -> void:
 func photos_arcs() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; J.ui.f_dire.visible = false; J.changer_langue(); J._ici = 0; J.ui._msg = 0; _eclaircie(); J.moi.p = w().depart + Vector2(0, 1); await att(4); J.ui.f_dire.visible = false; await photo("a_loin")
 	J.rendu.horizon = true; J.moi.a = 0; J.rendu.quart = 2; J.rendu.suivi = -.45; await att(2.5); await photo("a_pres"); J.rendu.horizon = false
+## Ciel : aube, crépuscule, aurore, étoiles filantes, vus de loin et de près
+func ciels() -> void:
+	if not J.actif: J.entrer("Essai")
+	var t0 := w().t; var f0 := Ciel.forcee; var C := J.rendu.ciel; var P3 := Vector3(w().depart.x, 1, w().depart.y); var ev = Evenements.force; Evenements.force = ""; Ciel.forcee = 0
+	var voir := func(t: float, loin := 0.0, abri := false): w().t = t; for i in 200: C.maj(w(), 1, .1, P3, loin, abri)
+	var j := Donnees.JOUR; voir.call(j + 190); ok("rayons au couchant", C._rais.visible and C.etat.feu > .9); voir.call(j + 190, 0, true); ok("pas sous un toit", not C._rais.visible); voir.call(j + 100); ok("ni rayons ni étoiles à midi", not C._rais.visible and not C._file.visible and not C._voiles.visible)
+	voir.call(j * 2 + 4); ok("rayons à l'aube", C._rais.visible); voir.call(j * 2 + 250); ok("aurore la troisième nuit, avec son nom", C._voiles.visible and Ciel.nom(w()) == "Aurore boréale" and C._pluie_e < .1); voir.call(j * 2 + 250, 1); ok("dans le ciel en vue proche", C._voiles.visible and C._file.visible)
+	Evenements.force = "etoiles"; voir.call(j * 2 + 250); ok("pluie d'étoiles", C._file.visible and C._pluie_e > .9); Evenements.force = "lune"; voir.call(j * 2 + 250); ok("pas d'aurore sous la lune rousse", not C._voiles.visible); Evenements.force = ""
+	Ciel.forcee = 3; voir.call(j * 2 + 250); ok("rien sous l'orage", not C._file.visible); var n := 0; var g := w().graine
+	for i in 300: w().graine = i; w().t = j * (3 + i) + 250; n += int(Ciel.boreale(w()))
+	w().graine = g; ok("aurores : %d nuits sur 300" % n, n > 65 and n < 130); var saut := 0.0; for i in 3000: saut = maxf(saut, absf(Ciel.feu(i * .1) - Ciel.feu(fmod(i * .1 + .1, j))))
+	ok("lueur sans à-coup (%.3f)" % saut, saut < .02); Evenements.force = ev; Ciel.forcee = f0; w().t = t0; C.maj(w(), 1, 9, P3, 0)
+func photos_ciel() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ici = 0; J._ev = "x"; J._veille = 9999; Evenements.force = ""; Evenements.force_passant = ""; Ciel.forcee = 0; J.betes.clear(); w().rythme = 3; var j := Donnees.JOUR; var eau = Evenements.coin(w(), "eau", 0); J.moi.p = eau[0] if eau else w().depart
+	for k in [["aube", j * 2 + 5, 0.0], ["soir", j + 197, PI], ["nuit", j + 250, PI], ["aurore", j * 2 + 250, PI], ["etoiles", j + 250, PI]]:
+		if OS.get_cmdline_user_args().size() > 1 and not k[0] in OS.get_cmdline_user_args(): continue   # « photos_ciel soir » : une seule scène
+		Evenements.force = k[0] if k[0] == "etoiles" else ""; w().t = k[1]; J.rendu.horizon = false; J.rendu.quart = 0; await att(3); J.ui.f_dire.visible = false; J.betes.clear(); await photo("c_" + k[0]); w().t = k[1]; J.rendu.horizon = true; J.rendu.suivi = -PI / 4 + (-.75 if k[0] == "aube" else .75 if k[0] == "soir" else .93 if k[0] == "nuit" else 0.0); J.moi.a = PI; await att(3); J.ui.f_dire.visible = false; J.betes.clear(); await photo("c_%s_pres" % k[0])
+		print(k[0], " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+## Les cinq zooms et l'icône de rotation
+func photos_zoom() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J._ici = 0; J._ev = "x"; J._veille = 9999; Ciel.forcee = 0; w().t = 90; J.ui.f_dire.visible = false
+	for i in Donnees.ZOOMS.size(): J.P.zoom = i; J._reglages(); await att(1.5); J.ui.f_dire.visible = false; J.betes.clear(); J.ui.b_tourne.visible = i == 2; await photo("z_%d" % i)
+	J.changer_langue(); J.ui.b_tourne.visible = true; J.ui.ouvrir_sac(true, "partie"); await photo("z_menu"); J.ui.panneau.visible = false; root.size = Vector2i(800, 360); await att(1.5); J.ui.f_dire.visible = false; await photo("z_couche")
 ## Images du menu Bâtir
 func photos_images() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; J.changer_langue()
@@ -647,6 +670,7 @@ func tourner() -> void:
 	var taille := root.size; var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"navet": 3, "bois": 200, "pierre": 50, "laine": 2, "poudre": 9, "petale": 4}; var pv: Array = J.P.pouvoirs; var po: String = J.P.pouvoir; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.ui.panneau.visible = false; J.ui.rafraichir()
 	for t in [Vector2i(360, 720), Vector2i(360, 800), Vector2i(640, 360), Vector2i(800, 360), Vector2i(480, 360)]:
 		root.size = t; await process_frame; var e := Rect2(Vector2.ZERO, t); var B: Array = J.ui.touches.filter(func(b): return b.is_visible_in_tree() and not b in J.ui.outils); var faux := []
+		for b in B: if Rect2(J.ui.b_tourne.position, J.ui.b_tourne.size).grow(-4).intersects(Rect2(b.global_position, b.size)): faux.append(["icône", b.name])
 		for b in B + J.ui.outils: if not e.encloses(Rect2(b.global_position, b.size)): faux.append(b.name)
 		for i in B.size(): for j in i: if B[i].position.distance_to(B[j].position) < 200 and (B[i].position + B[i].size / 2).distance_to(B[j].position + B[j].size / 2) < (B[i].size.x + B[j].size.x) / 2: faux.append([B[i].name, B[j].name])
 		for n in ["sac", "heros", "partie", "outils", "fiche", "batir", "teintes", "etabli", "vestiaire", "mondes", "accueil"]:
@@ -666,6 +690,18 @@ func tourner() -> void:
 		J.ui.panneau.visible = false; J.ui.accueil.visible = false; ok("écran %s : tout est à sa place %s" % [t, faux], faux.is_empty())
 	root.size = Vector2i(800, 360); J.ui.accueil.visible = true; for i in 3: await process_frame
 	J.ui.village.grab_focus(); J.ui.decaler(200); var vu := J.ui.village.get_global_rect().end.y; J.ui.decaler(200); ok("le champ reste au-dessus du clavier", vu <= 160 and J.ui.village.get_global_rect().end.y == vu); J.ui.decaler(0); ok("clavier fermé : page remise", J.ui.accueil.position.y == 0); J.ui.village.release_focus(); J.ui.accueil.visible = false
+	# icône grise de rotation : téléphone penché, droit, à plat, retourné
+	var U := J.ui; root.size = Vector2i(360, 720); await process_frame; U.pencher(Vector3(9.8, 0, 0), .1); U.pencher(Vector3(9.8, 0, 0), .5); ok("icône : attend la rotation automatique", not U.b_tourne.visible); U.pencher(Vector3(9.8, 0, 0), 1); ok("icône de rotation", U.b_tourne.visible and U._vers == DisplayServer.SCREEN_LANDSCAPE)
+	U.b_tourne.pressed.emit(); ok("appui : elle s'en va, réglage automatique gardé", not U.b_tourne.visible and J.P.ecran == 0); U.pencher(Vector3(9.8, 0, 0), 1); ok("elle ne revient pas aussitôt", not U.b_tourne.visible); U.pencher(Vector3(0, 9.8, 0), .1)
+	for a in [Vector3(0, 9.8, 0), Vector3(0, 1, 9.7), Vector3(0, -9.8, 0), Vector3.ZERO]: for i in 3: U.pencher(a, 1); ok("pas d'icône : %s" % a, not U.b_tourne.visible)
+	for i in 3: U.pencher(Vector3(-9.8, 0, 0), 1)
+	ok("couché de l'autre côté", U.b_tourne.visible and U._vers == DisplayServer.SCREEN_REVERSE_LANDSCAPE); for i in 8: U.pencher(Vector3(-9.8, 0, 0), 1)
+	ok("elle s'en va seule", not U.b_tourne.visible); root.size = Vector2i(800, 360); await process_frame; for i in 3: U.pencher(Vector3(9.8, 0, 0), 1)
+	ok("remettre debout", U.b_tourne.visible and U._vers == DisplayServer.SCREEN_PORTRAIT); J.P.ecran = 2; J._ecran = 2; U.b_tourne.pressed.emit(); ok("le réglage suit", J.P.ecran == 1); J.P.ecran = 0; J._reglages(); U.pencher(Vector3.ZERO, 1)
+	# zoom
+	for i in Donnees.ZOOMS.size(): J.P.zoom = i; J._reglages(); await att(.9); var R := J.rendu; ok("%s (%.1f)" % [Donnees.ZOOMS[i][0], R.cam.position.distance_to(Vector3(J.moi.p.x, 0, J.moi.p.y))], absf(R._zoom - Donnees.ZOOMS[i][1]) < .02 and Langue.EN.has(Donnees.ZOOMS[i][0]))
+	J.ui.ouvrir_sac(true, "partie"); var z: Control = J.ui.panneau.find_child("zoom", true, false); ok("zoom au plus loin : plus de +", z.get_child(2).disabled and not z.get_child(0).disabled); for i in 2: z.get_child(0).pressed.emit()
+	ok("zoom remis", J.P.zoom == 2 and z.get_child(1).text == "Zoom : normal"); J.ui.panneau.visible = false; J.P.zoom = 77; J._reglages(); ok("zoom abîmé corrigé", J.P.zoom == 4); J.P.zoom = 2; J._reglages()
 	for i in 3: J.changer_ecran()
 	ok("sens de l'écran : trois choix", J.P.ecran == 0 and Interface.ECRANS.all(func(x): return Langue.EN.has(x))); J.P.inv = avant; J.P.pouvoirs = pv; J.P.pouvoir = po; J.ui.rafraichir(); root.size = taille; await process_frame
 ## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
@@ -1028,7 +1064,8 @@ func icone() -> void:
 func mesures() -> void:
 	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
 	var lieux := {"village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
-	var A := OS.get_cmdline_user_args(); for n in lieux:
+	var A := OS.get_cmdline_user_args(); if "zoom" in A: J.P.zoom = 4; J._reglages()
+	for n in lieux:
 		if lieux.keys().any(func(l): return l in A) and not n in A: continue
 		J.betes.clear(); w().animaux.clear(); J.moi.p = lieux[n]; J.rendu.horizon = n == "horizon"; J._spawn = 1e9; J.set_process(true)
 		if n == "maison":

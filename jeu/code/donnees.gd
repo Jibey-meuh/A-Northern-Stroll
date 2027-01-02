@@ -3,6 +3,8 @@ class_name Donnees
 
 const JOUR := 300.0   ## durée d'un cycle ; la nuit commence à NUIT
 ## Rapidité du jour et de la nuit, réglée par l'hôte et sauvée avec le monde (le numéro : ajouter à la fin) : [nom, secondes du monde par seconde]. Cultures, animaux, météo et événements suivent l'heure du monde
+## Niveaux de zoom : nom, recul de la caméra
+const ZOOMS := [["Zoom : très près", .7], ["Zoom : près", .85], ["Zoom : normal", 1.0], ["Zoom : loin", 1.2], ["Zoom : très loin", 1.4]]
 const RYTHMES := [["Jour et nuit : normal, 5 min", 1.0], ["Jour et nuit : lent, 10 min", .5], ["Jour et nuit : très lent, 20 min", .25], ["Jour et nuit : rapide, 2 min 30", 2.0]]
 const NUIT := 200.0
 const POUSSE := 25.0   ## secondes par stade de culture (3 stades)
