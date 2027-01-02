@@ -60,7 +60,7 @@ static func coin(w: Monde, lieu: String, r: float):
 		var best = null; var bd := 30.0; var c0 := Monde.case_de(o)
 		for y in range(-20, 21):
 			for x in range(-20, 21):
-				var c := c0 + Vector2i(x, y); var d := Vector2(x, y).length(); if d >= bd or d < 4 or w.sol(c) != 0 or not w.brut(c) in ["", "herbe", "fleur", "tonte"]: continue
+				var c := c0 + Vector2i(x, y); var d := Vector2(x, y).length(); if d >= bd or d < 4 or w.sol(c) != 0 or not w.brut(c) in Donnees.RASES: continue
 				for v in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]: if w.sol(c + v) == 1 and w.sol(c + v * 2) == 1: bd = d; best = [Monde.centre(c) + Vector2(v) * .1, atan2(v.x, v.y)]; break
 		if best: return best
 	for i in 90:

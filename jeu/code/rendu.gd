@@ -2,8 +2,8 @@ class_name Rendu extends Node3D
 ## RENDU 3D. Lit le monde, ne le modifie jamais. Le décor est regroupé par bloc et par modèle, seulement autour du joueur.
 
 const B := Monde.B
-const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "girolle", "luisant", "fissure", "tessons"]
+const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6, "jonquille": 1.1, "tulipe": .9, "renoncule": .9, "pivoine": .6, "amaryllis": .7, "lys": 1.0, "orchidee": .9, "iris": 1.0, "marguerite": 1.5, "coquelicot": 1.5, "bleuet": 1.5, "belle": .6, "belle_nue": .6, "pousse": 1.0}
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "girolle", "luisant", "fissure", "tessons", "pousse"] + Donnees.FLEURS
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -187,7 +187,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "coffret", "coffret_ouvert", "fissure", "paroi", "palissade", "porche", "rempart", "fontaine", "comptoir", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if o == "porte" and _debout(c): r = PI / 2
-			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "mousse2": "tonte", "mousse3": "tonte", "mousse4": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
+			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "mousse2": "tonte", "mousse3": "tonte", "mousse4": "tonte", "tige": "tonte", "tige_belle": "belle_nue"}.get(o, "pousse" if o in Donnees.TIGES else Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
@@ -319,7 +319,7 @@ func _cacher_etages(cb: Vector2i) -> void:
 func _cache(n: int, k: Vector2i, cb: Vector2i) -> bool: return abri and n > _etage and maxi(absi(k.x - cb.x), absi(k.y - cb.y)) < 2
 ## Vrai si ce point est à un étage caché
 func _invisible(p: Vector2) -> bool: return _cache(Monde.niveau(p), Monde.bloc_de(Monde.case_de(Monde.au_sol(p))), Monde.bloc_de(Monde.case_de(_centre)))
-func _custom(n: String, x: float, z: float) -> Color: n = n.get_slice(":", 0); return Color(x, SOUPLES.get(n, 0.0), z, 1.0 if n in SOLIDES_HAUTS else 2.0 if n in ["mur", "porte"] else 0.0)
+func _custom(n: String, x: float, z: float) -> Color: n = n.get_slice(":", 0); return Color(x, SOUPLES.get(n, 0.0), z, 1.0 if n in SOLIDES_HAUTS else 2.0 if n in ["mur", "porte"] else 3.0 if n == "belle" else 0.0)
 func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: float, dy: float, suivi: bool) -> void:
 	var niv := Monde.niveau_c(c); var dedans := suivi and w.couvert(Monde.centre(c)) and (niv == 0 or _close(b, c))
 	if niv or dedans: n += "|%d" % niv + ("|d" if dedans else "")
@@ -719,5 +719,5 @@ static func maquette(id: String, te: int, forme := 0, mur := 0) -> Array:
 		"cloture", "portillon":
 			for i in 3: pose.call("piquet", Vector3(i, 0, 2)); if i < 2: pose.call("piquet", Vector3(2, 0, i)); pose.call("pan_cloture", Vector3(2, 0, i + .5), PI / 2); pose.call("pan_" + id if i == 0 else "pan_cloture", Vector3(i + .5, 0, 2))
 		"sol": for x in 2: for y in 2: pose.call("sol:%d" % te, Vector3(x + .5, 0, y + .5))
-		_: var m: String = Donnees.outil(id).get("put", id); pose.call(Donnees.modele(m, te) if Modeles.LISTE.has(Donnees.modele(m, te).get_slice(":", 0)) else "i_" + id, Vector3.ZERO)
+		_: var m: String = Donnees.outil(id).get("put", id).trim_prefix("tige_"); pose.call(Donnees.modele(m, te) if Modeles.LISTE.has(Donnees.modele(m, te).get_slice(":", 0)) else "i_" + id, Vector3.ZERO)
 	return R

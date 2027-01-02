@@ -579,7 +579,7 @@ func ouvrir_batir(rayon := "") -> void:
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(OR if r == _rayon else Color("4fc3b0"), 14, 4))
 	_texte(v, "Choisis une pièce : elle se range dans la case Bâtir, en bas. Retouche-la pour changer sa couleur." if _rayon != "recents" or R else "Les pièces que tu choisis se rangent ici.", 13, Color(1, 1, 1, .7))
 	var L: Array = R.map(Donnees.outil) if _rayon == "recents" else Donnees.TOOLS.filter(func(o): return o.get("cat") == _rayon); var g := _grille(v, 93)
-	g.set_meta("place", [Donnees.RAYONS.keys().map(func(r): return Donnees.TOOLS.filter(func(o): return o.get("cat") == r).size()).max(), 118]); _colonnes(g, _largeur(true))   # même hauteur pour tous : les onglets ne bougent pas sous le doigt
+	g.set_meta("place", [mini(10, Donnees.RAYONS.keys().map(func(r): return Donnees.TOOLS.filter(func(o): return o.get("cat") == r).size()).max()), 118]); _colonnes(g, _largeur(true))   # même hauteur pour tous : les onglets ne bougent pas sous le doigt
 	for o in L:
 		var peut: bool = jeu.peut(Donnees.prix(o.id, jeu.teinte_de(o.id))); var b := _bouton_image(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], _apercu(o.id, jeu.teinte_de(o.id)), func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), false, peut)
 		b.name = "b_" + o.id; b.size_flags_vertical = 0; b.add_theme_constant_override("icon_max_width", 80); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 118)
