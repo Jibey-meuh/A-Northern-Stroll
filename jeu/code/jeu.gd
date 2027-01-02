@@ -183,6 +183,19 @@ func _surveiller(dt: float) -> void:
 	_lent = _lent + 1 if _mes_n / _mes_t < Engine.max_fps * .8 else 0; _mes_t = 0.0; _mes_n = 0
 	if _lent >= 2 and P.image > 0: _lent = 0; P.image -= 1; _qualite()
 func changer_langue() -> void: P.fr = not P.fr; son.jouer("clic"); _reglages(); ui.rafraichir(); for b in ui.touches: b.queue_redraw()
+## Niveau de difficulté voisin (de = -1 ou 1), pour tout le monde. À l'accueil, c'est celui du monde choisi
+func changer_difficulte(de: int) -> void:
+	var K := Donnees.DIFFICULTES.keys(); var k: String = K[clampi(K.find(w.difficulte) + de, 0, K.size() - 1)]; if k == w.difficulte: return
+	if permanent: reseau.envoyer("difficulte", k, 1); return
+	if not reseau.hote(): return
+	w.difficulte = k; reseau.envoyer("difficulte", k); ui.rafraichir()
+	if actif: sauver()
+	else: _mien = _carnet(); _ecrire()
+## Ce qu'il faut vraiment pour fabriquer, selon la difficulté. Au moins 1, et jamais plus d'un souvenir de boss : il n'y en a qu'un
+func cout(c: Dictionary) -> Dictionary:
+	var f := w.defi("cout"); if f == 1: return c
+	var R := {}; for k in c: R[k] = c[k] if Donnees.FORMES.values().any(func(F): return F.preuve == k) else maxi(1, roundi(c[k] * f))
+	return R
 ## Rapidité du jour et de la nuit : l'hôte choisit, pour tout le monde
 func changer_rythme() -> void:
 	if permanent: reseau.envoyer("rythme", (w.rythme + 1) % Donnees.RYTHMES.size(), 1); return
@@ -249,8 +262,8 @@ func a_vetement(genre: String, k: String) -> bool: return P.vetements.has(k) or 
 func porter(genre: String, k: String) -> void:
 	if a_vetement(genre, k) and P[genre] != k: P[genre] = k; ui.rafraichir(); sauver()
 func coudre(genre: String, k: String) -> void:
-	if moi.ko or a_vetement(genre, k) or not peut(GARDE_ROBE[genre][k].cost): return
-	payer(GARDE_ROBE[genre][k].cost); P.vetements[k] = 0; P[genre] = k; compter("couture"); _tisser(); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1); ui.rafraichir(); sauver()
+	if moi.ko or a_vetement(genre, k) or not peut(cout(GARDE_ROBE[genre][k].cost)): return
+	payer(cout(GARDE_ROBE[genre][k].cost)); P.vetements[k] = 0; P[genre] = k; compter("couture"); _tisser(); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1); ui.rafraichir(); sauver()
 ## Teint un vêtement ; n = 0 lui rend sa couleur d'origine, gratuitement
 func teindre(genre: String, k: String, n: int) -> void:
 	if moi.ko or not a_vetement(genre, k) or n == teinture(k) or n < 0 or n > Donnees.TEINTURES.size() or (n and not peut(Donnees.PRIX_TEINTURE)): return
@@ -259,8 +272,8 @@ func teindre(genre: String, k: String, n: int) -> void:
 func _tisser() -> void: for i in 4: get_tree().create_timer(i * .11).timeout.connect(son.jouer.bind("tisse", 1.0 if i % 2 else 1.25))
 func changer_armure_vue() -> void: P.armure_vue = not P.armure_vue; ui.rafraichir()
 func fabriquer(r: Dictionary) -> void:
-	if moi.ko or not peut(r.cost) or (r.has("f") and not a_faire(r)): return
-	var neuf: bool = r.get("f", "") in Donnees.A_MAIN and possede(r.f) < 0; payer(r.cost); son.jouer({"main": "pose", "forge": "enclume", "armurerie": "pose", "magie": "sort", "cuisine": "mijote", "feu": "mijote"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
+	if moi.ko or not peut(cout(r.cost)) or (r.has("f") and not a_faire(r)): return
+	var neuf: bool = r.get("f", "") in Donnees.A_MAIN and possede(r.f) < 0; payer(cout(r.cost)); son.jouer({"main": "pose", "forge": "enclume", "armurerie": "pose", "magie": "sort", "cuisine": "mijote", "feu": "mijote"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
 	if r.chez == "cuisine": compter("plat")
 	if r.has("donne"): P.inv[r.donne[0]] = P.inv.get(r.donne[0], 0) + r.donne[1]
 	elif r.f == "epee": P.epee = r.niv
@@ -321,7 +334,7 @@ var _calme := 0.0; var _guerit := 0.0   ## secondes depuis la dernière blessure
 ## Sans monstre aux trousses, on guérit tout seul, plus vite près d'un feu
 func _se_reposer(dt: float) -> void:
 	_calme += dt; if _calme < Donnees.REPOS.calme or moi.ko or moi.pv >= pv_max(): _guerit = 0.0; return
-	_guerit += dt * (Donnees.REPOS.feu if w.feu_proche(moi.p, Donnees.REPOS.pres) != null else Donnees.REPOS.seul); if _guerit >= 1: moi.pv += 1; _guerit -= 1
+	_guerit += dt * (Donnees.REPOS.feu if w.feu_proche(moi.p, Donnees.REPOS.pres) != null else Donnees.REPOS.seul) * w.defi("repos"); if _guerit >= 1: moi.pv += 1; _guerit -= 1
 ## Là où le joueur se réveille : son lit dans son propre monde, sinon le village
 func chez_moi() -> Vector2: return P.lit if P.lit is Vector2 else w.depart
 ## Ce que mange le bouton du repas : une grillade d'abord, sinon le plat le plus simple du sac ; "" s'il n'y a rien
@@ -456,11 +469,12 @@ func frapper(id: int, dmg: int, d: Vector2, garde := false) -> void:   ## garde 
 		if d.length() > 2.5 and not m.def().has("boss"): m.s = 10; m.c = 3.0
 		if m.hp <= 0 and not m.chasse: betes.erase(m); rendu.poussiere("poussiere", m.p, .5); son.jouer("pouf", 1, moi.p.distance_to(m.p)); return
 		if m.hp <= 0: betes.erase(m); reseau.envoyer("butin", [m.k, m.p]); _butin(m.k, m.p)
-		if m.hp <= 0 and m.def().has("suite"): var y := Betes.nouvelle(m.def().suite, m.p, 1 + .6 * (presents().size() - 1)); y.s = 4; y.c = 2.0; betes.append(y)
+		if m.hp <= 0 and m.def().has("suite"): var y := Betes.nouvelle(m.def().suite, m.p, (1 + .6 * (presents().size() - 1)) * w.defi("pv")); y.s = 4; y.c = 2.0; betes.append(y)
 		return
 func _butin(k: String, p: Vector2) -> void:
 	var M: Dictionary = Donnees.MOBS[k]; var boss := M.has("boss"); var loin: float = moi.p.distance_to(p); son.jouer("pouf", .6 if boss else 1.0, loin); rendu.poussiere("etoiles" if boss else "poussiere", p, .5); ui.flotter(tr("Vaincu !") if boss else tr("Pouf !"), p, Color("ffe08a"))
 	var fois: int = 1 if boss or M.has("fuit") or Monde.sous_terre(p) else Evenements.fiche(w).get("butin", 1)
+	if not boss and not M.has("fuit") and randf() < w.defi("butin"): fois *= 2
 	if loin < (60 if boss else 13): for i in M.drop.size(): gagner(M.drop[i][0], randi_range(M.drop[i][1], M.drop[i][2]) * fois, p, i)   # butin partagé
 	if loin < 13: _noter_chasse(k); _noter_prophetie(k)
 	if M.has("suite"): son.jouer("boss", 1.4); ui.dire(M.fin, 4)
@@ -475,7 +489,7 @@ func _appeler_boss(k := "twrch", c := Vector2i.ZERO) -> void:
 	if betes.any(func(m): return m.def().has("boss")) or w.vaincus.has("yaga" if k == "hutte" else k) or (garde and (w.donjon_du_coffre(c) < 0 or GARDIENS.get(w.biome(Monde.centre(c)), [""])[0] != k)): return
 	var p := Monde.centre({"twrch": w.autel, "roi": w.rune, "hutte": w.isba, "nidhogg": w.ygg}.get(k, c)); var q = Animaux.place(w, p, 2.2) if garde else null
 	if k == "hutte": if w.brut(w.isba) == "isba": poser(w.isba, 0, "isba_vide")
-	betes.append(Betes.nouvelle(k, q if q != null else p + Vector2(0, {"twrch": 4.2, "roi": 3.0, "hutte": 0.0, "nidhogg": 4.5}.get(k, 1.6)), 1 + .6 * (presents().size() - 1)))
+	betes.append(Betes.nouvelle(k, q if q != null else p + Vector2(0, {"twrch": 4.2, "roi": 3.0, "hutte": 0.0, "nidhogg": 4.5}.get(k, 1.6)), (1 + .6 * (presents().size() - 1)) * w.defi("pv")))
 ## Mini-boss qui garde les coffres des donjons d'un biome : [monstre, son, phrase]
 const GARDIENS := {
 	1: ["krampus", "cloche", "Une cloche tinte dans le noir… Le Krampus garde ce coffre ! Sors du cercle avant qu’il ne retombe."],
@@ -677,10 +691,10 @@ func offres(genre: String, village: int) -> Array:
 	for i in F.size():
 		for n in [possede(F[i]) + 1, 1]:
 			var r := Donnees.recette(F[i], n); if r.is_empty() or not a_faire(r): continue
-			L.insert(i, _promo({"r": r, "cost": r.cost}, F.size() > 1 and q % F.size() == i)); break
+			L.insert(i, _promo({"r": r, "cost": cout(r.cost)}, F.size() > 1 and q % F.size() == i)); break
 	if E.has("habits"):
 		var T := []; for g in GARDE_ROBE: for k in GARDE_ROBE[g]: if GARDE_ROBE[g][k].has("cost"): T.append([Monde.h(q, 800 + T.size(), w.graine), g, k])
-		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": GARDE_ROBE[T[i][1]][T[i][2]].cost}, L.is_empty()))
+		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": cout(GARDE_ROBE[T[i][1]][T[i][2]].cost)}, L.is_empty()))
 	return L
 func _promo(o: Dictionary, oui: bool) -> Dictionary:
 	if oui: o.promo = 1; o.cost = o.cost.duplicate(); for k in o.cost: o.cost[k] = ceili(o.cost[k] / 2.0)
@@ -1376,6 +1390,11 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 				var n: int = vus[m.id]; var q := Vector2(d[n + 1], d[n + 2]); if q.is_finite() and is_finite(d[n + 3]): m.but = q; m.a = d[n + 3]; m.s = clampi(int(d[n + 4]), 0, 4)
 		"appel": if reseau.hote() and d is Array and d.size() == 2 and d[0] in ["twrch", "krampus", "roi", "vodianoi", "hutte", "garm", "nidhogg"] and d[1] is Vector2i: _appeler_boss(d[0], d[1])
 		"dodo": if reseau.hote(): _matin()
+		"difficulte":
+			if not (serveur or de == 1) or not (d is String and Donnees.DIFFICULTES.has(d)): return
+			w.difficulte = d
+			if serveur: reseau.envoyer("difficulte", d)
+			else: ui.dire(tr("Difficulté : %s") % tr(Donnees.DIFFICULTES[d].n)); ui.rafraichir()
 		"rythme":
 			if not (serveur or de == 1) or not (d is int and d >= 0 and d < Donnees.RYTHMES.size()): return
 			w.rythme = d
@@ -1482,7 +1501,7 @@ func _process(dt: float) -> void:
 	if actif and _cri < 0:   # de temps en temps, un animal proche donne de la voix
 		_cri = randf_range(5, 12); var L := w.animaux.filter(func(m): return m.s != 4 and m.p.distance_to(moi.p) < 10); if L: crier(L.pick_random())
 	for m in betes: if m.vs != m.s: m.vs = m.s; if m.def().has("onde"): _geste_boss(m)
-	for m in betes: if m.blesse(moi.p) and not w.separe(m.p, moi.p): _blesser(m.def().dmg, m.p)
+	for m in betes: if m.blesse(moi.p) and not w.separe(m.p, moi.p): _blesser(roundi(m.def().dmg * w.defi("dmg")), m.p)
 	while actif and objectif_atteint(P.q):
 		P.q += 1; son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2)
 		if P.q == 1 and possede("hache") < 0: ui.dire("Objectif atteint ! Ouvre ton sac : tu peux y fabriquer une hachette.", 5)

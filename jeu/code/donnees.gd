@@ -7,6 +7,14 @@ const JOUR := 300.0   ## durée d'un cycle ; la nuit commence à NUIT
 const ZOOMS := [["Zoom : très près", .7], ["Zoom : près", .85], ["Zoom : normal", 1.0], ["Zoom : loin", 1.2], ["Zoom : très loin", 1.4]]
 const RYTHMES := [["Jour et nuit : normal, 5 min", 1.0], ["Jour et nuit : lent, 10 min", .5], ["Jour et nuit : très lent, 20 min", .25], ["Jour et nuit : rapide, 2 min 30", 2.0]]
 const NUIT := 200.0
+## Difficulté d'un monde, choisie par l'hôte ; c'est la clé qui est sauvée, l'ordre ici est celui du menu. Parts de la normale : pv, dmg, nombre, vif (rapidité entre deux attaques) des ennemis, cout (ce qu'il faut pour fabriquer), repos (guérison toute seule). butin = chance qu'un monstre donne le double
+const DIFFICULTES := {
+	"tres_facile": {"n": "Très facile", "pv": .6, "dmg": .5, "nombre": .6, "vif": .8, "cout": .5, "repos": 2.0, "butin": 0.0},
+	"facile": {"n": "Facile", "pv": .8, "dmg": .75, "nombre": .8, "vif": .9, "cout": .75, "repos": 1.5, "butin": 0.0},
+	"normal": {"n": "Normale", "pv": 1.0, "dmg": 1.0, "nombre": 1.0, "vif": 1.0, "cout": 1.0, "repos": 1.0, "butin": 0.0},
+	"difficile": {"n": "Difficile", "pv": 1.3, "dmg": 1.35, "nombre": 1.2, "vif": 1.1, "cout": 1.25, "repos": .6, "butin": .25},
+	"tres_difficile": {"n": "Très difficile", "pv": 1.6, "dmg": 1.75, "nombre": 1.4, "vif": 1.25, "cout": 1.5, "repos": .3, "butin": .5},
+}
 const POUSSE := 25.0   ## secondes par stade de culture (3 stades)
 
 const ITEMS := {

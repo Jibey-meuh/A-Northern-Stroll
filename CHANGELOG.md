@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.29.0 (2027-01-02)
+**Five difficulty levels / Cinq niveaux de difficulté**
+
+- Each world has its own difficulty, from Very easy to Very hard. Choose it on the world page, or change it at any time in the bag, Game page. In multiplayer the host decides; on a permanent server, any player can. / Chaque monde a sa difficulté, de Très facile à Très difficile. Choisis-la sur la page des mondes, ou change-la quand tu veux dans le sac, page Partie. À plusieurs, c'est l'hébergeur qui décide ; sur un serveur permanent, n'importe quel joueur.
+- It changes how tough, strong, numerous and quick to attack enemies are, bosses included, how much you need to craft tools, armour, clothes, potions and meals, and how fast you heal at rest. On the two hardest levels, monsters sometimes drop double loot. Building costs the same everywhere. / Elle change la résistance, la force, le nombre et la rapidité d'attaque des ennemis, boss compris, ce qu'il faut pour fabriquer outils, armures, vêtements, potions et plats, et la vitesse de guérison au repos. Aux deux niveaux les plus durs, les monstres donnent parfois le double de butin. Construire coûte pareil partout.
+- Worlds already started are on Normal, which plays as before. / Les mondes déjà commencés sont en Normale, qui se joue comme avant.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.28.0 (2027-01-02)
 **Hit points and proper cooking / Des points de vie et de la vraie cuisine**
 
