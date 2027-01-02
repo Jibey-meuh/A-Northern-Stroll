@@ -233,7 +233,7 @@ func bouton(n: String) -> Button:
 	return null
 ## Fait venir un passant et va le voir
 func venir(k: String) -> void:
-	Evenements.force_passant = k; J.passant = {}; J._veille = 0; J.moi.p = w().depart; await att(.1)
+	Evenements.force_passant = k; J.passant = {}; J._veille = 0; J.moi.p = w().depart if Donnees.PASSANTS[k].has("lieu") else w().accueil(); await att(.1)
 	if J.passant.has("p"): J.moi.p = J.passant.p + Vector2(.4, 1.9 if Donnees.PASSANTS[k].has("centre") else .9); J._veille = 0; await att(.1)
 ## Écoute tout le dialogue, au bouton
 func ecouter() -> int:
@@ -1442,7 +1442,7 @@ func hote() -> void:
 	fin = Time.get_ticks_msec() + 8000; while Time.get_ticks_msec() < fin and ge.s != 10: await process_frame
 	ok("souffle de l'invité au nord : monstre gelé chez l'hôte", ge.s == 10 and so[0] > 0 and J.autres.values()[0].forme == "dragon" and J.autres.values()[0].p.y < 0); await att(1)
 func invite() -> void:
-	await att(2); J.rejoindre("Invite", "mon village"); await att(3.5); ok("monde reçu", J.actif and not J.reseau.hote() and J.w.graine == 4242)
+	await att(2); J.rejoindre("Invite", "mon village"); await att(3.5); ok("monde reçu", J.actif and not J.reseau.hote() and J.w.graine == 4242); ok("arrivé au village", w().village(J.moi.p) == 0); J.moi.p = w().depart; await att(.3)
 	ok("coffre de l'hôte reçu", w().bahuts.has(V(5, 7)) and w().reserves.get(V(5, 7)) == {"bois": 30}); J.P.inv.bois = 99; J._deplacer(V(5, 7), "bois", -20); J._deplacer(V(5, 7), "pierre", 12); J.reseau.envoyer("depot", [V(5, 7), "bois", -99], 1); J.P.inv.navet = 0; J.P.inv.poudre = 3; J._ramasser(V(5, 11)); ok("hache de l'hôte ramassée", J.P.inv.bois == 111 and J.possede("hache") == 2 and J.P.usure.get("hache2") == 7); J.poser_objet("poudre", 3); J.reseau.envoyer("depot", [V(5, 9), "navet", 4], 1); J.reseau.envoyer("depot", [V(5, 7), "faux", 4], 1)
 	await att(3); ok("coffre : l'hôte compte, et rend ce qui n'a pas pu se faire %s" % J.P.inv, J.P.inv.bois == 22 and J.P.inv.navet == 4 and w().reserves.get(V(5, 7)) == {"pierre": 12}); ok("tas vidé : disparu", w().objet(V(5, 11)) == "" and w().reserves.values().has({"poudre": 3})); ok("hôte vu", J.autres.has(1)); ok("mur de l'hôte reçu", w().modifs.values().any(func(m): return "mur" in m)); ok("monstre vu", J.betes.size() > 0); J.poser(V(-3, 7), 0, "porte"); J.poser(V(2, 6), 0, "coffre_mousse"); J._utiliser(V(2, 6)); ok("coffre ouvert par l'invité", J.P.inv.get("etoile", 0) > 0 and w().objet(V(2, 6)) == "coffre_mousse_ouvert"); J.P.equip = {"plastron": 2, "casque": 1, "sabots": 1, "baton": 1}; outil("baton"); J.agir(); J.P.vetements = {"robe": 4, "lapin": 2}; J.P.habit = "robe"; J.P.bonnet = "lapin"
 	var A := w().animaux.filter(func(m): return m.ami()); var S := w().animaux.filter(func(m): return not m.ami() and m.k == "poule"); ok("animaux de l'hôte vus", A.size() == 1 and A[0].nom == "Flocon" and S.size() > 0); var nl: int = J.P.inv.get("laine", 0); J.demander(A[0].id, "prendre"); J.P.inv.graine = 5; J.offrir(S[0]); await att(.4)
@@ -1476,7 +1476,7 @@ func permanent() -> void:
 	B.call("s_adresse").text = "127.0.0.1:24700"; B.call("s_mot").text = "autre chose"; B.call("s_nom").text = "Chez nous"; B.call("s_garder").pressed.emit(); ok("serveur dans la liste", J.P.serveurs.size() == 1 and B.call("s_0").text == "Chez nous")
 	B.call("s_0").pressed.emit(); ok("mauvais mot de passe refusé", await jusque(func(): return J.ui.l_etat.text == "Mauvais mot de passe.", 6) and a_moi.call()); await att(4); ok("et pas de nouvel essai", not J._attend and J._reprise <= 0)
 	J.garder_serveur(0, "Chez nous", "127.0.0.1:24700", "troll qui dort"); J.ui.aller("monde"); B.call("s_0").pressed.emit(); ok("entré", await jusque(func(): return J.actif, 6) and w().graine == 77 and J.invite and J.permanent)
-	ok("nouveau venu : au village, premier objectif", J.P.q == 0 and J.P.lit == null and J.moi.p == w().depart); await att(3); ok("personne d'autre : le serveur n'a pas de personnage", J.autres.is_empty())
+	ok("nouveau venu : au village, premier objectif", J.P.q == 0 and J.P.lit == null and J.moi.p == w().accueil()); J.moi.p = w().depart; await att(3); ok("personne d'autre : le serveur n'a pas de personnage", J.autres.is_empty())
 	var t: float = w().t; J.betes.clear(); w().t = 205; ok("monstres et animaux du serveur", await jusque(func(): return J.betes.size() + w().animaux.size() > 0, 15)); await att(.5); ok("l'heure vient du serveur", absf(w().t - t) < 40)
 	J.changer_rythme(); ok("rythme changé depuis un téléphone", await jusque(func(): return w().rythme == 1, 3)); J.changer_difficulte(1); ok("difficulté aussi", await jusque(func(): return w().difficulte == "difficile", 3)); var c := vide(); J.poser(c, 4, "lit"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J._utiliser(c); J.poser(c + Vector2i(0, -1), 4, "bahut"); J._deplacer(c + Vector2i(0, -1), "bois", 70); J.P.q = 4; var ici: Vector2 = J.moi.p; await att(.5); J.sauver(); await att(1)
 	var relu = Jeu._relire(Jeu.FICHIER); ok("fermé en pleine visite : ma partie reste la mienne", relu.joueur.q == 7 and relu.joueur.lit == lit and relu.monde.graine == 4242)
@@ -1660,3 +1660,22 @@ func photos_fer() -> void:
 	J.set_process(false); J.ui.hud.visible = false; root.size = Vector2i(1000, 1300); var cam: Camera3D = root.get_camera_3d(); var c := Vector3(J.moi.p.x, .6, J.moi.p.y)
 	for i in 20: for id in J.autres: J.rendu._joueur(J.autres[id], .016); await process_frame
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.size = 8.5; cam.near = .1; cam.far = 90; cam.global_position = c + Vector3(0, 18, -18); cam.look_at(c); await photo("fer")
+## Commencer dans un village : de la place devant l'entrée, de quoi récolter et bâtir tout près. accueil 0 : douze graines à partir de ce numéro
+func accueil() -> void:
+	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
+	for g in range(g0, g0 + 12):
+		var m := Monde.new(g * 7919 + 1); var V := m.villages[0]; var d := m.accueil(); var n := {}; var chantier := 99.0
+		var P := a_pied(m, Monde.case_de(d), 40)
+		for q in P:
+			if m.village(Monde.centre(q)) >= 0: continue
+			var loin := Vector2(q - V.c).length()
+			for v in Monde.COTES: var o := m.brut(q + v); if o in ["arbre", "rocher", "herbe"]: n.get_or_add(o, {})[q + v] = true
+			if loin < chantier and range(-3, 4).all(func(x): return range(-3, 4).all(func(y): var z: Vector2i = q + Vector2i(x, y); return m.sol(z) == 0 and not m.solide(Monde.centre(z)) and m.village(Monde.centre(z)) < 0)): chantier = loin
+		var pres: float = n.get("arbre", {}).keys().map(func(q): return Vector2(q - V.c).length()).reduce(func(a, b): return minf(a, b), 99.0)
+		ok("graine %d : départ à %s, libre ; à pied, 40 pas : %s ; arbre à %.0f, place pour une maison à %.0f, autel à %.0f" % [m.graine, V.nom, n.keys().map(func(k): return [k, n[k].size()]), pres, chantier, d.distance_to(Monde.centre(m.autel))], m.village(d) == 0 and m.libre(d, .3) and n.get("arbre", {}).size() >= 12 and n.get("rocher", {}).size() >= 6 and n.get("herbe", {}).size() >= 20 and pres < 30 and chantier < 28)
+	var x := Monde.new(4242).exporter(); var a := Monde.importer(bytes_to_var(var_to_bytes(x))); ok("départ gardé dans la sauvegarde", a.natal and a.accueil() == Monde.new(4242).accueil() and a.village(a.accueil()) == 0)
+	x.erase("natal"); var b := Monde.importer(x); ok("ancien monde : toujours la clairière", b.accueil() == b.depart); x.natal = 3; ok("donnée abîmée refusée", not Monde.importer(x).natal)
+	J.w = Monde.new(4242); J.P.lit = null; J._placer(null); ok("nouveau monde : on arrive au village, on s'y réveille", J.w.village(J.moi.p) == 0 and J.chez_moi() == J.w.accueil())
+	var h = Evenements.halte(J.w); var c = Evenements.coin(J.w, "", 1.7); ok("colporteur et passants : au village", h != null and c != null and h.distance_to(J.w.accueil()) < 8 and c[0].distance_to(J.w.accueil()) < 16)
+func photos_accueil() -> void:
+	J.entrer("Stroller"); J._placer(null); J._spawn = 999; Ciel.forcee = 0; w().t = 60; await att(4); await photo("ac_1"); await att(7); await photo("ac_2")

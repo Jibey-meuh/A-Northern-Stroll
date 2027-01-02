@@ -321,7 +321,7 @@ const EN := {
 	"Elle pèse sur l’estomac, et aussi sur les jambes.": "It sits heavy on the stomach, and on the legs too.",
 	"Il y avait un sabot. Au moins un.": "There was a hoof in it. At least one.",
 	"Pêcheur": "Angler",
-	"Une grande silhouette en capuche pêche au bord de l’étang du village.": "A tall hooded figure is fishing at the village pond.",
+	"Une grande silhouette en capuche pêche au bord de l’étang de la clairière.": "A tall hooded figure is fishing at the pond in the clearing.",
 	"JE SUIS EN CONGÉ.": "I AM ON HOLIDAY.",
 	"Et ça mord ?": "Are they biting?",
 	"NON. DÈS QUE J’ARRIVE, ILS FONT SEMBLANT D’ÊTRE DÉJÀ MORTS.": "NO. THE MOMENT I ARRIVE, THEY PRETEND TO BE DEAD ALREADY.",
