@@ -1134,6 +1134,7 @@ func construire(c: Vector2i) -> void:
 		if not libre: ui.dire("La place est prise.", 1.2); return
 		if s == 2: ui.dire("C’est un champ.", 1.2); return
 	if s == 6 and not O.has("ground"): ui.dire("Il faut un plancher dessous.", 1.5); return
+	if O.has("dehors") and not w.dehors(c): ui.dire("À poser dehors, pas dans la maison.", 2); return
 	if O.has("dedans") and not w.dedans(c): ui.dire("À poser dans une maison finie : des murs fermés, une porte et un toit.", 2.5); return
 	if O.has("put"):
 		if Donnees.OBJ[O.put].has("tourne"): var v: Vector2 = moi.p - p; d = 16.0 * ((0 if v.y > 0 else 2) if absf(v.y) >= absf(v.x) else 1 if v.x > 0 else 3)
@@ -1150,7 +1151,7 @@ func construire(c: Vector2i) -> void:
 	else: poser(c, s, O.put, w.t if O.put in ["navet", "myrtillier_nu", "canneberge_nu", "plaquebiere_nu"] else w.t - Donnees.OBJ[O.put].regrow[1] + Donnees.GERME if O.put in Donnees.TIGES else d)
 	if O.id == "escalier": _ouvrir_tremie(c, d)
 	compter(O.id); pratiquer("fermier" if O.id == "graine" else "batisseur", 1 if O.id in ["graine", "sol"] else 2); _bruit_pose(O, p, 0)
-	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire(Donnees.outil("feu").d if O.id == "feu" else "Touche l’établi pour fabriquer.", 3.5 if O.id == "feu" else 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
+	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire("Touche-le pour griller navets, champignons et gibier. À côté, tu guéris plus vite." if O.id == "feu" else "Touche l’établi pour fabriquer.", 3.5 if O.id == "feu" else 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
 const LIBRES := ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi", "mousse", "tige", "souche3", "myrtillier", "myrtillier_nu", "souche4", "roseau", "roseau_nu", "canneberge", "canneberge_nu", "souche5", "souche6", "eclats_givre", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "pont", "girolle", "mousse2", "bolet", "mousse3", "luisant", "mousse4", "coffre_mousse_ouvert", "coffre_terre_ouvert"] + Donnees.FLEURS + Donnees.TIGES   ## décor qu'on peut recouvrir
 ## Cases travaillées par la houe : 1, puis 3 de front, sur une, deux ou trois rangées devant le joueur
 func _zone(c: Vector2i) -> Array[Vector2i]:
