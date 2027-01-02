@@ -519,6 +519,8 @@ const EN := {
 	"À poser dans une maison finie : des murs fermés, une porte et un toit.": "It goes inside a finished house: closed walls, a door and a roof.", "Vide d’abord ce coffre.": "Empty this chest first.",
 	"C’est plus que ton sac ne peut porter : construis près d’un coffre, il compte aussi.": "That is more than your bag can hold: build near a chest, it counts too.",
 	"Ce que contient ton coffre, tout près, compte aussi.": "What is in your chest, close by, counts too.", "Certains prix dépassent ce que ton sac peut porter. Avec un coffre à moins de 10 cases, ce qu’il contient compte aussi.": "Some prices are more than your bag can hold. With a chest within 10 tiles, what is inside counts too.",
-	"En sombre : ton sac en est déjà plein.": "Dimmed: your bag is already full of it.", "Dans ton sac": "In your bag", "Dans le coffre": "In the chest", "Tout ranger": "Store all",
+	"En sombre : tu en as déjà autant que possible.": "Dimmed: you already carry as many as you can.", "Dans ton sac": "In your bag", "Dans le coffre": "In the chest", "Tout ranger": "Store all",
 	"Une chance sur %d de doubler le butin.": "One chance in %d of double loot.",
+	"Poser": "Drop", "Poser par terre": "Drop on the ground", "Chacun peut le ramasser.": "Anyone can pick it up.", "Il n’y a pas de place ici.": "There is no room here.",
+	"Pas dans un village : on marcherait dessus.": "Not in a village: people would step on it.", "Il y a déjà beaucoup d’objets par terre ici. Un coffre en garderait plus.": "There is already a lot on the ground here. A chest would hold more.", "Tu as déjà cette pièce : %s.": "You already have this one: %s.",
 }

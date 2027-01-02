@@ -412,7 +412,9 @@ static func _ranger(D: Dictionary, c: Vector2i, plein: bool) -> void:
 
 ## Ajoute n objets dans un coffre, ou en retire si n < 0. Renvoie ce qui a vraiment bougé
 func mettre(c: Vector2i, k: String, n: int) -> int:
-	var D: Dictionary = reserves.get(c, {}); var avant: int = D.get(k, 0); return fixer(c, k, avant + n) - avant
+	var D: Dictionary = reserves.get(c, {}); var avant: int = D.get(k, 0); var fait := fixer(c, k, avant + n) - avant
+	if fait and brut(c) == "pose": change.emit(c)   # un tas par terre montre ce qu'il contient
+	return fait
 func fixer(c: Vector2i, k: String, n: int) -> int:
 	n = clampi(n, 0, RESERVE_MAX); var D: Dictionary = reserves.get_or_add(c, {}); if n: D[k] = n
 	else: D.erase(k)
@@ -616,7 +618,7 @@ static func importer(s) -> Monde:
 		if vieux: c += case_de(w.depart) - VIEUX_DEPART
 		w.modifs[c] = [v[0], v[1], float(v[2])]; w._noter(c, v[0], v[1], float(v[2]))
 	if s.get("reserves") is Dictionary:
-		for c in s.reserves: if c is Vector2i and s.reserves[c] is Dictionary: for k in s.reserves[c]: if k is String and Donnees.ITEMS.has(k) and s.reserves[c][k] is int: w.fixer(c, k, s.reserves[c][k])
+		for c in s.reserves: if c is Vector2i and s.reserves[c] is Dictionary: for k in s.reserves[c]: if k is String and Donnees.est_objet(k) and s.reserves[c][k] is int: w.fixer(c, k, s.reserves[c][k])
 	if s.get("v") == 4:
 		w.habite = bool(s.get("habite", false)); if s.get("secs") is Array: for k in s.secs.slice(0, 4096): if k is Vector2i: w.secs[k] = true
 	else:   # monde d'avant le marais : aucun étang autour de ce qui y est déjà bâti, et le passage reste ouvert

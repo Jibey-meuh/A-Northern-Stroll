@@ -262,6 +262,7 @@ const OBJ := {
 	"etagere": {"solid": 1, "built": "etagere", "tourne": 1},
 	"cheminee": {"solid": 1, "built": "cheminee", "light": 120, "tourne": 1},
 	"bahut": {"solid": 1, "built": "bahut", "tourne": 1},
+	"pose": {},   # objets posés par terre : leur contenu est dans Monde.reserves, comme celui d'un coffre
 	"plante": {"solid": 1, "built": "plante"},
 	"lanterne": {"solid": 1, "built": "lanterne"},
 	"lampion": {"solid": 1, "built": "lampion"},
@@ -406,6 +407,16 @@ const CEDENT := ["marteau", "graine", "gourdin"]   ## cases qu'un premier outil 
 const SOLIDITE := {"gourdin": [0], "epee": [60, 150, 250, 400], "hache": [60, 150, 250, 400], "pioche": [60, 150, 250, 400], "houe": [0, 150, 250, 400], "baton": [0, 120, 200, 320], "plastron": [0, 40, 60, 80], "casque": [0, 40, 60, 80], "sabots": [0, 40, 60, 80]}
 const REPARER := .25            ## réparer une pièce cassée coûte cette part de son prix, moins si elle est moins usée
 const SANS_REPARER := ["defense"]   ## trophées qu'on ne redemande jamais pour réparer
+## Pièce d'équipement rangée dans un coffre ou posée par terre : « hache1:37 » = genre, niveau, coups déjà donnés. Renvoie sa recette et son usure, ou {} si ce n'en est pas une
+static func piece(k: String) -> Dictionary:
+	var i := k.find(":"); if i < 2: return {}
+	var f := k.left(i - 1); var niv := k.substr(i - 1, 1); var u := k.substr(i + 1); if not SOLIDITE.has(f) or not niv in ["0", "1", "2", "3"] or not u.is_valid_int() or str(int(u)) != u or int(u) < 0: return {}
+	var r := recette(f, int(niv)); return {"r": r, "u": int(u)} if r and int(u) <= SOLIDITE[f][int(niv)] else {}
+static func est_objet(k: String) -> bool: return ITEMS.has(k) or not piece(k).is_empty()
+static func nom_objet(k: String) -> String: return ITEMS[k] if ITEMS.has(k) else piece(k).r.n
+## Modèle 3D d'un objet du sac
+static func image_objet(k: String) -> String: return "rocher" if k == "pierre" else IMAGES.get(k, "i_" + k)
+const TAS := 12   ## tas posés par terre dans un même bloc de 16 cases sur 16, au plus : le dessin reste léger
 ## Pièces d'équipement de ce genre, de la plus simple à la meilleure : {niv, n, d, img, cost, chez}. Chacune est un objet à part
 static func pieces(f: String) -> Array:
 	var L := []; if MAINS.has(f) and MAINS[f].n: var r := recette(f, 0); L.append(r if r else {"f": f, "niv": 0, "n": MAINS[f].n, "d": MAINS[f].d, "img": MAINS[f].img[0]})
