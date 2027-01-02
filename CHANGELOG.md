@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.23.0 (2027-01-02)
+**Always-open servers / Serveurs toujours ouverts**
+
+- A world can now live on its own server, open day and night. Up to 10 players come and go over the internet, with a password. To set one up: `outils/serveur.sh`. / Un monde peut maintenant vivre sur son propre serveur, ouvert jour et nuit. Jusqu'à 10 joueurs vont et viennent par Internet, avec un mot de passe. Pour en installer un : `outils/serveur.sh`.
+- World page: save your servers and join them with one tap. If the connection drops, the game goes back by itself. / Page des mondes : enregistre tes serveurs et rejoins-les d'une touche. Si la connexion se coupe, le jeu y retourne tout seul.
+- Time stops on a server when nobody is there, and your phone keeps a copy of its world. / Le temps s'arrête sur un serveur quand il n'y a personne, et ton téléphone garde une copie de son monde.
+- At a friend's or on a server, you now keep your bed, your place and your goals from one visit to the next. / Chez un copain ou sur un serveur, tu gardes maintenant ton lit, ta place et tes objectifs d'une visite à l'autre.
+- Fixed: when a friend closed their village while you were there, your own open world could be replaced by theirs. / Corrigé : quand un copain fermait son village pendant ta visite, ton propre monde ouvert pouvait être remplacé par le sien.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.22.1 (2027-01-02)
 **Tools on the left in landscape / Outils à gauche en paysage**
 

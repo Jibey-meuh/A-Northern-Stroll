@@ -19,6 +19,20 @@ class Bete:
 const ANGLE := .5   ## demi-ouverture d'un souffle, en radians
 static func dans_souffle(p: Vector2, a_: float, l: float, q: Vector2) -> bool: var v := q - p; return v.length() < l and (v.length() < .8 or absf(Vector2(sin(a_), cos(a_)).angle_to(v)) < ANGLE)
 static var _id := 0
+## Monstres envoyés par l'hôte : 20 octets chacun, pour que tout tienne dans un seul paquet
+const OCTETS := 20
+static func serrer(L: Array[Bete]) -> PackedByteArray:
+	var b := PackedByteArray(); b.resize(L.size() * OCTETS); var K := Donnees.MOBS.keys(); var i := 0
+	for m in L:
+		b.encode_u32(i, m.id); b.encode_u8(i + 4, K.find(m.k)); b.encode_float(i + 5, m.p.x); b.encode_float(i + 9, m.p.y)
+		b.encode_u8(i + 13, m.s); b.encode_half(i + 14, wrapf(m.a, -PI, PI)); b.encode_u16(i + 16, maxi(0, m.hp)); b.encode_u16(i + 18, m.maxi); i += OCTETS
+	return b
+## Relit cette liste : [id, sorte, position, vie, vie max, état, orientation] pour chacun
+static func desserrer(b: PackedByteArray) -> Array:
+	var R := []; var K := Donnees.MOBS.keys()
+	for i in range(0, b.size() - OCTETS + 1, OCTETS):
+		var p := Vector2(b.decode_float(i + 5), b.decode_float(i + 9)); var a := b.decode_half(i + 14); if b[i + 4] < K.size() and p.is_finite() and is_finite(a): R.append([b.decode_u32(i), K[b[i + 4]], p, b.decode_u16(i + 16), b.decode_u16(i + 18), b[i + 13], a])
+	return R
 static func nouvelle(k: String, p: Vector2, bonus := 1.0) -> Bete:
 	var m := Bete.new(); _id += 1; m.id = _id; m.k = k; m.p = p; m.but = p; m.hp = roundi(Donnees.MOBS[k].hp * bonus); m.maxi = m.hp
 	return m

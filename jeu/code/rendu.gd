@@ -102,6 +102,10 @@ func _case_change(c: Vector2i) -> void:
 		for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s + Vector2i(x, y)); _sales[k] = true; if c.x >= Monde.SOCLE.x: _hauteurs.erase(k); _reliefs[k] = true
 	elif c != s: for x in [-3, 3]: for y in [-3, 3]: _sales[Monde.bloc_de(s + Vector2i(x, y))] = true   # un toit change la pente de ses voisins
 	if c != s: for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s) + Vector2i(x, y); if _blocs.has(k) and not _sales.has(k) and _blocs[k].etages.values().any(func(e): return e.has("dedans")): _sales[k] = false   # une pièce à cheval sur deux blocs peut s'ouvrir
+## Serveur sans écran : oublie ce qui attendait d'être dessiné
+func oublier() -> void:
+	for L in [_vols, _traits]: for v in L: v.n.queue_free()
+	_vols.clear(); _traits.clear(); _effets.clear(); _sales.clear(); _reliefs.clear()
 func tout_salir() -> void: for k in _blocs: _blocs[k].echeance = -INF   # refaits un par image
 
 # ---------- terrain ----------

@@ -6,11 +6,18 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 const PERSOS := "user://persos/"   ## les autres personnages du joueur, un fichier par numéro
-const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "zoom", "barre_vue"]   ## réglages du téléphone, les mêmes pour tous les personnages
+const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "zoom", "barre_vue", "serveurs"]   ## réglages du téléphone, les mêmes pour tous les personnages
 ## Un personnage tout neuf : ce qui lui appartient et le suit d'un village à l'autre
-static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.22), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": [], "serveurs": [], "jeton": ""}   ## serveurs = adresses des serveurs permanents {nom, adresse, mot}, jeton = nombre secret qui fait reconnaître ce personnage chez les autres ; id = numéro du personnage (1 : celui d'avant la 0.22), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
 var P := neuf()
 var _carnets := {}   ## dans le monde ouvert, ce qu'y a laissé chaque personnage : numéro -> {q, n, lit, p}
+var _visiteurs := {}   ## dans le monde ouvert, ce qu'y a laissé chaque invité : jeton -> {q, n, lit, p}
+var _jetons := {}   ## invités présents : numéro du réseau -> jeton
+var serveur: Serveur   ## ce jeu est un serveur permanent, sans écran ni joueur
+var relu := false   ## la sauvegarde a bien été relue au démarrage
+var invite := false   ## on joue dans le monde d'un autre
+var permanent := false   ## et ce monde est sur un serveur permanent
+var _chez := {}; var _reprise := 0.0; var _essais := 0   ## _chez = serveur où l'on joue ; _reprise = secondes avant d'y retourner après une coupure
 var _avances := {}   ## mondes rangés : graine -> {numéro du personnage: objectif}, lu une seule fois
 var _ecran := 0   ## sens de l'écran déjà demandé au téléphone
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
@@ -19,10 +26,12 @@ var _recharge := 0.0; var _sort := 0.0; var _son_pose := 0.0; var _garde := 0.0;
 var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO; var _repos := 0.0; var _renverses := {}; var _repete := false; var _troupeau := 0.0; var _cri := 5.0; var _regal := 0.0
 
 func _ready() -> void:
+	if "serveur" in OS.get_cmdline_user_args(): serveur = Serveur.new()
 	get_tree().set_auto_accept_quit(false); _lire(); if possede("epee") < 0: outil = Donnees.TOOLS.find(Donnees.outil("gourdin"))
 	Langue.choisir(P.fr); add_child(rendu); add_child(son); reseau.name = "Reseau"; add_child(reseau); add_child(ui); ui.preparer(self); _reglages(); ui.rafraichir()
 	_ouvrir(); rendu.ramasse.connect(func(_k): son.jouer("ploc")); rendu.pas.connect(_pas); rendu.bulle.connect(func(p): son.jouer("glouglou", 1, moi.p.distance_to(p)))
-	reseau.recu.connect(_recu); reseau.parti.connect(func(i): if autres.has(i): ui.dire(tr("%s est rentré à la maison.") % autres[i].nom, 2); autres.erase(i)); reseau.coupe.connect(_coupe); reseau.trouve.connect(func(_a): ui.etat("Village trouvé, on arrive…"))
+	reseau.recu.connect(_recu); reseau.parti.connect(_parti); reseau.bienvenue.connect(func(): reseau.envoyer("bonjour", _jeton(), 1)); reseau.coupe.connect(_coupe); reseau.trouve.connect(func(_a): ui.etat("Village trouvé, on arrive…"))
+	if serveur: serveur.ouvrir(self)
 
 # ---------- sauvegarde ----------
 ## Relit un personnage sauvé, même par une ancienne version
@@ -36,6 +45,7 @@ func _relire_perso(j) -> Dictionary:
 	var vus := {}; for i in Q.barre: if i is String and i in Donnees.CASES: vus[i] = true
 	if Q.barre.size() != Donnees.BARRE.size() or vus.size() != Q.barre.size(): Q.barre = (Donnees.BARRE_OUTILLEE if Q.bois.size() >= Donnees.A_MAIN.size() else Donnees.BARRE).duplicate()
 	if Q.piece != "marteau" and not Donnees.outil(Q.piece).has("cat"): Q.piece = ""
+	Q.serveurs = Q.serveurs.filter(func(S): return S is Dictionary and ["nom", "adresse", "mot"].all(func(c): return S.get(c) is String))
 	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(Q[g]): Q[g] = GARDE_ROBE[g].keys()[0]
 	return Q
 ## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.22 il n'y avait qu'un personnage, le numéro 1
@@ -44,6 +54,9 @@ static func _lire_carnets(d) -> Dictionary:
 	var C = d.get("carnets")
 	if not C is Dictionary: C = {1: {"q": d.get("q"), "n": d.get("n"), "lit": d.get("lit"), "p": d.get("p")}} if d.has("q") else {}
 	for i in C: if i is int and C[i] is Dictionary: R[i] = C[i]
+	return R
+static func _lire_visiteurs(d) -> Dictionary:
+	var R := {}; if d is Dictionary and d.get("visiteurs") is Dictionary: for i in d.visiteurs: if i is String and d.visiteurs[i] is Dictionary: R[i] = d.visiteurs[i]
 	return R
 func _ouvrir_carnet(c: Dictionary) -> void:
 	var q = c.get("q"); var n = c.get("n"); var l = c.get("lit"); P.q = clampi(q, 0, Donnees.QUETES.size() - 1) if q is int else 0; P.n = n if n is Dictionary else {}; P.lit = l if l is Vector2 else null; _placer(c.get("p"))
@@ -55,7 +68,8 @@ static func _ranger(dossier: String, nom: int, d: Dictionary) -> bool:
 func _lire() -> void:
 	var d = null; for f in [FICHIER, FICHIER + ".avant"]: if d == null and FileAccess.file_exists(f): var x := FileAccess.open(f, FileAccess.READ); d = x.get_var() if x else null; if not d is Dictionary: d = null
 	if d: P = _relire_perso(d.get("joueur"))
-	w = Monde.importer(d.get("monde")) if d else null; _carnets = _lire_carnets(d.get("monde")) if w else {}
+	w = Monde.importer(d.get("monde")) if d else null; _carnets = _lire_carnets(d.get("monde")) if w else {}; _visiteurs = _lire_visiteurs(d.get("monde")) if w else {}
+	relu = w != null
 	if not w: w = Monde.new(randi() % Codes.NB)
 	elif d.monde.get("v") == 1 and P.lit is Vector2: P.lit += w.depart - Monde.centre(Monde.VIEUX_DEPART)   # le village a déménagé sur la grande île
 	_placer(d.get("p") if d else null)
@@ -64,14 +78,15 @@ func _ouvrir() -> void: rendu.charger(w); if w.ancien: _moderniser()
 func _placer(p) -> void: moi.p = p if p is Vector2 and w.libre(p, .25) else w.depart
 ## Le monde ouvert, avec ce que chaque personnage y a laissé : objectifs, lit, position
 func _carnet() -> Dictionary:
+	if serveur: var s := w.exporter(); s.visiteurs = _visiteurs; return s
 	var m := w.exporter(); var p: Vector2 = _rive if w.sol(Monde.case_de(moi.p)) == 1 and _rive else moi.p; _carnets[P.id] = {"q": P.q, "n": P.n, "lit": P.lit, "p": p}
-	m.merge({"carnets": _carnets.duplicate(), "p": p}); return m
+	m.merge({"carnets": _carnets.duplicate(), "visiteurs": _visiteurs, "p": p}); return m
 ## Passe à un autre monde. Le monde quitté est gardé : reprendre son code le rouvre tel quel. Le sac et l'épée suivent le joueur.
 func changer_monde(g: int) -> bool:
 	_renoncer(); if g == w.graine: return true
 	var m := _carnet(); if w.modifs or _carnets.values().any(func(c): return c.get("q") is int and c.q > 0): if not _ranger(MONDES, w.graine, m): return false   # un monde où rien n'a encore été fait n'encombre pas la liste
 	var d = null; var f := MONDES + str(g); if FileAccess.file_exists(f): d = _relire(f); if not Monde.importer(d): return false
-	_avances.erase(w.graine); w = Monde.importer(d) if d else Monde.new(g); _carnets = _lire_carnets(d)
+	_avances.erase(w.graine); w = Monde.importer(d) if d else Monde.new(g); _carnets = _lire_carnets(d); _visiteurs = _lire_visiteurs(d)
 	betes.clear(); _coups.clear(); _rive = Vector2.ZERO; _ouvrir_carnet(_carnets.get(P.id, {})); _ouvrir(); _mien = _carnet(); _ecrire(); return true
 ## Objectif atteint par ce personnage dans un monde (0 : il n'y a encore rien fait)
 func avance(g: int) -> int:
@@ -79,7 +94,8 @@ func avance(g: int) -> int:
 	if not _avances.has(g): _avances[g] = {}; var C := _lire_carnets(_relire(MONDES + str(g))); for i in C: if C[i].get("q") is int: _avances[g][i] = C[i].q
 	return _avances[g].get(P.id, 0)
 func mondes() -> Array:
-	var L := [w.graine]; for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
+	var L := [w.graine]; if not DirAccess.dir_exists_absolute(MONDES): return L
+	for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
 	return L
 # ---------- personnages ----------
 ## Tous les personnages, du plus ancien au plus récent. Celui qui joue est dans la sauvegarde, les autres ont chacun leur fichier
@@ -120,19 +136,22 @@ func _incarner(Q: Dictionary, id: int) -> void:
 	Q.id = id; P = Q; betes.clear(); _coups.clear(); _rive = Vector2.ZERO; moi.merge({"pv": 10, "ko": 0.0, "forme": "", "roule": 0.0, "fonce": 0.0, "rec": Vector2.ZERO, "souffle": souffle_max()}, true)
 	outil = 0 if possede("epee") >= 0 else Donnees.TOOLS.find(Donnees.outil("gourdin")); _ouvrir_carnet(_carnets.get(id, {}))
 ## Arrête de chercher le village d'un copain
-func _renoncer() -> void: if _attend: _attend = false; reseau.quitter(); ui.etat("")
+func _renoncer() -> void: _chez = {}; _reprise = 0; if _attend: _attend = false; reseau.quitter(); ui.etat("")
 func sauver() -> bool:
 	if not actif: return false
-	if reseau.hote(): _mien = _carnet()
+	if invite: reseau.envoyer("carnet", {"q": P.q, "n": P.n, "lit": P.lit}, 1)
+	else: _mien = _carnet()
 	return _ecrire()
 ## Vrai si la partie est bien écrite ; sinon l'ancienne sauvegarde reste en place
 func _ecrire() -> bool:
 	var x := FileAccess.open(FICHIER + ".tmp", FileAccess.WRITE); if not x: return false
-	x.store_var({"joueur": P, "monde": _mien, "p": _mien.get("p")}); var faute := x.get_error(); x.close(); if faute != OK: return false
+	var J := P.duplicate(); var C = _mien.get("carnets", {}).get(P.id)   # en visite, ses objectifs et son lit sont ceux de l'autre monde : on garde les siens
+	if C is Dictionary: for k in ["q", "n", "lit"]: J[k] = C.get(k)
+	x.store_var({"joueur": J, "monde": _mien, "p": _mien.get("p")}); var faute := x.get_error(); x.close(); if faute != OK: return false
 	var d := DirAccess.open("user://"); if FileAccess.file_exists(FICHIER): d.rename(FICHIER, FICHIER + ".avant")
 	return d.rename(FICHIER + ".tmp", FICHIER) == OK
 ## Sauvegarde, prévient les copains et ferme. `actif` passe à faux d'abord : un invité ne doit pas enregistrer le monde de son hôte comme le sien
-func quitter_jeu() -> void: sauver(); actif = false; reseau.quitter(); get_tree().quit()
+func quitter_jeu() -> void: sauver(); _copier(); actif = false; reseau.quitter(); get_tree().quit()
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_WM_CLOSE_REQUEST: sauver(); if n == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -165,6 +184,7 @@ func _surveiller(dt: float) -> void:
 func changer_langue() -> void: P.fr = not P.fr; son.jouer("clic"); _reglages(); ui.rafraichir(); for b in ui.touches: b.queue_redraw()
 ## Rapidité du jour et de la nuit : l'hôte choisit, pour tout le monde
 func changer_rythme() -> void:
+	if permanent: reseau.envoyer("rythme", (w.rythme + 1) % Donnees.RYTHMES.size(), 1); return
 	if not reseau.hote(): return
 	w.rythme = (w.rythme + 1) % Donnees.RYTHMES.size(); reseau.envoyer("rythme", w.rythme); ui.rafraichir(); sauver()
 func changer_eco() -> void: P.eco = not P.eco; _reglages(); ui.rafraichir()
@@ -278,7 +298,7 @@ func _digerer(dt: float) -> void:
 		if _regal <= 0: _regal = v; if moi.pv < 10 and not moi.ko: moi.pv += 1; rendu.poussiere("coeurs", moi.p, 1.1)
 	if P.plat_t <= 0: P.plat = ""; P.plat_t = 0.0; ui.flotter(tr("L’effet du plat est passé"), moi.p)
 ## Là où le joueur se réveille : son lit dans son propre monde, sinon le village
-func chez_moi() -> Vector2: return P.lit if reseau.hote() and P.lit is Vector2 else w.depart
+func chez_moi() -> Vector2: return P.lit if P.lit is Vector2 else w.depart
 func manger() -> void:
 	if moi.pv >= 10: ui.dire("Tu n’as pas faim.", 1.2); return
 	if not peut({"navet": 1}): return
@@ -391,11 +411,13 @@ func _geste_boss(m: Betes.Bete) -> void:
 
 # ---------- monde partagé ----------
 func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void: w.poser(c, s, o, d); reseau.envoyer("case", [c, s, o, d]); if o != "" and Donnees.OBJ[o].has("built") or o == "navet": rendu.reagir(c, "rebond")
+## Tous les joueurs présents ; sur un serveur, il n'y a que des invités
+func presents() -> Array: return autres.values() if serveur else [moi] + autres.values()
 func joueurs() -> Array[Vector2]:
-	var L: Array[Vector2] = []; for j in [moi] + autres.values(): if not j.ko: L.append(j.p)
+	var L: Array[Vector2] = []; for j in presents(): if not j.ko: L.append(j.p)
 	return L
 ## Dans le même ordre que joueurs() : part de la vue normale qu'ont les monstres sur chacun
-func _discrets() -> Array: return ([moi] + autres.values()).filter(func(j): return not j.ko).map(func(j): return Donnees.FORMES[j.forme].get("discret", 1.0) if j.forme else 1.0)
+func _discrets() -> Array: return presents().filter(func(j): return not j.ko).map(func(j): return Donnees.FORMES[j.forme].get("discret", 1.0) if j.forme else 1.0)
 func frapper(id: int, dmg: int, d: Vector2, garde := false) -> void:   ## garde = coup d'un garde de village : il ne fait pas de butin, sauf si un joueur a aidé
 	for m in betes:
 		if m.id != id or m.hp <= 0 or m.brume(): continue
@@ -405,7 +427,7 @@ func frapper(id: int, dmg: int, d: Vector2, garde := false) -> void:   ## garde 
 		if d.length() > 2.5 and not m.def().has("boss"): m.s = 10; m.c = 3.0
 		if m.hp <= 0 and not m.chasse: betes.erase(m); rendu.poussiere("poussiere", m.p, .5); son.jouer("pouf", 1, moi.p.distance_to(m.p)); return
 		if m.hp <= 0: betes.erase(m); reseau.envoyer("butin", [m.k, m.p]); _butin(m.k, m.p)
-		if m.hp <= 0 and m.def().has("suite"): var y := Betes.nouvelle(m.def().suite, m.p, 1 + .6 * autres.size()); y.s = 4; y.c = 2.0; betes.append(y)
+		if m.hp <= 0 and m.def().has("suite"): var y := Betes.nouvelle(m.def().suite, m.p, 1 + .6 * (presents().size() - 1)); y.s = 4; y.c = 2.0; betes.append(y)
 		return
 func _butin(k: String, p: Vector2) -> void:
 	var M: Dictionary = Donnees.MOBS[k]; var boss := M.has("boss"); var loin: float = moi.p.distance_to(p); son.jouer("pouf", .6 if boss else 1.0, loin); rendu.poussiere("etoiles" if boss else "poussiere", p, .5); ui.flotter(tr("Vaincu !") if boss else tr("Pouf !"), p, Color("ffe08a"))
@@ -424,7 +446,7 @@ func _appeler_boss(k := "twrch", c := Vector2i.ZERO) -> void:
 	if betes.any(func(m): return m.def().has("boss")) or w.vaincus.has("yaga" if k == "hutte" else k) or (garde and (w.donjon_du_coffre(c) < 0 or GARDIENS.get(w.biome(Monde.centre(c)), [""])[0] != k)): return
 	var p := Monde.centre({"twrch": w.autel, "roi": w.rune, "hutte": w.isba, "nidhogg": w.ygg}.get(k, c)); var q = Animaux.place(w, p, 2.2) if garde else null
 	if k == "hutte": if w.brut(w.isba) == "isba": poser(w.isba, 0, "isba_vide")
-	betes.append(Betes.nouvelle(k, q if q != null else p + Vector2(0, {"twrch": 4.2, "roi": 3.0, "hutte": 0.0, "nidhogg": 4.5}.get(k, 1.6)), 1 + .6 * autres.size()))
+	betes.append(Betes.nouvelle(k, q if q != null else p + Vector2(0, {"twrch": 4.2, "roi": 3.0, "hutte": 0.0, "nidhogg": 4.5}.get(k, 1.6)), 1 + .6 * (presents().size() - 1)))
 ## Mini-boss qui garde les coffres des donjons d'un biome : [monstre, son, phrase]
 const GARDIENS := {
 	1: ["krampus", "cloche", "Une cloche tinte dans le noir… Le Krampus garde ce coffre ! Sors du cercle avant qu’il ne retombe."],
@@ -718,7 +740,7 @@ func _remercier(d: Array) -> void:
 		"produit": gagner(Donnees.ANIMAUX[d[1]].donne[0], d[2], d[3]); pratiquer("fermier", 2); compter("produit")
 ## Hôte : fait vivre les animaux et applique ce qu'ils font
 func _paitre(dt: float) -> void:
-	var J := [moi] + autres.values()
+	var J := presents()
 	for f in Animaux.simuler(w, J, betes, dt):
 		match f[0]:
 			"broute": poser(f[2], w.sol(f[2]), "tonte", w.t); f[1].repas = w.t; _fiche(f[1])
@@ -783,8 +805,8 @@ func _utiliser(c: Vector2i) -> bool:
 			if w.stade(c) < 3: rendu.reagir(c, "frole"); ui.dire("Ça pousse encore…", 1.5); return true
 			var p := Monde.centre(c); poser(c, 2, ""); gagner("navet", randi_range(1, 2) + int(chance("fermier", .1)), p); pratiquer("fermier", 3); gagner("graine", randi_range(1, 2), p, 1); compter("navet"); son.jouer("cueille"); rendu.poussiere("copeaux", p, .2)
 		"lit":
-			if reseau.hote(): P.lit = moi.p
-			compter("dodo"); son.jouer("pose"); rendu.reagir(c, "rebond")
+			P.lit = moi.p; compter("dodo"); if invite: sauver()
+			son.jouer("pose"); rendu.reagir(c, "rebond")
 			if w.est_nuit():
 				moi.pv = 10; ui.dire("Bien dormi ! Un nouveau jour se lève.")
 				if reseau.hote(): _matin()
@@ -1155,29 +1177,57 @@ func heberger(nom: String, v: String) -> void:
 	nom_village = v; entrer(nom); ui.dire("Village ouvert ! Tes copains, sur le même Wi-Fi, touchent Rejoindre avec ce nom.", 5)
 func rejoindre(nom: String, v: String) -> void:
 	if v.strip_edges().length() < 3: ui.etat("Écris le nom du village à rejoindre."); return
-	P.nom = nom; _mien = _carnet(); _attend = reseau.rejoindre(v); nom_village = v; ui.etat("Recherche du village…" if _attend else "Recherche impossible sur ce réseau.")
+	_renoncer(); P.nom = nom; _mien = _carnet(); _attend = reseau.rejoindre(v); nom_village = v; ui.etat("Recherche du village…" if _attend else "Recherche impossible sur ce réseau.")
+## Serveurs permanents du téléphone. mot = mot de passe ; i = taille de la liste pour en ajouter un
+func garder_serveur(i: int, nom: String, adresse: String, mot: String) -> bool:
+	adresse = adresse.strip_edges().left(120); if not Reseau.est_adresse(adresse): return false
+	var S := {"nom": nom.strip_edges().left(24) if nom.strip_edges() else adresse, "adresse": adresse, "mot": mot.strip_edges().left(64)}
+	if i < P.serveurs.size(): P.serveurs[i] = S
+	else: P.serveurs.append(S)
+	_mien = _carnet(); return _ecrire()
+func oublier_serveur(i: int) -> void: P.serveurs.remove_at(i); _mien = _carnet(); _ecrire()
+func rejoindre_serveur(i: int) -> void: var S: Dictionary = P.serveurs[i]; _renoncer(); _essais = 0; _aller_chez(S)
+func _aller_chez(S: Dictionary) -> void:
+	_chez = S; _mien = _carnet(); nom_village = S.nom; _attend = reseau.rejoindre(S.adresse, S.mot); ui.etat("Connexion au serveur…" if _attend else "Adresse introuvable. Vérifie-la, et ta connexion Internet.")
+const COPIES := "user://copies/"   ## dernier état vu de chaque serveur, au cas où il disparaîtrait
+func _copier() -> void: if permanent and _chez: var m := w.exporter(); m.carnets = {P.id: {"q": P.q, "n": P.n, "lit": P.lit, "p": moi.p}}; _ranger(COPIES, hash(_chez.adresse), m)
+func a_copie(i: int) -> bool: return FileAccess.file_exists(COPIES + str(hash(P.serveurs[i].adresse)))
+## Range la copie d'un serveur parmi les mondes du joueur, et l'ouvre
+func ouvrir_copie(i: int) -> bool:
+	var d = _relire(COPIES + str(hash(P.serveurs[i].adresse))); if not Monde.importer(d) or d.graine in mondes(): return false
+	return _ranger(MONDES, d.graine, d) and changer_monde(d.graine)
+func _jeton() -> String:
+	if P.jeton.length() != 24: P.jeton = Crypto.new().generate_random_bytes(12).hex_encode()
+	return P.jeton
+func _parti(i: int) -> void:
+	_noter_visite(i); _jetons.erase(i); if autres.has(i): ui.dire(tr("%s est rentré à la maison.") % autres[i].nom, 2); autres.erase(i)
+## Hôte : retient où est un invité
+func _noter_visite(i: int) -> void: if autres.has(i) and _visiteurs.has(_jetons.get(i)): _visiteurs[_jetons[i]].p = autres[i].get("but", autres[i].p)
 func _coupe(raison: String) -> void:
+	var S := _chez; var encore: bool = not S.is_empty() and (permanent or _essais > 0) and not raison in Reseau.REFUS.values(); if permanent: _essais = 0   # on y était : on y retourne
 	if actif: sortir("monde")
-	_attend = false; ui.etat(raison)
+	_attend = false; ui.etat(raison); if encore and _essais < 20: _essais += 1; _chez = S; _reprise = 3.0; ui.etat("Connexion perdue. On y retourne…")
 ## Revient à l'accueil : au choix du personnage, ou à celui du monde
 func sortir(vue := "persos") -> void:
-	var invite := not reseau.hote(); sauver(); if w.sol(Monde.case_de(moi.p)) == 1 and _rive: moi.p = _rive
+	var visite := invite; sauver(); _copier(); permanent = false; _chez = {}; _reprise = 0; _jetons.clear(); if w.sol(Monde.case_de(moi.p)) == 1 and _rive: moi.p = _rive
 	reseau.quitter(); autres.clear(); betes.clear(); visiteur = {}; passant = {}; gens = []; _hameaux = {}; _ev = ""; _pa = ""; actif = false; ui.panneau.visible = false; ui.hud.visible = false; ui.accueil.visible = true; _stick = -1; _agir = -1; moi.id = 1; moi.ko = 0.0; moi.forme = ""
-	if invite and _mien: w = Monde.importer(_mien); _ouvrir(); _placer(_mien.get("p"))
+	invite = false; if visite: w = Monde.importer(_mien); _rive = Vector2.ZERO; _ouvrir(); _ouvrir_carnet(_lire_carnets(_mien).get(P.id, {}))
 	ui.aller(vue)
 func _recu(sujet: String, d: Variant, de: int) -> void:
 	match sujet:   # tout ce qui vient du réseau est vérifié avant usage
 		"bonjour":
 			if not reseau.hote(): return
-			if d == Reseau.VERSION:
-				reseau.envoyer("monde", var_to_bytes(w.exporter()).compress(FileAccess.COMPRESSION_DEFLATE), de)
-				for m in w.animaux: if not m.ami(): reseau.envoyer("animal", m.fiche(), de)
-			else: reseau.envoyer("refus", 0, de)
-		"refus": if de == 1: reseau.quitter(); _coupe("Vos versions du jeu sont différentes. Mettez le jeu à jour.")
+			if not d is String or d.length() != 24 or _jetons.has(de) or _jetons.values().has(d): d = ""   # le même personnage deux fois : le second n'est pas reconnu
+			_jetons[de] = d; if d and not _visiteurs.has(d) and _visiteurs.size() < 200: _visiteurs[d] = {}
+			reseau.envoyer("monde", [var_to_bytes(w.exporter()).compress(FileAccess.COMPRESSION_DEFLATE), _visiteurs.get(d, {}), serveur != null], de)
+			for m in w.animaux: if not m.ami(): reseau.envoyer("animal", m.fiche(), de)
+		"carnet":
+			if not reseau.hote() or not _visiteurs.has(_jetons.get(de)) or not (d is Dictionary and d.get("q") is int and d.get("n") is Dictionary and (d.get("lit") == null or (d.lit is Vector2 and d.lit.is_finite()))) or var_to_bytes(d.n).size() > 20000: return
+			_visiteurs[_jetons[de]].merge({"q": d.q, "n": d.n, "lit": d.lit}, true); _noter_visite(de)
 		"monde":
-			if de != 1 or not d is PackedByteArray: return
-			var b: PackedByteArray = d.decompress_dynamic(20_000_000, FileAccess.COMPRESSION_DEFLATE); var m := Monde.importer(bytes_to_var(b)) if b.size() > 4 else null; if not m: _coupe("Le monde reçu est abîmé. Réessaie."); return
-			w = m; betes.clear(); rendu.charger(w); moi.p = w.depart; _attend = false; entrer(P.nom); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
+			if de != 1 or not _attend or not (d is Array and d.size() == 3 and d[0] is PackedByteArray and d[1] is Dictionary and d[2] is bool): return
+			var b: PackedByteArray = d[0].decompress_dynamic(20_000_000, FileAccess.COMPRESSION_DEFLATE); var m := Monde.importer(bytes_to_var(b)) if b.size() > 4 else null; if not m: _coupe("Le monde reçu est abîmé. Réessaie."); return
+			w = m; invite = true; permanent = d[2]; _essais = 0; _rive = Vector2.ZERO; betes.clear(); rendu.charger(w); _ouvrir_carnet(d[1]); _attend = false; entrer(P.nom); _copier(); ui.dire(tr("Bienvenue au village « %s » !") % nom_village)
 		"case":
 			if not (d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1))): return
 			w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
@@ -1204,7 +1254,11 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 				var n: int = vus[m.id]; var q := Vector2(d[n + 1], d[n + 2]); if q.is_finite() and is_finite(d[n + 3]): m.but = q; m.a = d[n + 3]; m.s = clampi(int(d[n + 4]), 0, 4)
 		"appel": if reseau.hote() and d is Array and d.size() == 2 and d[0] in ["twrch", "krampus", "roi", "vodianoi", "hutte", "garm", "nidhogg"] and d[1] is Vector2i: _appeler_boss(d[0], d[1])
 		"dodo": if reseau.hote(): _matin()
-		"rythme": if de == 1 and d is int and d >= 0 and d < Donnees.RYTHMES.size(): w.rythme = d; ui.dire(Donnees.RYTHMES[d][0])
+		"rythme":
+			if not (serveur or de == 1) or not (d is int and d >= 0 and d < Donnees.RYTHMES.size()): return
+			w.rythme = d
+			if serveur: reseau.envoyer("rythme", d)
+			else: ui.dire(Donnees.RYTHMES[d][0]); ui.rafraichir()
 		"fiole": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 6: var C: Dictionary = Donnees.FORMES.sorciere.charge; rendu.fiole(d[0], d[1], C.t); get_tree().create_timer(C.t).timeout.connect(_eclater.bind(d[1], C.onde))
 		"souffle": if d is Array and d.size() == 2 and d[0] is Vector2 and d[0].is_finite() and d[1] is float and is_finite(d[1]): _souffle(d[0], d[1], Donnees.FORMES.dragon.charge.souffle)
 		"filante": if de == 1 and d is Vector2i and absi(d.x) < 1e4 and absi(d.y) < 1e4: _filer(d)
@@ -1212,20 +1266,23 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 		"etat": if d is Array and d.size() >= 12 and d[0] is String and d[1] is int and d[2] is Vector2 and d[9] is String and (d[9] == "" or Donnees.FORMES.has(d[9])) and d[10] is int: _etat(d, de)
 func _etat(d: Array, de: int) -> void:
 	if not actif: return
+	if d[0] == "": _etat_du_monde(d[8], de); return   # un serveur n'a pas de personnage
 	if not autres.has(de): autres[de] = {"id": de, "p": d[2], "a": 0.0, "coup": 0.0, "nb": d[4], "touche": false, "ko": false, "marche": false, "forme": "", "roule": 0.0, "fonce": 0.0, "geste": 0}; ui.dire(tr("%s arrive au village !") % d[0].left(14), 2); son.jouer("quete")
 	var j: Dictionary = autres[de]; j.nom = d[0].left(14); j.c = clampi(d[1], 0, 5); j.but = d[2]; j.ba = float(d[3]); j.epee = int(d[5]); j.equip = d[11] if d[11] is int else 0; j.ko = bool(d[6]); j.touche = bool(d[7]); if d[4] != j.nb: j.nb = d[4]; j.coup = 1.0
 	if d[9] != j.forme: j.forme = d[9]; _effet_forme(j.p)
 	if d[10] == 1 and j.geste != 1: j.roule = Donnees.ESQUIVE.t; son.jouer("esquive", 1, moi.p.distance_to(j.p))
 	if d[10] == 2 and j.geste != 2: son.jouer("charge", 1, moi.p.distance_to(j.p))
 	j.geste = d[10]; j.fonce = float(d[10] == 2)
-	if de != 1 or not d[8] is Array or d[8].size() != 4: return
-	if absf(w.t - d[8][0]) > 1.5: w.t = float(d[8][0])
-	if d[8][1] and not w.boss1: w.boss1 = true; rendu.tout_salir()
-	if w.noter_vaincus(d[8][3]): rendu.tout_salir()
+	_etat_du_monde(d[8], de)
+## Heure, boss vaincus et monstres, envoyés par l'hôte
+func _etat_du_monde(e, de: int) -> void:
+	if de != 1 or not (e is Array and e.size() == 4 and e[0] is float and e[2] is PackedByteArray): return
+	if absf(w.t - e[0]) > 1.5: w.t = e[0]
+	if e[1] and not w.boss1: w.boss1 = true; rendu.tout_salir()
+	if w.noter_vaincus(e[3]): rendu.tout_salir()
 	var anc := {}; for m in betes: anc[m.id] = m
 	betes.clear()
-	for a in d[8][2]:   # [id, sorte, position, vie, vie max, état, orientation]
-		if not (a is Array and a.size() == 7 and Donnees.MOBS.has(a[1])): continue
+	for a in Betes.desserrer(e[2]):
 		var m: Betes.Bete = anc.get(a[0]); if not m: m = Betes.nouvelle(a[1], a[2]); m.id = a[0]
 		if a[3] < m.hp: m.flash = .22
 		m.but = a[2]; m.hp = a[3]; m.maxi = maxi(1, a[4]); m.s = a[5]; m.a = a[6]; betes.append(m)
@@ -1234,7 +1291,7 @@ func _synchro(dt: float) -> void:
 	if not reseau.hote(): for m in w.animaux: m.p = m.but if m.p.distance_to(m.but) > 6 else m.p.lerp(m.but, minf(1, dt * 7))
 	if not reseau.hote(): for m in betes: m.p = m.but if m.p.distance_to(m.but) > 6 else m.p.lerp(m.but, minf(1, dt * 11))
 	_envoi -= dt; if _envoi > 0: return
-	_envoi = .07; var e := [P.nom, P.c, moi.p, moi.a, moi.nb, moi.epee, moi.ko > 0, moi.touche, null, moi.forme, 1 if moi.roule > 0 else 2 if moi.fonce > 0 else 0, moi.equip]; if reseau.hote(): e[8] = [w.t, w.boss1, betes.map(func(m): return [m.id, m.k, m.p, m.hp, m.maxi, m.s, m.a]), w.vaincus.keys()]
+	_envoi = .07; var e := ["" if serveur else P.nom, P.c, moi.p, moi.a, moi.nb, moi.epee, moi.ko > 0, moi.touche, null, moi.forme, 1 if moi.roule > 0 else 2 if moi.fonce > 0 else 0, moi.equip]; if reseau.hote(): e[8] = [w.t, w.boss1, Betes.serrer(betes), w.vaincus.keys()]
 	reseau.etat(e)
 
 func objectif_atteint(q: int) -> bool:
@@ -1274,7 +1331,15 @@ func objectif_atteint(q: int) -> bool:
 	return false
 
 # ---------- boucle ----------
+## Hôte ou serveur : fait vivre les monstres et les animaux
+func _animer(dt: float) -> void:
+	_spawn -= dt; if _spawn < 0: _spawn = 1.6; Betes.apparaitre(w, betes, joueurs()); for m in Animaux.apparaitre(w, joueurs()): _fiche(m)
+	if _spawn == 1.6: _petrifier(); _semer(1.6)
+	betes.append_array(Betes.simuler(w, betes, joueurs(), dt, _discrets())); _paitre(dt)
+	if _spawn == 1.6 and w.isba_levee() and not betes.any(func(m): return m.k in ["hutte", "yaga"]): poser(w.isba, 0, "isba"); rendu.reagir(w.isba, "rebond")   # le combat est fini, la maison se rassoit
 func _process(dt: float) -> void:
+	if serveur: serveur.vivre(dt); return
+	if _reprise > 0: _reprise -= dt; if _reprise <= 0: _aller_chez(_chez)
 	if actif: _surveiller(dt)
 	dt = minf(dt, .06); _t += dt; w.t += dt * w.vitesse(); _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.equip = tenue(); _sort -= dt
 	if _barre >= 0 and _barre_dx.length() < 24 and Time.get_ticks_msec() - _barre_h > 420: changer_case(ui.outils.find(_barre_t))
@@ -1287,11 +1352,7 @@ func _process(dt: float) -> void:
 		moi.ko -= dt; moi.marche = false; if moi.ko <= 0: moi.ko = 0.0; moi.pv = 10; moi.inv = 2.0; moi.p = chez_moi()
 	elif actif: _marcher(dt)
 	if reseau.en_ligne() and actif: _synchro(dt)
-	if reseau.hote() and actif:
-		_spawn -= dt; if _spawn < 0: _spawn = 1.6; Betes.apparaitre(w, betes, joueurs()); for m in Animaux.apparaitre(w, joueurs()): _fiche(m)
-		if _spawn == 1.6: _petrifier(); _semer(1.6)
-		betes.append_array(Betes.simuler(w, betes, joueurs(), dt, _discrets())); _paitre(dt)
-		if _spawn == 1.6 and w.isba_levee() and not betes.any(func(m): return m.k in ["hutte", "yaga"]): poser(w.isba, 0, "isba"); rendu.reagir(w.isba, "rebond")   # le combat est fini, la maison se rassoit
+	if reseau.hote() and actif: _animer(dt)
 	for m in w.animaux: m.saut = maxf(0, m.saut - dt)
 	_cri -= dt
 	if actif and _cri < 0:   # de temps en temps, un animal proche donne de la voix
