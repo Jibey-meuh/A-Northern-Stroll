@@ -60,6 +60,8 @@ func preparer(j: Node) -> void:
 	b_agir = _touche(hud, Vector2(90, 90), j.agir); b_agir.rond = true; b_agir.fond = ROSE
 	for i in Donnees.BARRE.size(): var b := _touche(barre, Vector2(60, 68), j.toucher_case.bind(i)); b.name = "case_%d" % i; outils.append(b)
 	_noir.color = Color("1b1430"); _noir.set_anchors_preset(Control.PRESET_FULL_RECT); _noir.mouse_filter = Control.MOUSE_FILTER_IGNORE; _noir.modulate.a = 0; calque.add_child(_noir)
+	b_tourne.size = Vector2(52, 52); b_tourne.visible = false; b_tourne.focus_mode = Control.FOCUS_NONE; for k in ["normal", "hover", "pressed"]: b_tourne.add_theme_stylebox_override(k, _boite(Color("5f6368e6"), 26))
+	b_tourne.draw.connect(_dessiner_tourne); b_tourne.pressed.connect(func(): b_tourne.visible = false; jeu.son.jouer("clic"); _couche = _vers if _vers != DisplayServer.SCREEN_PORTRAIT else _couche; jeu.tourner_vers(_vers)); add_child(b_tourne)
 	_accueil(); get_viewport().size_changed.connect(placer); placer()
 
 func placer() -> void:
@@ -75,11 +77,26 @@ func placer() -> void:
 	barre.position.y = marge.end.y - 78; b_agir.position = Vector2(d - 94, marge.end.y - 188); b_manger.position = Vector2(d - 166, marge.end.y - 156); var x0 := marge.get_center().x - (outils.size() * 66 - 6) / 2.0; for i in outils.size(): outils[i].position = Vector2(x0 + i * 66, 0)
 	var haut := v.y > 500   # debout : au-dessus du gros bouton ; couché : à gauche, car la carte et l'heure occupent le haut
 	b_esquive.position = Vector2(d - 140, marge.end.y - 232) if haut else Vector2(d - 232, marge.end.y - 156); b_pouvoir.position = Vector2(d - 64, marge.end.y - 260) if haut else Vector2(d - 298, marge.end.y - 156)
+	b_tourne.position = Vector2(minf(marge.get_center().x - 26, d - (230 if v.y > 500 else 358)), marge.end.y - 142)
 	_adapter()
+## Petite icône grise, comme celle d'Android (que le plein écran peut cacher) : le téléphone est tourné mais pas l'image. a = accéléromètre, dans le sens de l'image. Elle attend un peu, pour laisser la rotation automatique agir, et s'en va seule
+var b_tourne := Button.new(); var _vers := -1; var _penche := 0.0; var _couche := DisplayServer.SCREEN_LANDSCAPE
+func pencher(a: Vector3, dt: float) -> void:
+	var v := get_viewport().get_visible_rect().size; var vers := -1
+	if absf(a.x) > 7 and absf(a.y) < 4: vers = DisplayServer.SCREEN_PORTRAIT if v.x > v.y else DisplayServer.SCREEN_LANDSCAPE if a.x > 0 else DisplayServer.SCREEN_REVERSE_LANDSCAPE
+	elif v.x > v.y and a.y < -7 and absf(a.x) < 4: vers = DisplayServer.SCREEN_REVERSE_LANDSCAPE if _couche == DisplayServer.SCREEN_LANDSCAPE else DisplayServer.SCREEN_LANDSCAPE
+	if vers != _vers: _vers = vers; _penche = 0.0; b_tourne.visible = false
+	elif vers >= 0: var avant := _penche; _penche += dt; if avant < 1.2 and _penche >= 1.2: b_tourne.visible = true
+	if _penche > 8: b_tourne.visible = false
+func _dessiner_tourne() -> void:   # un téléphone penché entre deux flèches
+	var c := b_tourne.size / 2; var k := Transform2D(PI / 4, c); var P := PackedVector2Array(); for p in [[-5, -9], [5, -9], [5, 9], [-5, 9], [-5, -9]]: P.append(k * Vector2(p[0], p[1]))
+	b_tourne.draw_polyline(P, Color.WHITE, 2.4, true)
+	for i in 2: var a := PI * i; b_tourne.draw_arc(c, 16, a - .15, a + 1.25, 14, Color.WHITE, 2.4, true); var q := c + Vector2.from_angle(a - .15) * 16; var d := Vector2.from_angle(a - .15 - PI / 2); b_tourne.draw_colored_polygon(PackedVector2Array([q + d * 6, q + d.orthogonal() * 4.5, q - d.orthogonal() * 4.5]), Color.WHITE)
 ## Retourner le téléphone d'un paysage à l'autre change l'encoche de côté sans changer la taille de l'image : on vérifie chaque seconde
 func _process(dt: float) -> void:
 	if not jeu or not OS.has_feature("mobile"): return
 	_zone_t += dt; if _zone_t > 1: _zone_t = 0.0; if DisplayServer.get_display_safe_area() != _zone: placer()
+	pencher(Input.get_accelerometer(), dt)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): decaler(DisplayServer.virtual_keyboard_get_height() * get_viewport().get_visible_rect().size.y / maxf(1, DisplayServer.window_get_size().y))
 ## Remonte les menus quand le clavier du téléphone (hauteur h) cacherait le champ où l'on écrit
 func decaler(h: float) -> void:
@@ -189,6 +206,12 @@ func _bouton(p: Control, s: String, a: Callable, clair := false) -> Button:
 	var b := Button.new(); b.text = s; b.custom_minimum_size.y = 48; b.pressed.connect(func(): jeu.son.jouer("clic"); a.call()); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(b)
 	if clair: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color("4fc3b0")))
 	return b
+## Réglage de zoom : [−] nom [+], comme les volumes ; la caméra bouge tout de suite derrière le menu
+func _zoom(p: Control) -> void:
+	var h := HBoxContainer.new(); h.name = "zoom"; h.add_theme_constant_override("separation", 8); p.add_child(h); var l := Label.new(); var B := []
+	var ecrire := func(): l.text = Donnees.ZOOMS[jeu.P.zoom][0]; B[0].disabled = jeu.P.zoom == 0; B[1].disabled = jeu.P.zoom == Donnees.ZOOMS.size() - 1
+	for s in [["-", -1], ["+", 1]]: var b := _bouton(h, s[0], func(): jeu.changer_zoom(s[1]); ecrire.call(), true); b.custom_minimum_size.x = 56; b.add_theme_font_size_override("font_size", 22); B.append(b); if B.size() == 1: h.add_child(l)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ecrire.call()
 ## Réglage de volume : [−] nom [+]. Le menu n'est pas reconstruit, pour garder sa place dans la page
 func _volume(p: Control, s: String, cle: String, bs: Button) -> void:
 	var h := HBoxContainer.new(); h.name = "vol_" + cle; h.add_theme_constant_override("separation", 8); p.add_child(h); var l := Label.new()
@@ -254,7 +277,7 @@ func _reglages(v: Control) -> void:
 	var P: Dictionary = jeu.P; var code := Codes.ecrire(jeu.w.graine); _texte(v, tr("Code de ce monde : %s") % code, 14)
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
 	if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
-	var o := _grille(v, 290, 9); _bouton(o, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(o, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(o, "Ambiance : %d %%", "ambiance", bs); _volume(o, "Bruitages : %d %%", "bruits", bs); _bouton(o, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(o, LANGUE, jeu.changer_langue, true); _bouton(o, ECRANS[clampi(P.ecran, 0, 2)], jeu.changer_ecran, true).name = "ecran"
+	var o := _grille(v, 290, 9); _bouton(o, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(o, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(o, "Ambiance : %d %%", "ambiance", bs); _volume(o, "Bruitages : %d %%", "bruits", bs); _zoom(o); _bouton(o, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(o, LANGUE, jeu.changer_langue, true); _bouton(o, ECRANS[clampi(P.ecran, 0, 2)], jeu.changer_ecran, true).name = "ecran"
 	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not hote
 	for b in o.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
