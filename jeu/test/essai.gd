@@ -79,7 +79,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await champignons(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await champignons(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 func textes_villages() -> Array:
 	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
 	for D in Donnees.ETALS.values(): for x in D.get("dit", []): L.append(x[1])
@@ -96,7 +96,7 @@ func villages() -> void:
 	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
 	for g in range(g0, g0 + 3):
 		var m := Monde.new(g * 7919 + 1); var bio := m.villages.map(func(v): return v.biome); var faux := []
-		for v in m.villages:
+		for v in m.villages.filter(func(x): return not x.ville()):
 			var c: Vector2i = v.c; var P := a_pied(m, c + Vector2i(0, 2), 30); var bout: Vector2 = m.ruelles[m.villages.find(v)][-1]
 			if not P.has(c + v.porte * 14): faux.append([v.nom, "entrée fermée"])
 			if not range(-1, 2).any(func(x): return range(-1, 2).any(func(y): return P.has(Vector2i(bout.round()) + Vector2i(x, y)))): faux.append([v.nom, "grand chemin"])
@@ -112,12 +112,12 @@ func villages() -> void:
 			var b := a_pied(m, c + v.porte * 15, 24); for q in b.keys(): if m.solide(Monde.centre(q), true): b.erase(q)
 			var bete: Vector2 = Monde.centre(c + v.porte * 15); for i in 200: bete = m.bouger(bete, -Vector2(v.porte) * .1, .25, true)[0]
 			if m.village(bete) >= 0 and maxf(absf(bete.x - c.x), absf(bete.y - c.y)) < 11: faux.append([v.nom, "un monstre entre"])
-		ok("graine %d : villages %s, %s %s" % [m.graine, bio, m.villages.map(func(v): return [v.nom, v.maisons]), faux], bio == [0, 0, 1, 2, 3] and faux.is_empty())
+		ok("graine %d : villages %s, %s %s" % [m.graine, bio, m.villages.map(func(v): return [v.nom, v.maisons]), faux], bio.slice(0, 5) == [0, 0, 1, 2, 3] and faux.is_empty())
 	# sauvegarde, ancien monde avec une ferme à l'endroit prévu
 	J.w = Monde.new(4242); var V := J.w.villages[0]; var h := J.w.exporter(); var r := Monde.importer(bytes_to_var(var_to_bytes(h))); ok("villages relus au même endroit", r.villages.map(func(v): return v.c) == J.w.villages.map(func(v): return v.c) and r.brut(V.c) == "feu" and not h.modifs)
 	var vieux := h.duplicate(true); vieux.erase("hameaux"); vieux.modifs = {V.c + Vector2i(3, 3): [0, "lit", 0.0], J.w.villages[1].c + Vector2i(1, 5): [0, "souche", 0.0]}; r = Monde.importer(vieux)
-	ok("ancien monde : la ferme reste, le village va ailleurs", r.villages.size() == 5 and r.brut(V.c + Vector2i(3, 3)) == "lit" and r.villages.all(func(v): return Vector2(v.c - V.c).length() > 34) and r.brut(V.c) != "feu"); ok("souche effacée", r.modifs.size() == 1 and r.villages[1].c == J.w.villages[1].c)
-	h.hameaux = [Vector2i(3, 3), "x"]; ok("liste abîmée refusée", Monde.importer(h).villages.size() == 5)
+	ok("ancien monde : la ferme reste, le village va ailleurs", r.villages.size() == 9 and r.brut(V.c + Vector2i(3, 3)) == "lit" and r.villages.all(func(v): return Vector2(v.c - V.c).length() > 34) and r.brut(V.c) != "feu"); ok("souche effacée", r.modifs.size() == 1 and r.villages[1].c == J.w.villages[1].c)
+	h.hameaux = [Vector2i(3, 3), "x"]; ok("liste abîmée refusée", Monde.importer(h).villages.size() == 9)
 	# y vivre
 	J.P.n = {}; J._ouvrir(); J._spawn = 999; V = J.w.villages[1]; var ce := Monde.centre(V.c); J.moi.p = ce + Vector2(0, 2); J.ui.f_dire.visible = false; J._veille = 0; await att(.3)
 	ok("accueil au village", J.gens.size() == V.gens.size() and J.ui.l_dire.text.contains(V.nom) and w().lieu(J.moi.p) == V.nom); outil("mur"); J.P.inv = {"bois": 99, "pierre": 99}; J.batir_en(J.moi.p + Vector2(0, 1)); outil("marteau"); J.construire(V.c + Vector2i(-3, 4)); ok("on n'y construit ni ne démonte rien", J.P.inv.bois == 99 and w().modifs.is_empty())
@@ -132,6 +132,61 @@ func villages() -> void:
 	J.moi.p = ce; for i in 400: Betes.apparaitre(w(), J.betes, [J.moi.p] as Array[Vector2])
 	ok("rien n'apparaît dedans", J.betes.all(func(m): return w().village(m.p) < 0))
 	J.betes.clear(); J.w = t0; J._ouvrir(); J.P.inv = inv; J.P.n = n0; J._spawn = 0; J.moi.inv = 0.0; J.moi.pv = 10; J.moi.p = w().depart; J.gens = []; J.ui.panneau.visible = false; J.ui.rafraichir(); await process_frame
+func villes() -> void:
+	if not J.actif: J.entrer("Essai")
+	var t0 := w(); var inv: Dictionary = J.P.inv.duplicate(); var n0: Dictionary = J.P.n.duplicate(true); var eq0 := [J.P.epee, J.P.equip.duplicate(), J.P.vetements.duplicate(), J.P.habit, J.P.bonnet]; J.ui.panneau.visible = false; J.betes.clear(); J.moi.ko = 0.0; J.moi.forme = ""; J.moi.inv = 999.0
+	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0; var H := Monde.DESSUS
+	for g in range(g0, g0 + 3):
+		var d := Time.get_ticks_usec(); var m := Monde.new(g * 7919 + 1); d = Time.get_ticks_usec() - d; var V := m.villages.filter(func(v): return v.ville()); var faux := []
+		for v in V:
+			var c: Vector2i = v.c; var D: int = v.demi; var P := a_pied(m, c + Vector2i(0, 1), 72); var bout: Vector2 = m.ruelles[m.villages.find(v)][-1]
+			if not P.has(c + v.porte * (D + 2)): faux.append([v.nom, "entrée fermée"])
+			if not range(-1, 2).any(func(x): return range(-1, 2).any(func(y): return P.has(Vector2i(bout.round()) + Vector2i(x, y)))): faux.append([v.nom, "grand chemin"])
+			if m.cachettes.any(func(q): return Vector2(q - c).length() < D + 4): faux.append([v.nom, "coffre moussu"])
+			for y in range(-D, D + 1): for x in range(-D, D + 1):
+				var q := c + Vector2i(x, y); var o := m.brut(q); if m.sol(q) in [1, 7] and absi(x) + absi(y) < 2 * D - 2: faux.append([v.nom, "eau", x, y])
+				if (o in ["lit", "malle", "magie", "cuisine", "comptoir", "forge", "armurerie", "metier", "fontaine", "tableau"] or o.begins_with("etal")) and not Monde.COTES.any(func(k): return P.has(q + k)): faux.append([v.nom, o, x, y])
+			for a in v.gens: if a[0] != "citadin" and not m.libre(a[1], .25): faux.append([v.nom, a[0], "coincé"])
+			for n in Villages.TOURS:
+				var T := Villages.tour(v, n); var s := 0.0; while s < T[-1][1]: var p := Villages.promener(T, s); s += .2; if not m.libre(p[0], .2): faux.append([v.nom, "passant", n, p[0] - Monde.centre(c)]); break
+			# la tour se monte à pied jusqu'au dernier étage
+			var p: Vector2 = Monde.centre(c + Vector2i(10, -6)); for z in [Vector2(0, -2.2), Vector2(-1.6, 0), Vector2(0, 2.2), Vector2(-1.5, 0), Vector2(0, -2.6)]: for i in 60: p = m.suivre_niveau(m.bouger(p, z / 60, .25)[0])
+			if Monde.niveau(p) != 2: faux.append([v.nom, "tour", Monde.niveau(p), Monde.au_sol(p) - Monde.centre(c)])
+			var bete: Vector2 = Monde.centre(c + v.porte * (D + 3)); for i in 200: bete = m.bouger(bete, -Vector2(v.porte) * .1, .25, true)[0]
+			if maxf(absf(bete.x - c.x), absf(bete.y - c.y)) < D - 1: faux.append([v.nom, "un monstre entre"])
+		ok("graine %d (%d ms) : villes %s %s" % [m.graine, d / 1000, V.map(func(v): return [v.nom, v.maisons, Vector2i(Vector2(v.c - Monde.case_de(m.depart)).round())]), faux.slice(0, 6)], V.map(func(v): return v.biome) in [[0, 1, 2, 3], [0, 1, 3]] and faux.is_empty())
+	# monde de la 0.25 : rien ne bouge, la ville évite ce qui est bâti
+	J.w = Monde.new(4242); var V := J.w.villages[5]; var h := J.w.exporter(); var r := Monde.importer(bytes_to_var(var_to_bytes(h))); ok("villes relues au même endroit", r._lieux(true) == J.w._lieux(true) and r.brut(V.c) == "fontaine" and not h.modifs)
+	var vieux := h.duplicate(true); vieux.erase("cites"); vieux.modifs = {V.c + Vector2i(3, 9): [0, "lit", 0.0]}; r = Monde.importer(vieux); ok("ancien monde : villages, coffres et ferme en place, la ville va ailleurs", r._lieux(false) == J.w._lieux(false) and r.cachettes == J.w.cachettes and r.brut(V.c + Vector2i(3, 9)) == "lit" and r._lieux(true).size() == 4 and r._lieux(true).all(func(c): return Vector2(c - V.c).length() > 30))
+	h.cites = [Vector2i(3, 3), 7]; ok("liste abîmée refusée", Monde.importer(h).villages.size() == 9)
+	# y vivre
+	J.P.n = {}; J._ouvrir(); J._spawn = 999; V = w().villages[5]; var ce := Monde.centre(V.c); w().t = 60; J.moi.p = ce + Vector2(0, 2.2); J.ui.f_dire.visible = false; J._veille = 0; await att(.4)
+	ok("accueil en ville (%d personnes)" % J.gens.size(), J.gens.size() == V.gens.size() and J.ui.l_dire.text.contains(V.nom))
+	var cit: Dictionary = J.gens.filter(func(g): return g.role == "citadin")[2]; var q0: Vector2 = cit.p; await att(1.0); ok("les passants marchent", cit.p.distance_to(q0) > .6 or not cit.marche); J.moi.p = cit.p + Vector2(.6, 0); await att(.1); q0 = cit.p; await att(.6); ok("ils s'arrêtent pour qui vient à eux", cit.p == q0); J.moi.p = ce + Vector2(0, 2.2); await att(3); ok("puis rattrapent leur retard", absf(cit.s - w().t / w().vitesse() - cit.tour * 17) < .3)
+	w().t = Donnees.NUIT + 5; J.moi.p = ce + Vector2(0, 9); J.rendu.charger(w()); J._hameaux.clear(); J._veille = 0; await att(.3); ok("la nuit, trois passants dehors", J.gens.filter(func(g): return g.role == "citadin").size() == Jeu.COUCHE_TARD); w().t = 60; J._hameaux.clear(); J._veille = 0; await att(.2)
+	J.P.vetements = {}; outil("epee"); for k in ["armes", "armures", "tailleur", "epicier", "aubergiste", "mage"]:
+		var m: Dictionary = J.gens.filter(func(g): return g.role == k)[0]; J.ui.panneau.visible = false; J._recharge = 0; J.moi.p = m.p + (Vector2(0, 2.1) if k == "aubergiste" else Vector2(0, 1.1)); J.moi.a = PI; if k == "aubergiste": J._utiliser(V.c + Vector2i(-10, -9))
+		else: await frapper(1)
+		var n := 0; while bouton("suite") and n < 9: n += 1; bouton("suite").pressed.emit(); await process_frame
+		ok("%s : dialogue, puis %d articles" % [k, J.offres(k, 5).size()], n >= 2 and J.ui.panneau.visible and J.offres(k, 5).size() >= (1 if k == "mage" else 3)); J.ui.panneau.visible = false
+	J.P.epee = 0; J.P.equip = {}; J.P.vetements = {}; var of: Array = J.offres("armes", 5); ok("un seul article à moitié prix", of.filter(func(o): return o.has("promo")).size() == 1)
+	var e: Dictionary = of.filter(func(o): return o.r.f == "epee")[0]; J.P.inv = {}; J.troquer(e, "armes", 5); ok("pas à crédit", J.P.epee == 0); J.P.inv = e.cost.duplicate(); J.troquer(e, "armes", 5); ok("épée achetée", J.P.epee == 1 and J.P.inv.values().all(func(n): return n == 0) and J.offres("armes", 5).any(func(o): return o.r.f == "epee" and o.r.niv == 2))
+	e = J.offres("armures", 5)[0]; J.P.inv = e.cost.duplicate(); J.troquer(e, "armures", 5); ok("armure achetée", J.P.equip.get(e.r.f) == 1)
+	e = J.offres("tailleur", 5)[0]; J.P.inv = e.cost.duplicate(); J.troquer(e, "tailleur", 5); ok("vêtement acheté et porté", J.P.vetements.has(e.habit) and J.P[e.genre] == e.habit and J.offres("tailleur", 5).all(func(o): return o.habit != e.habit))
+	J.moi.pv = 3; e = J.offres("aubergiste", 5)[0]; J.P.inv = e.cost.duplicate(); J.troquer(e, "aubergiste", 5); ok("repas à l'auberge", J.moi.pv > 3 and J.P.plat == e.donne[0] and J.objectif_atteint(32) and not J.P.inv.get(e.donne[0], 0)); J.P.plat = ""
+	for k in Donnees.HABITS.keys() + Donnees.BONNETS.keys(): J.P.vetements[k] = 0
+	J.ui.ouvrir_troc("tailleur", 5); ok("plus rien à vendre", J.offres("tailleur", 5).is_empty())
+	J.ui.panneau.visible = false; J.moi.p = ce; for i in 400: Betes.apparaitre(w(), J.betes, [J.moi.p] as Array[Vector2])
+	ok("rien n'apparaît dedans", J.betes.all(func(m): return w().village(m.p) < 0))
+	J.betes.clear(); J.w = t0; J._ouvrir(); J.P.inv = inv; J.P.n = n0; J.P.epee = eq0[0]; J.P.equip = eq0[1]; J.P.vetements = eq0[2]; J.P.habit = eq0[3]; J.P.bonnet = eq0[4]; J._spawn = 0; J.moi.inv = 0.0; J.moi.pv = 10; J.moi.p = w().depart; J.gens = []; J.ui.panneau.visible = false; J.ui.rafraichir(); await process_frame
+func photos_villes() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 24, "pierre": 14, "navet": 5, "petale": 6, "etoile": 3}; J.P.epee = 1; Ciel.forcee = 0; Evenements.force = ""; J.changer_langue(); J.ui._msg = 0; J.ui.f_dire.visible = false; var A := OS.get_cmdline_user_args()
+	for i in range(5, 9): if A.size() < 2 or str(i) in A: var V := w().villages[i]; w().t = 60 if i != 6 else 250; J._ici = i; J.moi.p = Monde.centre(V.c) + Vector2(1.5, 2.6); J.moi.a = .8; await photo("y_%d" % i); J.rendu.zoom = 2.2; await photo("y_%d_loin" % i); J.rendu.zoom = 1.0
+	if A.size() > 1 and not "detail" in A: return
+	var V := w().villages[5]; var ce := Monde.centre(V.c); w().t = 60; J._ici = 5; J.moi.p = ce + Vector2(V.porte) * 23; await photo("y_entree"); J.moi.p = ce + Vector2(-8, -7.6); await photo("y_auberge"); J.moi.p = ce + Vector2(9, -7); await photo("y_tour"); J.moi.p = ce + Vector2(-9, 8); await photo("y_artisans")
+	J.moi.p = ce + Vector2(1.5, 3); J.moi.a = PI; J.rendu.horizon = true; await photo("y_horizon"); J.rendu.horizon = false
+	for k in ["armes", "tailleur", "aubergiste", "mage"]: J.ui.ouvrir_troc(k, 5); await photo("y_m_" + k)
+	J.ui.panneau.visible = false; J.ui.ouvrir_carte(); await photo("y_carte")
 func photos_villages() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 24, "pierre": 14, "navet": 5}; Ciel.forcee = 0; Evenements.force = ""; J.changer_langue(); J._ici = 0; J.ui._msg = 0; J.ui.f_dire.visible = false
 	for i in w().villages.size():
@@ -1242,7 +1297,7 @@ func icone() -> void:
 ## Une seule scène : mesures prairie (ou maison, animaux, recolte, foret, marais, monts, horizon, donjon, boss, marche)
 func mesures() -> void:
 	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
-	var lieux := {"village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
+	var vi: Villages.Village = w().villages[5]; var lieux := {"ville": Monde.centre(vi.c) + Vector2(1.5, 2.5), "village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
 	var A := OS.get_cmdline_user_args(); if "zoom" in A: J.P.zoom = 4; J._reglages()
 	for n in lieux:
 		if lieux.keys().any(func(l): return l in A) and not n in A: continue
@@ -1330,6 +1385,8 @@ func histoire() -> void:
 				J.ui.panneau.visible = false
 			31:
 				var cm := w().cachettes[0]; J.moi.p = Monde.centre(cm) + Vector2(0, 1.2); J._utiliser(cm)
+			32:
+				var o: Dictionary = J.offres("aubergiste", 5)[0]; J.P.inv.merge(o.cost, true); J.troquer(o, "aubergiste", 5)
 		match garde:
 			12: await fouille.call(0, 4, "")
 			14:

@@ -103,7 +103,7 @@ func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() pl
 	for e in entrees: _imposes[e] = [0, "entree"]
 	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
 	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
-	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, [])); _cacher()
+	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, [])); _cacher(); Villages.fonder_villes(self, Villages.choisir_villes(self, []))
 ## Coffres moussus : chacun au milieu d'une toute petite clairière, à l'écart d'un chemin. Ils dépendent des villages, donc de « hameaux »
 func _cacher() -> void:
 	for b in 4: for i in Donnees.CACHETTES:
@@ -516,7 +516,7 @@ func lieu(p: Vector2) -> String: var i := village(p); return villages[i].nom if 
 
 ## Numéro du village qui contient ce point, à marge cases près, ou -1
 func village(p: Vector2, marge := .5) -> int:
-	p = au_sol(p); for i in villages.size(): var q := p - centre(villages[i].c); if maxf(absf(q.x), absf(q.y)) < Villages.DEMI + marge: return i
+	p = au_sol(p); for i in villages.size(): var q := p - centre(villages[i].c); if maxf(absf(q.x), absf(q.y)) < villages[i].demi + marge: return i
 	return -1
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
@@ -556,7 +556,8 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 4, "hameaux": villages.map(func(v): return v.c), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func _lieux(villes: bool) -> Array: return villages.filter(func(v): return v.ville() == villes).map(func(v): return v.c)
+func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
@@ -577,10 +578,14 @@ static func importer(s) -> Monde:
 			w.habite = true; for y in range(-1, 2): for x in range(-1, 2): w.secs[bloc_de(q) + Vector2i(x, y)] = true
 	var S = Villages.lire(w, s.get("hameaux"))
 	if S == null:   # monde d'avant les villages : ils s'installent loin de tout ce qui est bâti, et les souches de l'endroit disparaissent
-		var bati := w.modifs.keys().filter(func(c): var m: Array = w.modifs[c]; return c.x < SOCLE.x and (plancher(m[0]) or m[0] == 2 or (m[1] != "" and (Donnees.OBJ[m[1]].has("built") or Donnees.OBJ[m[1]].has("crop"))))).map(au_sol_c); S = Villages.choisir(w, bati)
-		for c in w.modifs.keys(): if S.any(func(v): return maxi(absi(c.x - v.x), absi(c.y - v.y)) <= Villages.DEMI): w.modifs.erase(c)
-	Villages.fonder(w, S); w._cacher(); w._blocs.clear(); w._amincir()
+		S = Villages.choisir(w, w._construit()); w._nettoyer(S, Villages.DEMI)
+	Villages.fonder(w, S); w._cacher(); S = Villages.lire(w, s.get("cites"), 4)
+	if S == null: S = Villages.choisir_villes(w, w._construit()); w._nettoyer(S, Villages.VILLE)   # monde d'avant les villes : pareil
+	Villages.fonder_villes(w, S); w._blocs.clear(); w._amincir()
 	return w
+## Cases au sol de tout ce que les joueurs ont bâti ou semé
+func _construit() -> Array: return modifs.keys().filter(func(c): var m: Array = modifs[c]; return c.x < SOCLE.x and (plancher(m[0]) or m[0] == 2 or (m[1] != "" and (Donnees.OBJ[m[1]].has("built") or Donnees.OBJ[m[1]].has("crop"))))).map(au_sol_c)
+func _nettoyer(S: Array[Vector2i], d: int) -> void: for c in modifs.keys(): if S.any(func(v): return maxi(absi(c.x - v.x), absi(c.y - v.y)) <= d): modifs.erase(c)
 ## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
 func noter_vaincus(L) -> bool:
 	var n := vaincus.size()

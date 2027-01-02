@@ -180,6 +180,13 @@ const OBJ := {
 	"seuil": {"mobSolid": 1},
 	"etal": {"solid": 1, "plein": 1, "tourne": 1},
 	"etal2": {"solid": 1, "plein": 1, "tourne": 1},
+	"etal_armes": {"solid": 1, "plein": 1, "tourne": 1},
+	"etal_armures": {"solid": 1, "plein": 1, "tourne": 1},
+	"etal_habits": {"solid": 1, "plein": 1, "tourne": 1},
+	"etal_epices": {"solid": 1, "plein": 1, "tourne": 1},
+	"comptoir": {"solid": 1, "plein": 1, "tourne": 1},
+	"rempart": {"solid": 1, "plein": 1, "tourne": 1},
+	"fontaine": {"solid": 1, "plein": 1},
 	"tableau": {"solid": 1, "built": "tableau", "tourne": 1},
 	"pont": {"regrow": ["", 900]},
 	"astre": {"solid": 1, "built": "astre"},
@@ -540,6 +547,7 @@ const QUETES := [
 	"Pose un tableau d’annonces et réponds à une annonce",
 	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange",
 	"Trouve un coffre moussu caché dans les bois, ou suis une carte au trésor",
+	"Trouve une ville (vois la carte) et mange à l’auberge",
 	"Prototype terminé. Ton village t’attend !",
 ]
 
@@ -569,7 +577,10 @@ const VILLAGES := [
 	{"noms": ["Olchovka", "Bereznica", "Zabolotje", "Lipovo"], "murs": [0, 5, 0], "toits": [1, 0], "sol": 3, "jardin": "canneberge", "arbre": "saule"},
 	{"noms": ["Snevik", "Frostby", "Ravndal", "Isheim"], "murs": [1, 3, 0], "toits": [1, 3], "sol": 2, "jardin": "plaquebiere", "arbre": "epicea"},
 ]
-## Étals des villages : quatre échanges par jour. etal = modèle, gens = couleur, habit et bonnet du vendeur, b = seulement dans les villages de ce biome
+## Villes : une par biome, dans le même style que ses villages (voir Villages.VILLE)
+const VILLES := [["Kermarec", "Roc’h Veur"], ["Hohenwald", "Nebelburg"], ["Starograd", "Jezerograd"], ["Hrimgard", "Solvhavn"]]
+## Étals des villages et boutiques des villes : quatre échanges par jour. etal = modèle, gens = couleur, habit et bonnet du vendeur, b = seulement dans les villages de ce biome
+## Boutiques : f = équipement vendu tout fait, au prix de l'établi (le niveau suivant ; un article par jour à moitié prix), habits = vêtements prêts à porter, mange = se mange sur place
 const ETALS := {
 	"vivres": {"n": "Vivres", "d": "Tout est frais d’aujourd’hui. Demain, il y aura autre chose.", "etal": "etal", "gens": [0, 5, 2], "trocs": [
 		{"donne": ["graine", 8], "cost": {"bois": 8}}, {"donne": ["oeuf", 2], "cost": {"graine": 6}}, {"donne": ["lait", 2], "cost": {"champignon": 3}}, {"donne": ["gibier", 1], "cost": {"navet": 3}}, {"donne": ["champignon", 3], "cost": {"petale": 4}}, {"donne": ["soupe", 1], "cost": {"bois": 15}},
@@ -578,15 +589,38 @@ const ETALS := {
 		"dit": [[0, "Tagazok !"], [1, "Ça veut dire bonjour ?"], [0, "Ça veut dire bonjour, bonne santé et beaucoup de bonheur. Le prix, c’est à part."]], "etal": "etal2", "gens": [0, 0, 0], "trocs": [
 		{"donne": ["pierre", 8], "cost": {"bois": 12}}, {"donne": ["bois", 10], "cost": {"pierre": 10}}, {"donne": ["laine", 2], "cost": {"bois": 14}}, {"donne": ["poudre", 2], "cost": {"pierre": 12}}, {"donne": ["potion", 1], "cost": {"champignon": 5}}, {"donne": ["retour", 1], "cost": {"bois": 15}},
 		{"donne": ["petale", 5], "cost": {"graine": 6}}, {"donne": ["aulne", 4], "cost": {"pierre": 14}, "b": 1}, {"donne": ["roseau", 5], "cost": {"bois": 10}, "b": 2}, {"donne": ["givre", 2], "cost": {"pierre": 16}, "b": 3}]},
+	"armes": {"n": "Marchand d’armes", "d": "Armes et outils, prêts à servir.", "etal": "etal_armes", "gens": [3, 4, 1], "f": ["epee", "hache", "pioche", "houe"], "trocs": [],
+		"dit": [[0, "Cette épée appartenait à un grand héros."], [1, "Il est mort ?"], [0, "Non, il a eu des enfants. Pour l’épée, c’est pareil."]]},
+	"armures": {"n": "Marchande d’armures", "d": "Plastrons, casques et bottes, à ta taille.", "etal": "etal_armures", "gens": [1, 5, 1], "f": ["plastron", "casque", "sabots"], "trocs": [],
+		"dit": [[0, "Aucun client ne s’est jamais plaint de mes armures."], [1, "Ils sont contents ?"], [0, "Ils ne sont pas revenus. Je reste optimiste."]]},
+	"tailleur": {"n": "Marchande de vêtements", "d": "Tout est déjà cousu. La vitrine change tous les jours.", "etal": "etal_habits", "gens": [5, 6, 14], "habits": 1, "trocs": [],
+		"dit": [[1, "C’est à la mode ?"], [0, "Pas encore. Vous aurez l’air ridicule pendant trois ans, puis vous aurez été visionnaire."]]},
+	"epicier": {"n": "Épicier", "d": "Tout pour la cuisine.", "etal": "etal_epices", "gens": [4, 5, 0],
+		"dit": [[1, "C’est frais ?"], [0, "Ce matin encore, ça courait."], [1, "C’est un champignon."], [0, "On s’y est mis à trois."]], "trocs": [
+		{"donne": ["oeuf", 3], "cost": {"graine": 7}}, {"donne": ["lait", 3], "cost": {"champignon": 4}}, {"donne": ["gibier", 2], "cost": {"navet": 5}}, {"donne": ["champignon", 5], "cost": {"bois": 12}}, {"donne": ["girolle", 4], "cost": {"pierre": 10}}, {"donne": ["cepe", 3], "cost": {"pierre": 10}}, {"donne": ["luisant", 3], "cost": {"petale": 6}}, {"donne": ["navet", 5], "cost": {"bois": 14}},
+		{"donne": ["myrtille", 6], "cost": {"navet": 3}, "b": 1}, {"donne": ["canneberge", 6], "cost": {"navet": 3}, "b": 2}, {"donne": ["plaquebiere", 6], "cost": {"navet": 3}, "b": 3}]},
+	"aubergiste": {"n": "Aubergiste", "d": "On mange sur place. L’effet du plat dure 5 minutes.", "etal": "comptoir", "gens": [0, 5, 2], "mange": 1,
+		"dit": [[1, "C’est quoi, le plat du jour ?"], [0, "Le même qu’hier."], [1, "Et il était bon ?"], [0, "Hier, oui."]], "trocs": [
+		{"donne": ["soupe", 1], "cost": {"bois": 8}}, {"donne": ["ragout", 1], "cost": {"navet": 2}}, {"donne": ["omelette", 1], "cost": {"graine": 5}}, {"donne": ["crepes", 1], "cost": {"petale": 3}}, {"donne": ["poelee", 1], "cost": {"pierre": 8}}, {"donne": ["brochette", 1], "cost": {"navet": 2}}, {"donne": ["veloute", 1], "cost": {"pierre": 9}}, {"donne": ["luisante", 1], "cost": {"champignon": 3}},
+		{"donne": ["tarte", 1], "cost": {"navet": 2}, "b": 1}, {"donne": ["kissel", 1], "cost": {"navet": 2}, "b": 2}, {"donne": ["creme", 1], "cost": {"navet": 2}, "b": 3}]},
+	"mage": {"n": "Mage", "d": "Bâtons, potions et vieilles cartes.", "etal": "magie", "gens": [2, 9, 14], "f": ["baton"],
+		"dit": [[1, "Vous êtes un vrai mage ?"], [0, "Trente ans d’études."], [1, "Et vous savez faire quoi ?"], [0, "Surtout, ne rien faire. C’est le plus dur."]], "trocs": [
+		{"donne": ["potion", 2], "cost": {"champignon": 6}}, {"donne": ["retour", 1], "cost": {"pierre": 12}}, {"donne": ["poudre", 3], "cost": {"petale": 5}}, {"donne": ["carte", 1], "cost": {"etoile": 3}}, {"donne": ["philtre", 1], "cost": {"poudre": 5}}]},
 }
 ## Gens des villages : couleur, habit, bonnet, et ce qu'ils disent à tour de rôle : une phrase, ou un dialogue [1 si c'est le joueur qui parle, texte]. Les gardes portent une armure
 const PAROLES := {
 	"garde": {"n": "Garde", "gens": [[1, 0, 1]], "dit": [
 		[[0, "Halte ! Qui va là ?"], [1, "Un aventurier."], [0, "Encore ? Les sept d’hier ont fouillé tous les tonneaux. On n’a même pas de tonneaux."]],
 		"Les monstres n’entrent pas ici. Repose-toi si tu veux.", "Si un monstre te poursuit, cours vers nous.", "Certains monstres volent au-dessus de la palissade. On les attend.",
-		[[0, "J’ai gagné un niveau ce matin."], [1, "Et ça change quoi ?"], [0, "Rien. Mais je le sens dans les genoux."]]]},
+		[[0, "J’ai gagné un niveau ce matin."], [1, "Et ça change quoi ?"], [0, "Rien. Mais je le sens dans les genoux."]],
+		[[0, "Minuit, et tout va bien !"], [1, "Il est dix heures du matin."], [0, "Bon. Mais tout va bien."]]]},
 	"habitant": {"n": "Habitant", "gens": [[2, 6, 1], [3, 4, 9], [5, 8, 5], [4, 5, 11]], "dit": [
 		"Des aventuriers ont combattu notre porte pendant une heure. Elle était ouverte.", "Les maisons sont ouvertes. Tu peux dormir dans un lit, si la nuit tombe.", "Le tableau d’annonces dit ce qui nous manque.", "Les étals changent tous les jours.", "Le sentier mène au grand chemin."]},
+	"citadin": {"n": "Passant", "gens": [[0, 4, 1], [1, 6, 6], [2, 7, 5], [3, 5, 11], [4, 8, 4], [5, 9, 9], [1, 1, 2], [3, 2, 2]], "dit": [
+		[[0, "Le maire a interdit les émeutes le mardi."], [1, "Et alors ?"], [0, "On les a mises le mercredi. Il y a beaucoup moins de monde."]],
+		"L’auberge est sur la place, sous le toit le plus large.", "La haute tour, c’est celle du mage. On peut y monter.", "Chez les artisans, tout le monde peut se servir de la forge.", "Au marché, un article par jour est à moitié prix."]},
+	"aventurier": {"n": "Aventurier perdu", "gens": [[4, 9, 1]], "dit": [
+		[[0, "On cherchait un donjon, on a trouvé une ville. Ça fait deux heures qu’on cherche le boss."], [1, "Et ?"], [0, "On soupçonne le boulanger."]]]},
 }
 const COUP_GARDE := 3   ## dégâts d'un garde
 ## Passants, un à la fois, une tranche sur deux environ. nuit = vient la nuit ; lieu = « eau » (l'étang du village) ou « donjon » (la première entrée), sinon près du tableau ou du village

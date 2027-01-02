@@ -7,7 +7,7 @@ const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrti
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
-const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "saule", "isba", "ronce", "menhir", "rocher", "paroi", "entree", "epicea", "bouleau", "pic", "ygg", "drakkar", "troll_pierre", "palissade", "porche"]
+const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "saule", "isba", "ronce", "menhir", "rocher", "paroi", "entree", "epicea", "bouleau", "pic", "ygg", "drakkar", "troll_pierre", "palissade", "porche", "rempart"]
 
 var zoom := 1.0; var _zoom := 1.0   ## recul de la caméra choisi dans les réglages, et sa valeur du moment
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
@@ -185,7 +185,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if d.has("regrow"): b.echeance = minf(b.echeance, w.date(c) + d.regrow[1])
 			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
-			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "coffret", "coffret_ouvert", "fissure", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
+			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "coffret", "coffret_ouvert", "fissure", "paroi", "palissade", "porche", "rempart", "fontaine", "comptoir", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if o == "porte" and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "mousse2": "tonte", "mousse3": "tonte", "mousse4": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
@@ -387,6 +387,10 @@ func _rouler(b: Node3D, reste: float, mil: float) -> void:
 func _joueur(j: Dictionary, dt: float) -> void:
 	var P = _persos.get(j.id)
 	if P and P.c != j.c: P.g.queue_free(); P = null
+	if P and j.has("fixe") and P.eq == j.equip:   # un marchand qui respire : une image sur trois suffit
+		if (_tour + j.n) % 3: P.vu = t; return
+		dt *= 3
+	if P and j.has("foulees") and P.has("poses"): P.vu = t; _marcheur(P, j, dt); return
 	if not P:
 		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var main := Node3D.new(); b.add_child(main)
 		P = {"g": g, "b": b, "c": j.c, "e": -1, "eq": -1, "jg": _maille("jambe", b, Vector3(-.12, .22, 0)), "jd": _maille("jambe", b, Vector3(.12, .22, 0)), "corps": _maille("corps", b, Vector3.ZERO, "#ffffff"), "tete": _maille("tete", b, Vector3(0, .68, 0)), "main": main, "lame": null, "pas": 0.0, "ph": randf() * 9, "f": "", "animal": null, "n": -9.0}; _persos[j.id] = P
@@ -397,6 +401,7 @@ func _joueur(j: Dictionary, dt: float) -> void:
 	if P.e != j.epee: P.e = j.epee; if P.lame: P.lame.queue_free()
 	if not is_instance_valid(P.lame) or P.lame.is_queued_for_deletion(): P.lame = _maille(Donnees.LAMES[clampi(j.epee, 0, Donnees.LAMES.size() - 1)], P.main)
 	if P.eq != j.get("equip", 0): P.eq = j.get("equip", 0); _habiller(P); if j.has("fixe"): _souder_corps(P, j)
+	if j.has("foulees"): _promeneur(P, j); _marcheur(P, j, dt); return
 	var s := sin(t * 13) if j.marche else 0.0; P.g.position = pos3(j.p, -.12 if j.forme == "grenouille" and w.sol(Monde.case_de(j.p)) == 1 else 0.0); P.g.rotation.y = lerp_angle(P.g.rotation.y, j.a, minf(1, dt * 16))
 	P.jg.rotation.x = s * .9; P.jd.rotation.x = -s * .9; P.b.position.y = absf(s) * .07; var r := 1 + sin(t * 2.4 + P.ph) * .015 - (absf(cos(t * 13)) - .5) * (.07 if j.marche else 0.0)
 	P.corps.scale = Vector3(2 - r, r, 2 - r); P.tete.position.y = .68 * r; P.tete.rotation = Vector3(0, 0 if j.marche else sin(t * .7 + P.ph) * .22, s * .07)   # respire et regarde autour de lui
@@ -418,6 +423,26 @@ func _souder_corps(P: Dictionary, j: Dictionary) -> void:
 		for x in L: st.append_from(x[0], 0, x[1])
 		_soudes[cle] = st.commit()
 	P.corps.mesh = _soudes[cle]; for n in [P.tete, P.jg, P.jd, P.main]: n.visible = false
+## Un passant des villes : ses foulées sont des maillages tout prêts, qu'on échange comme les images d'un dessin animé. Un seul appel de dessin par personne, même en marche
+static var _pas_prets := {}
+const FOULEES := 5
+func _promeneur(P: Dictionary, j: Dictionary) -> void:
+	var cle := [P.c, P.eq]
+	if P.get("foulee") != cle:
+		P.foulee = cle
+		if not _pas_prets.has(cle):
+			var M := mailles_habit(P.eq, Modeles.COULEURS[clampi(P.c, 0, 5)]); var L := []
+			for i in FOULEES:
+				var a := (i / float(FOULEES - 1) * 2 - 1) * .8; var st := SurfaceTool.new()
+				for x in [[M[0], Transform3D.IDENTITY], [M[1], Transform3D(Basis(Vector3.BACK, a * .07), Vector3(0, .68, 0))], [M[2], Transform3D(Basis(Vector3.RIGHT, a), Vector3(-.12, .22, 0))], [M[2], Transform3D(Basis(Vector3.RIGHT, -a), Vector3(.12, .22, 0))]]: st.append_from(x[0], 0, x[1])
+				L.append(st.commit())
+			_pas_prets[cle] = L
+		P.poses = _pas_prets[cle]; for n in [P.tete, P.jg, P.jd, P.main]: n.visible = false
+func _marcheur(P: Dictionary, j: Dictionary, dt: float) -> void:
+	if P.get("q") == j.p and (_tour + j.n) % 3: return
+	P.q = j.p; if _invisible(j.p): P.g.visible = false; return
+	var s := sin(t * 9 + P.ph) if j.marche else 0.0; P.corps.mesh = P.poses[roundi((s + 1) / 2 * (FOULEES - 1))]; P.b.position.y = absf(s) * .05
+	P.g.position = pos3(j.p); P.g.rotation.y = lerp_angle(P.g.rotation.y, j.a, minf(1, dt * 8)); P.g.visible = true; P.vu = t
 ## Vêtements et armure portés, d'après un seul nombre (voir Jeu.tenue). Tout est soudé au corps, à la tête et aux jambes : s'habiller n'ajoute aucun appel de dessin
 func _habiller(P: Dictionary) -> void:
 	var col: String = Modeles.COULEURS[clampi(P.c, 0, 5)]; var M := mailles_habit(P.eq, col); P.corps.mesh = M[0]; P.tete.mesh = M[1]; P.jg.mesh = M[2]; P.jd.mesh = M[2]

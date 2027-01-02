@@ -37,7 +37,7 @@ func _draw() -> void:
 		draw_circle(c + q, t + 1.5, Interface.PRUNE); draw_circle(c + q, t, col)
 	var monts := w.monts_ouverts()
 	for i in w.entrees.size() if monts else 10: repere.call(Monde.centre(w.entrees[i]), Color("c9b6ff"), 4)
-	for v in w.villages: if monts or v.biome < 3: repere.call(Monde.centre(v.c), Color("dcae78"), 4)
+	for v in w.villages: if monts or v.biome < 3: repere.call(Monde.centre(v.c), Color("f6efe6") if v.ville() else Color("dcae78"), 5 if v.ville() else 4)
 	for p in w.passages: repere.call(ou(Monde.centre(p)), Color(Donnees.TEINTES.passages[w.passages[p]].c[0]), 3)
 	repere.call(Monde.centre(w.autel), Interface.ROSE, 4); repere.call(w.depart, Interface.OR, 4, true)
 	if jeu.passant.has("p"): repere.call(jeu.passant.p, Color.WHITE, 4)
