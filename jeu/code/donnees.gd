@@ -122,6 +122,8 @@ const OBJ := {
 	"sortie": {"solid": 1},
 	"paroi": {"solid": 1},
 	"coffre": {"solid": 1},
+	"malle": {"solid": 1, "tourne": 1},
+	"malle_ouverte": {"solid": 1, "tourne": 1, "regrow": ["malle", 900]},
 	"coffre_ouvert": {"solid": 1, "regrow": ["coffre", 900]},
 	"fleur": {"hp": 1, "drop": [["petale", 1, 2]], "next": "tige"},
 	"tige": {"regrow": ["fleur", 240]},
@@ -133,6 +135,11 @@ const OBJ := {
 	"etoile": {"hp": 1, "drop": [["etoile", 1, 1]], "next": "", "regrow": ["", 150]},
 	"cepe": {"hp": 1, "drop": [["champignon", 1, 2]], "next": "", "regrow": ["", 220]},
 	"branche": {"hp": 1, "drop": [["bois", 1, 3]], "next": "", "regrow": ["", 220]},
+	"palissade": {"solid": 1, "plein": 1, "tourne": 1},
+	"porche": {"mobSolid": 1, "tourne": 1},
+	"seuil": {"mobSolid": 1},
+	"etal": {"solid": 1, "plein": 1, "tourne": 1},
+	"etal2": {"solid": 1, "plein": 1, "tourne": 1},
 	"tableau": {"solid": 1, "built": "tableau", "tourne": 1},
 	"pont": {"regrow": ["", 900]},
 	"astre": {"solid": 1, "built": "astre"},
@@ -390,6 +397,9 @@ const BIOMES := ["La Clairière celte", "La Forêt-Noire", "Le Marais slave", "L
 const DONJONS := ["Tumulus des korrigans", "Mine des kobolds", "Kourgane englouti", "Tertre des draugar"]
 const COFFRES := [[["poudre", 4, 6], ["graine", 4, 6], ["pierre", 5, 8]], [["poudre", 6, 9], ["corne", 2, 3], ["pierre", 8, 12]], [["poudre", 8, 12], ["plume", 2, 3], ["roseau", 5, 8], ["pierre", 8, 12]], [["poudre", 10, 14], ["givre", 4, 6], ["ramure", 1, 2], ["pierre", 10, 14]]]
 
+## Coffres des maisons de village : deux lignes au hasard, et parfois un éclat d'étoile. Un genre par biome
+const MALLES := [[["graine", 2, 5], ["navet", 1, 2], ["bois", 3, 6], ["petale", 1, 3], ["laine", 1, 1], ["oeuf", 1, 2]], [["myrtille", 2, 4], ["champignon", 1, 3], ["pierre", 3, 6], ["aulne", 1, 2], ["poudre", 1, 1]], [["canneberge", 2, 4], ["roseau", 2, 4], ["champignon", 1, 3], ["plume", 1, 1], ["poudre", 1, 2]], [["plaquebiere", 2, 4], ["givre", 1, 1], ["laine", 1, 2], ["pierre", 3, 6], ["poudre", 1, 2]]]
+
 ## Objectifs guidés : la condition de chacun est dans Jeu.objectif_atteint()
 const QUETES := [
 	"Coupe des arbres : 8 bois",
@@ -422,6 +432,7 @@ const QUETES := [
 	"Ouvre un coffre dans un tertre des monts… et bats son gardien",
 	"Réveille Nidhogg au pied d’Yggdrasil, et bats-le",
 	"Pose un tableau d’annonces et réponds à une annonce",
+	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange",
 	"Prototype terminé. Ton village t’attend !",
 ]
 
@@ -444,6 +455,33 @@ const TROCS := [
 	{"donne": ["aulne", 4], "cost": {"etoile": 2}, "b": 1}, {"donne": ["myrtille", 5], "cost": {"pierre": 8}, "b": 1}, {"donne": ["plume", 1], "cost": {"etoile": 2}, "b": 2}, {"donne": ["canneberge", 5], "cost": {"bois": 12}, "b": 2},
 	{"donne": ["givre", 2], "cost": {"etoile": 2}, "b": 3}, {"donne": ["ramure", 1], "cost": {"etoile": 3}, "b": 3},
 ]
+## Villages, un style par biome (voir villages.gd). noms = noms possibles, murs, toits et sol = numéros dans TEINTES, jardin et arbre = ce qui pousse sur les emplacements libres
+const VILLAGES := [
+	{"noms": ["Kerlann", "Penvern", "Trebrug", "Lannec"], "murs": [2, 6, 2, 4], "toits": [0], "sol": 0, "jardin": "fleur", "arbre": "arbre"},
+	{"noms": ["Moosgrund", "Tannrode", "Eulenhain", "Wolfsbach"], "murs": [2, 3, 0], "toits": [2, 2, 3], "sol": 2, "jardin": "myrtillier", "arbre": "sapin"},
+	{"noms": ["Olchovka", "Bereznica", "Zabolotje", "Lipovo"], "murs": [0, 5, 0], "toits": [1, 0], "sol": 3, "jardin": "canneberge", "arbre": "saule"},
+	{"noms": ["Snevik", "Frostby", "Ravndal", "Isheim"], "murs": [1, 3, 0], "toits": [1, 3], "sol": 2, "jardin": "plaquebiere", "arbre": "epicea"},
+]
+## Étals des villages : quatre échanges par jour. etal = modèle, gens = couleur, habit et bonnet du vendeur, b = seulement dans les villages de ce biome
+const ETALS := {
+	"vivres": {"n": "Vivres", "d": "Tout est frais d’aujourd’hui. Demain, il y aura autre chose.", "etal": "etal", "gens": [0, 5, 2], "trocs": [
+		{"donne": ["graine", 8], "cost": {"bois": 8}}, {"donne": ["oeuf", 2], "cost": {"graine": 6}}, {"donne": ["lait", 2], "cost": {"champignon": 3}}, {"donne": ["gibier", 1], "cost": {"navet": 3}}, {"donne": ["champignon", 3], "cost": {"petale": 4}}, {"donne": ["soupe", 1], "cost": {"bois": 15}},
+		{"donne": ["crepes", 1], "cost": {"petale": 6}}, {"donne": ["omelette", 1], "cost": {"pierre": 14}}, {"donne": ["navet", 3], "cost": {"bois": 9}, "b": 0}, {"donne": ["myrtille", 5], "cost": {"navet": 3}, "b": 1}, {"donne": ["canneberge", 5], "cost": {"navet": 3}, "b": 2}, {"donne": ["plaquebiere", 5], "cost": {"navet": 3}, "b": 3}]},
+	"bazar": {"n": "Nain", "d": "Garanti incassable. Si ça casse, c’est que ce n’était pas le mien.", "nain": 1,
+		"dit": [[0, "Tagazok !"], [1, "Ça veut dire bonjour ?"], [0, "Ça veut dire bonjour, bonne santé et beaucoup de bonheur. Le prix, c’est à part."]], "etal": "etal2", "gens": [0, 0, 0], "trocs": [
+		{"donne": ["pierre", 8], "cost": {"bois": 12}}, {"donne": ["bois", 10], "cost": {"pierre": 10}}, {"donne": ["laine", 2], "cost": {"bois": 14}}, {"donne": ["poudre", 2], "cost": {"pierre": 12}}, {"donne": ["potion", 1], "cost": {"champignon": 5}}, {"donne": ["retour", 1], "cost": {"bois": 15}},
+		{"donne": ["petale", 5], "cost": {"graine": 6}}, {"donne": ["aulne", 4], "cost": {"pierre": 14}, "b": 1}, {"donne": ["roseau", 5], "cost": {"bois": 10}, "b": 2}, {"donne": ["givre", 2], "cost": {"pierre": 16}, "b": 3}]},
+}
+## Gens des villages : couleur, habit, bonnet, et ce qu'ils disent à tour de rôle : une phrase, ou un dialogue [1 si c'est le joueur qui parle, texte]. Les gardes portent une armure
+const PAROLES := {
+	"garde": {"n": "Garde", "gens": [[1, 0, 1]], "dit": [
+		[[0, "Halte ! Qui va là ?"], [1, "Un aventurier."], [0, "Encore ? Les sept d’hier ont fouillé tous les tonneaux. On n’a même pas de tonneaux."]],
+		"Les monstres n’entrent pas ici. Repose-toi si tu veux.", "Si un monstre te poursuit, cours vers nous.", "Certains monstres volent au-dessus de la palissade. On les attend.",
+		[[0, "J’ai gagné un niveau ce matin."], [1, "Et ça change quoi ?"], [0, "Rien. Mais je le sens dans les genoux."]]]},
+	"habitant": {"n": "Habitant", "gens": [[2, 6, 1], [3, 4, 9], [5, 8, 5], [4, 5, 11]], "dit": [
+		"Des aventuriers ont combattu notre porte pendant une heure. Elle était ouverte.", "Les maisons sont ouvertes. Tu peux dormir dans un lit, si la nuit tombe.", "Le tableau d’annonces dit ce qui nous manque.", "Les étals changent tous les jours.", "Le sentier mène au grand chemin."]},
+}
+const COUP_GARDE := 3   ## dégâts d'un garde
 ## Passants, un à la fois, une tranche sur deux environ. nuit = vient la nuit ; lieu = « eau » (l'étang du village) ou « donjon » (la première entrée), sinon près du tableau ou du village
 ## Corps : gens [x, y, couleur, habit, bonnet], betes [monstre, modèle, x, y], ronde [animal, nombre, rayon], decor [modèle, x, y] ; centre = ils se regardent
 ## dit = dialogue [1 si c'est le joueur qui parle, texte], puis demande. Ce qu'il faut faire : apporte, bat (monstres), lampes, dispute, ou rien ; vend = objet vendu contre « cost ». bouton, merci, gain

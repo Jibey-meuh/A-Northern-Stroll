@@ -43,7 +43,7 @@ static func apparaitre(w: Monde, joueurs: Array[Vector2]) -> Array[Animal]:
 		else: sauvages += 1
 	var plus: int = Evenements.fiche(w).get("animaux", 1)
 	if joueurs.is_empty() or sauvages >= mini(8, joueurs.size() * 3) * plus or w.est_nuit() or randf() > .3 * plus: return neufs
-	var p: Vector2 = joueurs.pick_random() + Vector2.from_angle(randf() * TAU) * randf_range(10, 14); if Monde.sous_terre(p) or Monde.niveau(p): return neufs
+	var p: Vector2 = joueurs.pick_random() + Vector2.from_angle(randf() * TAU) * randf_range(10, 14); if Monde.sous_terre(p) or Monde.niveau(p) or w.village(p, 3) >= 0: return neufs
 	var c := Monde.case_de(p); if w.sol(c) != 0 or w.feu_proche(p, 5) != null or joueurs.any(func(j): return j.distance_to(p) < 9): return neufs
 	var choix := []; for k in Donnees.ANIMAUX: if w.biome(p) in Donnees.ANIMAUX[k].biomes: for i in Donnees.ANIMAUX[k].poids: choix.append(k)
 	if choix.is_empty(): return neufs

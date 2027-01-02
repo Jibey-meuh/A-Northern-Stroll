@@ -46,6 +46,9 @@ var socles := {}            ## Vector2i -> hauteur du sol aplani
 var animaux: Array[Animaux.Animal] = []   ## sauvages et apprivoisés ; seuls ces derniers sont sauvés
 var ancien := false         ## monde d'avant les murs fins : Jeu modernise ses maisons
 var hauts := {}             ## bloc au sol -> {case: true}, ce qui existe aux étages
+var batis := {}             ## bloc -> {case: [sol, objet, date]}, les villages : au-dessus du terrain, sous les modifications (villages.gd)
+var villages: Array[Villages.Village] = []
+var ruelles: Array[PackedVector2Array] = []   ## sentiers des villages
 var depart := Vector2.ZERO  ## centre du village
 var autel := Vector2i.ZERO
 var entrees: Array[Vector2i] = []   ## entrées des donjons, dans l'ordre de leurs numéros
@@ -61,7 +64,7 @@ class Bloc:
 	var o := PackedStringArray()
 	var d := PackedFloat32Array()
 
-func _init(g := 1) -> void:
+func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() place les villages lui-même
 	graine = g; _front.resize(TAILLE)
 	for x in TAILLE: _front[x] = 500 + roundi((bruit(x / 64.0, .5, graine + 5) - .5) * 40)
 	var v := Vector2i(512 + _de(1, -70, 70), 0); v.y = front(v.x) + _de(2, 95, 115); depart = centre(v); var cote := 1 if h(3, 0, graine + 40) < .5 else -1
@@ -98,7 +101,7 @@ func _init(g := 1) -> void:
 	for e in entrees: _imposes[e] = [0, "entree"]
 	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
 	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
-	_relier_monts()
+	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, []))
 ## Les Monts gelés sont une autre île, au nord de la mer (y négatif) : rien ne change donc sur la grande île, sauf le chemin du drakkar
 func _tracer_monts() -> void:
 	var a := Vector2i(isba.x, isba.y - 12); while a.y > 5 and not _au_large(a): a.y -= 1
@@ -191,6 +194,7 @@ func _bloc(k: Vector2i) -> Bloc:
 	elif k.x >= (DX - DPAS / 2) >> 4: _bloc_donjon(k, b)
 	elif k.y < 0: _bloc_monts(k, b)
 	else: _bloc_ile(k, b)
+	if batis.has(k): for c in batis[k]: var v: Array = batis[k][c]; var i: int = (c.y & 15) * B + (c.x & 15); b.s[i] = v[0]; b.o[i] = v[1]; b.d[i] = v[2]
 	if modifs:
 		for i in B * B:
 			var v = modifs.get(Vector2i(k.x * B + (i & 15), k.y * B + (i >> 4)))
@@ -431,8 +435,12 @@ func biome(p: Vector2) -> int:
 	if p.y < 0: return 3
 	return 0 if p.y >= front(floori(p.x)) else 1 if p.y >= front2(floori(p.x)) else 2
 ## Nom du lieu, pour l'affichage
-func lieu(p: Vector2) -> String: return (Donnees.DONJONS if sous_terre(p) else Donnees.BIOMES)[biome(p)]
+func lieu(p: Vector2) -> String: var i := village(p); return villages[i].nom if i >= 0 else (Donnees.DONJONS if sous_terre(p) else Donnees.BIOMES)[biome(p)]
 
+## Numéro du village qui contient ce point, à marge cases près, ou -1
+func village(p: Vector2, marge := .5) -> int:
+	p = au_sol(p); for i in villages.size(): var q := p - centre(villages[i].c); if maxf(absf(q.x), absf(q.y)) < Villages.DEMI + marge: return i
+	return -1
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
 	if s == 1: return bete or not nage or c.x < 8 or maxi(c.x, c.y) > TAILLE - 8 or absi(c.y) < 8 or c.y < 8 - NORD
@@ -470,11 +478,11 @@ func feu_proche(p: Vector2, d: float):
 	for c in feux: if centre(c).distance_to(p) < d: return centre(c)
 	return null
 
-func exporter() -> Dictionary: return {"v": 4, "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "hameaux": villages.map(func(v): return v.c), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
-	var w := Monde.new(s.graine); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
+	var w := Monde.new(s.graine, false); w.t = float(s.get("t", 20.0)); w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)
 	for c in s.modifs:
 		var v = s.modifs[c]
@@ -488,6 +496,11 @@ static func importer(s) -> Monde:
 		for c in w.modifs:
 			var m: Array = w.modifs[c]; var q := au_sol_c(c); if c.x >= SOCLE.x or q.x >= TAILLE or q.y >= w.front2(q.x) + 2 or not (plancher(m[0]) or m[0] == 2 or (m[1] != "" and Donnees.OBJ[m[1]].has("built"))): continue
 			w.habite = true; for y in range(-1, 2): for x in range(-1, 2): w.secs[bloc_de(q) + Vector2i(x, y)] = true
+	var S = Villages.lire(w, s.get("hameaux"))
+	if S == null:   # monde d'avant les villages : ils s'installent loin de tout ce qui est bâti, et les souches de l'endroit disparaissent
+		var bati := w.modifs.keys().filter(func(c): var m: Array = w.modifs[c]; return c.x < SOCLE.x and (plancher(m[0]) or m[0] == 2 or (m[1] != "" and (Donnees.OBJ[m[1]].has("built") or Donnees.OBJ[m[1]].has("crop"))))).map(au_sol_c); S = Villages.choisir(w, bati)
+		for c in w.modifs.keys(): if S.any(func(v): return maxi(absi(c.x - v.x), absi(c.y - v.y)) <= Villages.DEMI): w.modifs.erase(c)
+	Villages.fonder(w, S); w._blocs.clear()
 	return w
 ## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
 func noter_vaincus(L) -> bool:

@@ -9,7 +9,7 @@ const CIBLE := 4.0   ## distance des bonds et des fioles
 class Bete:
 	var id := 0; var k := ""; var mod := ""; var p := Vector2.ZERO; var hp := 1; var maxi := 1
 	var s := 0; var c := 1.0; var d := Vector2.ZERO; var rec := Vector2.ZERO
-	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0; var n := 0   ## n = bonds ou fioles encore à suivre (hôte) ; vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau ; mod = autre modèle que celui du monstre
+	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0; var chasse := false; var n := 0   ## chasse = un joueur l'a déjà touché (hôte) ; n = bonds ou fioles encore à suivre (hôte) ; vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau ; mod = autre modèle que celui du monstre
 	func def() -> Dictionary: return Donnees.MOBS[k]
 	func brume() -> bool: return s == 5 and k == "roi"   ## caché dans la brume, rien ne le touche
 	## Vrai si cette bête blesse en ce moment quelqu'un qui est à ce point
@@ -29,10 +29,10 @@ static func apparaitre(w: Monde, L: Array[Bete], joueurs: Array[Vector2]) -> voi
 	var ou: Vector2 = joueurs.pick_random() if joueurs else Vector2.ZERO; var dessous := Monde.sous_terre(ou); var nuit := w.est_nuit() or dessous; var maxi := mini(40, roundi(joueurs.size() * (5 if nuit else 3) * (1.0 if dessous else Evenements.fiche(w).get("monstres", 1.0))))
 	if not dessous and joueurs and L.filter(func(m): return m.def().has("fuit")).size() < mini(6, joueurs.size() * 2) and randf() < .2:   # du gibier, à part des monstres
 		var g: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(10, 13.5); var sorte := Donnees.MOBS.keys().filter(func(k): return Donnees.MOBS[k].has("fuit") and Donnees.MOBS[k].biome == w.biome(g))
-		if sorte and w.sol(Monde.case_de(g)) == 0 and w.libre(g, .25, true) and joueurs.all(func(j): return j.distance_to(g) > 8): L.append(nouvelle(sorte.pick_random(), g))
+		if sorte and w.sol(Monde.case_de(g)) == 0 and w.village(g, 3) < 0 and w.libre(g, .25, true) and joueurs.all(func(j): return j.distance_to(g) > 8): L.append(nouvelle(sorte.pick_random(), g))
 	if joueurs.is_empty() or L.filter(func(m): return not m.def().has("fuit")).size() >= maxi or L.any(func(m): return m.def().has("boss") and m.p.distance_to(ou) < 60): return
 	var p: Vector2 = ou + Vector2.from_angle(randf() * TAU) * randf_range(9.5, 13.5)
-	if w.solide(p, true) or Monde.plancher(w.sol(Monde.case_de(p))) or w.brut(Monde.case_de(p)) != "" or w.feu_proche(p, 7.2) != null or joueurs.any(func(j): return j.distance_to(p) < 8): return
+	if w.village(p, 3) >= 0 or w.solide(p, true) or Monde.plancher(w.sol(Monde.case_de(p))) or w.brut(Monde.case_de(p)) != "" or w.feu_proche(p, 7.2) != null or joueurs.any(func(j): return j.distance_to(p) < 8): return
 	var ok := Donnees.MOBS.keys().filter(func(k): var m = Donnees.MOBS[k]; return not m.has("boss") and not m.has("fuit") and m.biome == w.biome(p) and not (dessous and m.has("vole")) and (nuit or not m.has("nuit")))
 	if ok: L.append(nouvelle(ok.pick_random(), p))
 

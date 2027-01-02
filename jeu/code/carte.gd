@@ -12,7 +12,7 @@ const PAS := 8                      ## cases par point sur l'image de l'île
 const BUDGET := 5000                ## temps de peinture par image, en microsecondes
 const TEINTES := [Color("4fa3b8"), Color("8fcb6b"), Color("4c8a66"), Color("75934f"), Color("eaf1fa")]   ## eau, prairie, Forêt-Noire, Marais slave, Monts gelés
 const SOLS := {1: Color("4fa3b8"), 2: Color("8a5f45"), 3: Color("e3c68e"), 4: Color("c98f5a"), 7: Color("a9dcec")}
-const OBJETS := {"arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "aulne": Color("8fae5a"), "myrtillier": Color("5a6fd0"), "rune": Color("9fe6f5"), "portail2": Color("a884d0"), "saule": Color("9db85c"), "roseau": Color("c2b56a"), "canneberge": Color("d8485a"), "nenuphar": Color("6fb98a"), "isba": Color("ff9a4c"), "isba_bord": Color("8a5a42"), "pieu": Color("f3e6cf"), "epicea": Color("3f7468"), "bouleau": Color("b9b48a"), "cristal": Color("58c4ec"), "plaquebiere": Color("f0a040"), "pic": Color("7d8ba6"), "cairn": Color("8f95a8"), "troll_pierre": Color("8f95a8"), "bonhomme": Color("ff9a4c"), "ygg": Color("8a6a4a"), "ygg_bord": Color("8a6a4a"), "drakkar": Color("b5484f"), "drakkar_bord": Color("8a5a42"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "portillon": Color("dcae78"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff"), "cuisine": Color("ffa25c")}
+const OBJETS := {"palissade": Color("8a5a42"), "etal": Color("ff6b7d"), "etal2": Color("6fb7e8"), "tableau": Color("ffe9a8"), "arbre": Color("5d9c4c"), "sapin": Color("2f6350"), "aulne": Color("8fae5a"), "myrtillier": Color("5a6fd0"), "rune": Color("9fe6f5"), "portail2": Color("a884d0"), "saule": Color("9db85c"), "roseau": Color("c2b56a"), "canneberge": Color("d8485a"), "nenuphar": Color("6fb98a"), "isba": Color("ff9a4c"), "isba_bord": Color("8a5a42"), "pieu": Color("f3e6cf"), "epicea": Color("3f7468"), "bouleau": Color("b9b48a"), "cristal": Color("58c4ec"), "plaquebiere": Color("f0a040"), "pic": Color("7d8ba6"), "cairn": Color("8f95a8"), "troll_pierre": Color("8f95a8"), "bonhomme": Color("ff9a4c"), "ygg": Color("8a6a4a"), "ygg_bord": Color("8a6a4a"), "drakkar": Color("b5484f"), "drakkar_bord": Color("8a5a42"), "rocher": Color("a9a7b5"), "menhir": Color("7d7a90"), "ronce": Color("6b4f86"), "portail": Color("a884d0"), "navet": Color("f3e9ff"), "mur": Color("7a4a35"), "fenetre": Color("ffe9a8"), "escalier": Color("e6b680"), "porte": Color("ffd166"), "lit": Color("ff8f9c"), "feu": Color("ff8a3d"), "cloture": Color("a8744c"), "portillon": Color("dcae78"), "forge": Color("ff6b7d"), "armurerie": Color("6fb7e8"), "magie": Color("b57bff"), "cuisine": Color("ffa25c")}
 
 static var _ile: Image; static var _ile_tex: ImageTexture; static var _ile_g := -1; static var _ile_y := 0   ## gardée d'une ouverture à l'autre
 var jeu: Node; var w: Monde; var k := ZONE; var mil := Vector2.ZERO   ## échelle et case au centre
@@ -98,6 +98,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), TEINTES[0]); draw_set_transform_matrix(T); var monts := w.monts_ouverts(); var h0 := Monde.NORD if monts else 0
 	draw_texture_rect_region(_ile_tex, Rect2(0, -h0, Monde.TAILLE, Monde.TAILLE + h0), Rect2(0, (Monde.NORD - h0) / PAS, Monde.TAILLE / PAS, (Monde.TAILLE + h0) / PAS))
 	for i in w.routes.size() if monts else w.route_nord: draw_polyline(w.routes[i], SOLS[3] if i < w.route_nord else OBJETS.cairn, l)
+	for i in w.villages.size(): if monts or w.villages[i].biome < 3: draw_polyline(w.ruelles[i], SOLS[3], l)
 	if not w.boss1 and _front.size() > 1: draw_polyline(_front, OBJETS.ronce, l)
 	if not w.marais_ouvert() and _front2.size() > 1: draw_polyline(_front2, OBJETS.ronce, l)
 	if k >= DETAIL: var o := _coin() * Monde.B; draw_texture_rect_region(_tex, Rect2(o, Vector2(N, N)), Rect2(Vector2(_place(_coin()) * Monde.B), Vector2(N, N)))
@@ -108,6 +109,7 @@ func _draw() -> void:
 	if monts: _point(f, T * Monde.centre(w.ygg), "!", Color("7fe0c0"), 8)
 	if monts: for c in w.quais: _point(f, T * Monde.centre(c), "", Color("d8735f"), 6)
 	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8); _point(f, T * w.depart, "", Interface.OR, 7)
+	for v in w.villages: if monts or v.biome < 3: _point(f, T * Monde.centre(v.c), "", Color("dcae78"), 7)
 	for c in w.passages: _point(f, T * ou(Monde.centre(c)), "", Color(Donnees.TEINTES.passages[w.passages[c]].c[0]), 5)
 	if k >= DETAIL: for m in w.animaux: if m.ami(): _point(f, T * ou(m.p), "", Color.WHITE, 2)
 	if jeu.passant.has("o"): _point(f, T * (jeu.passant.p if jeu.passant.has("p") else jeu.passant.o), "?", Interface.OR, 8)
