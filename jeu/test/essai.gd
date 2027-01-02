@@ -79,6 +79,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
+	if "court" in OS.get_cmdline_user_args(): return   # le reste se lance à part, en même temps (voir outils/essais.sh)
 	await animaux(); await cuisine(); await repas(); await difficultes(); await champignons(); await fleurs(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 func textes_villages() -> Array:
 	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
@@ -548,11 +549,22 @@ func foret() -> void:
 	var z := suivre_boss(Betes.nouvelle("roi", J.moi.p + Vector2(0, 5)), 40); var e := suivre_boss(Betes.nouvelle("roi", J.moi.p + Vector2(0, 5)), 40, true); print("  immobile ", z, " esquive ", e); ok("roi : file tout droit, et on peut esquiver", e.has(3) and e.touche < z.touche / 2.0)
 	r.s = 4; r.c = 9; J.betes.append(Betes.nouvelle("reflet", r.p)); J.moi.p = r.p + Vector2(0, 2.5); for i in 20: J.frapper(r.id, 8, Vector2.UP)
 	ok("roi vaincu : couronne, brume, reflets partis", w().vaincus.has("roi") and J.P.inv.get("couronne", 0) == 1 and J.P.pouvoir == "brume" and J.betes.is_empty()); J._utiliser(w().rune); ok("il ne revient pas", J.betes.is_empty())
-	# pas de brume : traverse sans être arrêté
-	J.moi.p = w().depart; J.moi.a = 0; J.moi.souffle = 100; J._recharge = 0; J.moi.pv = 100; J.transformer(); await att(.1); k1 = Betes.nouvelle("kobold", J.moi.p + Vector2(0, 2)); J.betes = [k1] as Array[Betes.Bete]; J._recharge = 0; J.agir(); await att(.6); ok("pas de brume : traverse (%.1f)" % (J.moi.p.y - w().depart.y), k1.hp == 5 and J.moi.p.y > w().depart.y + 3.5 and J._discrets() == [.35]); J.transformer(); J.betes.clear()
+	await ombre()
 	J.choisir_pouvoir("bouc"); ok("on change de pouvoir", J.P.pouvoir == "bouc" and J.P.pouvoirs.size() == 3); var x := Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))); ok("victoires gardées", x.vaincus.keys() == ["krampus", "roi"]); var y := w().exporter(); y.erase("vaincus"); ok("ancien monde repris", Monde.importer(y).vaincus.is_empty())
 	y.vaincus = ["bois", 3, "korrigan"]; ok("fausses victoires refusées", Monde.importer(y).vaincus.is_empty()); J.moi.p = w().depart
 ## Case de ce genre dans le marais
+func ombre() -> void:
+	if not J.actif: J.entrer("Essai")
+	var eus: Array = J.P.pouvoirs; J.betes.clear(); J._spawn = 999; J.P.pouvoirs = ["brume"]; J.P.pouvoir = "brume"; J.moi.forme = ""; J.moi.inv = 999.0; J.ui.panneau.visible = false; J.betes.clear()
+	for k in ["arbre", "rocher"]:
+		var a := trouver(k); var c := Monde.centre(a); J.moi.p = c + Vector2(0, 1.3); await att(.1); var s0: float = J.moi.souffle; J._recharge = 0; J.transformer(); ok("ombre : transformé d'un toucher, sans fatigue, loin des regards", J.moi.forme == "brume" and J.moi.souffle >= s0 and J._discrets() == [.35])
+		J.moi.a = PI; J.rendu.quart = 0; J.rendu.lacet = PI / 4; J.ui.stick_v = Vector2(0, -1).rotated(PI / 4); var dedans := false; var fin := Time.get_ticks_msec() + 2500
+		while Time.get_ticks_msec() < fin and J.moi.p.y > c.y: await process_frame; dedans = dedans or w().solide(J.moi.p)
+		ok("ombre : entre dans " + k, dedans and J.moi.p.y <= c.y); J.ui.stick_v = Vector2.ZERO; J.moi.p = c; J.sauver(); ok("sauvé à côté de " + k, w().libre(J._mien.p, .25) and J._mien.p.distance_to(c) < 2)
+		J._recharge = 0; J.agir(); ok("gros bouton : redevient humain, à côté de " + k, J.moi.forme == "" and w().libre(J.moi.p, .25) and J.moi.p.distance_to(c) < 3.1 and w().objet(a) == k)
+		J._recharge = 0; J.transformer(); J._recharge = 0; J._toucher(J.rendu.ecran(J.moi.p + Vector2(.5, 0), 0)); ok("toucher le sol ne change rien", J.moi.forme == "brume"); J._recharge = 0; J.transformer()
+	var c2 := vide(); w().poser(c2, 0, "mur"); w().ombre = true; ok("les murs et l'eau arrêtent une ombre, les monstres ne passent pas", w().solide(Monde.centre(c2)) and not w().solide(Monde.centre(trouver("arbre"))) and w().solide(Monde.centre(trouver("arbre")), true)); w().ombre = false; w().poser(c2, 0, "")
+	J.moi.inv = 0.0; J._spawn = 0.0; J.P.pouvoirs = eus; J.moi.p = w().depart
 func au_marais(k: String) -> Vector2i:
 	for r in range(4, 90): for x in range(-r, r + 1): for y in [-r, r]: var c: Vector2i = w().isba + Vector2i(x, y); if w().biome(Vector2(c)) == 2 and w().objet(c) == k and w().libre(Monde.centre(c) + Vector2(0, .95), .25): return c
 	return Vector2i(-1, -1)

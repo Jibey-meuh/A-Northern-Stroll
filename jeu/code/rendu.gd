@@ -374,7 +374,7 @@ func _joueur_animal(P: Dictionary, j: Dictionary) -> void:
 	var fonce: bool = j.fonce > 0; var v := 24.0 if fonce else 15.0; var b: Node3D = P.animal.b; var m := 1.0 if j.marche or fonce else 0.0
 	for i in P.animal.pattes.size(): P.animal.pattes[i].rotation.x = sin(t * v + (0.0 if i in [0, 3] else PI)) * .8 * m
 	b.position = Vector3(0, absf(sin(t * v)) * .08 * m, 0); b.rotation = Vector3(.16 if fonce else sin(t * v) * .05 * m, 0, 0 if m else sin(t * 1.6 + P.ph) * .02)
-	var r := 1 + sin(t * 2.4 + P.ph) * .015; b.scale = Vector3(2 - r, r, 1.12 if fonce else 1.0); var C: Dictionary = Donnees.FORMES[P.animal.f].charge
+	var r := 1 + sin(t * 2.4 + P.ph) * .015; b.scale = Vector3(2 - r, r, 1.12 if fonce else 1.0); var C: Dictionary = Donnees.FORMES[P.animal.f].get("charge", {})
 	P.animal.elan = P.animal.elan + get_process_delta_time() if fonce else 0.0; if C.has("fiole"): b.position.y = .28 + sin(t * 3 + P.ph) * .06; b.rotation = Vector3(-.35 if fonce else .18 * m, 0, sin(t * 2.2 + P.ph) * .06)   # le mortier flotte
 	elif C.has("onde") and fonce: var q := minf(1, P.animal.elan / C.t); b.position.y = sin(q * PI) * 1.3; b.rotation.x = -.5 + q   # bond du bouc
 	elif C.has("souffle") and fonce: b.rotation.x = -.35 + minf(1, P.animal.elan / C.t) * .65   # il inspire, puis souffle

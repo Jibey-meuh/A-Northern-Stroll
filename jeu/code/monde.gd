@@ -38,6 +38,7 @@ var route_nord := 0         ## à partir de ce numéro, les chemins sont dans le
 var secs := {}              ## blocs du marais sans étangs : on y avait bâti avant la 0.11
 var habite := false         ## quelqu'un vivait déjà dans le marais avant la 0.11 : il reste ouvert
 var nage := false           ## vrai pendant le pas d'un joueur qui sait nager (forme de grenouille)
+var ombre := false          ## vrai pendant le pas d'un joueur qui est une ombre : arbres et rochers ne l'arrêtent plus
 var modifs := {}            ## Vector2i -> [sol, objet, date]
 var feux := {}              ## Vector2i des feux de camp, pour aller vite
 var passages := {}          ## Vector2i -> teinte, les portails posés
@@ -539,6 +540,7 @@ func lieu(p: Vector2) -> String: var i := village(p); return villages[i].nom if 
 func village(p: Vector2, marge := .5) -> int:
 	p = au_sol(p); for i in villages.size(): var q := p - centre(villages[i].c); if maxf(absf(q.x), absf(q.y)) < villages[i].demi + marge: return i
 	return -1
+const TRAVERSES := ["arbre", "sapin", "aulne", "saule", "epicea", "bouleau", "rocher", "cristal", "troll_pierre", "menhir", "cairn"]   ## ce qu'une ombre traverse
 func solide(p: Vector2, bete := false) -> bool:
 	var c := case_de(p); var s := sol(c)
 	if s == 1: return bete or not nage or c.x < 8 or maxi(c.x, c.y) > TAILLE - 8 or absi(c.y) < 8 or c.y < 8 - NORD
@@ -546,7 +548,7 @@ func solide(p: Vector2, bete := false) -> bool:
 	if k == "escalier" or k == "tremie":   # deux rampes sur les côtés ; fermé derrière en bas, devant en haut
 		var m := _marches(p); return bete or m.y > .36 or (m.x > .8 if k == "escalier" else m.x < .12)
 	if s == 6: return true
-	if k == "": return false
+	if k == "" or (ombre and not bete and k in TRAVERSES): return false
 	var o: Dictionary = Donnees.OBJ[k]; var m := o.has("mobSolid")
 	if not o.has("solid") and not (bete and m): return false
 	if o.has("plein") or (bete and k == "cloture") or k == "ronce" or k == "portail" or k == "portail2" or m: return true
