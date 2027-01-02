@@ -6,7 +6,7 @@ const LANGUE := "English / Français"
 const ECRANS := ["Écran : automatique", "Écran : portrait", "Écran : paysage"]
 var jeu: Node; var img := {}
 var hud := Control.new(); var barre := Control.new(); var calque := Control.new(); var panneau := Control.new(); var accueil := Control.new(); var stick := Control.new()
-var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var _plat := 0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
+var b_carte: Touche; var mini_: MiniCarte; var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var _plat := 0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
 var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(); var f_dire := PanelContainer.new(); var coeurs := Control.new(); var res := Control.new(); var boss := Control.new()
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
 var l_monde := Button.new(); var b_ecran: Button; var _bas: VBoxContainer; var _zone := Rect2i(); var _zone_t := 0.0; var _noir := ColorRect.new()
@@ -28,7 +28,7 @@ class Touche extends Control:
 		if pastille.a > 0: draw_circle(Vector2(11, 11), 6.5, Color.WHITE); draw_circle(Vector2(11, 11), 5, pastille)   # matière ou couleur choisie
 		for i in points: draw_circle(Vector2(9, 11 + i * 8), 2.8, Interface.PRUNE if choisi else Interface.OR)   # niveau de l'outil
 		if coin: draw_string(f, Vector2(0, 20 if rond else 14), coin, HORIZONTAL_ALIGNMENT_RIGHT, size.x - (12 if rond else 6), 12, Interface.PRUNE if choisi else Interface.OR)
-		for l in {"g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "e": [[4, 6, 10, 12, 4, 18], [12, 6, 18, 12, 12, 18]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
+		for l in {"r": [[18.3, 10.2, 21.2, 10.4, 21.2, 13.6, 18.3, 13.8, 17.8, 15.2, 19.6, 17.4, 17.4, 19.6, 15.2, 17.8, 13.8, 18.3, 13.6, 21.2, 10.4, 21.2, 10.2, 18.3, 8.8, 17.8, 6.6, 19.6, 4.4, 17.4, 6.2, 15.2, 5.7, 13.8, 2.8, 13.6, 2.8, 10.4, 5.7, 10.2, 6.2, 8.8, 4.4, 6.6, 6.6, 4.4, 8.8, 6.2, 10.2, 5.7, 10.4, 2.8, 13.6, 2.8, 13.8, 5.7, 15.2, 6.2, 17.4, 4.4, 19.6, 6.6, 17.8, 8.8, 18.3, 10.2], [14.9, 12.0, 14.5, 13.4, 13.4, 14.5, 12.0, 14.9, 10.6, 14.5, 9.5, 13.4, 9.1, 12.0, 9.5, 10.6, 10.5, 9.5, 12.0, 9.1, 13.4, 9.5, 14.5, 10.5, 14.9, 12.0]], "g": [[4, 5, 4, 11, 10, 11], [4.5, 11, 6, 7, 10, 4.5, 14, 4.3, 18, 7, 20, 11, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16]], "d": [[20, 5, 20, 11, 14, 11], [19.5, 11, 18, 7, 14, 4.5, 10, 4.3, 6, 7, 4, 11, 5, 16, 8, 19, 12, 20, 16, 19, 19, 16]], "h": [[2, 18, 22, 18], [6, 18, 7, 14.5, 9.5, 12.6, 12, 12, 14.5, 12.6, 17, 14.5, 18, 18], [12, 4, 12, 8], [4, 9, 6.5, 11.5], [20, 9, 17.5, 11.5]], "s": [[5, 10, 6, 6, 9, 3.6, 12, 3, 15, 3.6, 18, 6, 19, 10, 19, 20, 5, 20, 5, 10], [8, 13, 16, 13, 16, 17, 8, 17, 8, 13]], "e": [[4, 6, 10, 12, 4, 18], [12, 6, 18, 12, 12, 18]], "c": [[3, 6, 9, 3.5, 15, 6, 21, 3.5, 21, 18, 15, 20.5, 9, 18, 3, 20.5, 3, 6], [9, 3.5, 9, 18], [15, 6, 15, 20.5]]}.get(trait_, []):
 			var P := PackedVector2Array(); for i in range(0, l.size(), 2): P.append(Vector2(l[i], l[i + 1]) * size.x / 46.0 * 1.05 + size * .225)
 			draw_polyline(P, Color(c, .4) if grise else c, 2.4, true)
 
@@ -54,7 +54,8 @@ func preparer(j: Node) -> void:
 	l_quete.add_theme_stylebox_override("normal", _boite(VOILE, 14)); l_quete.add_theme_font_size_override("font_size", 14); l_quete.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hud.add_child(l_quete)
 	l_temps.add_theme_font_size_override("font_size", 12); l_temps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l_temps.add_theme_constant_override("outline_size", 5); l_temps.add_theme_color_override("font_outline_color", PRUNE); hud.add_child(l_temps)
 	f_dire.add_theme_stylebox_override("panel", _boite(Color.WHITE, 17, 13)); f_dire.mouse_filter = Control.MOUSE_FILTER_IGNORE; l_dire.add_theme_color_override("font_color", PRUNE); l_dire.add_theme_font_size_override("font_size", 15); l_dire.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l_dire.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; f_dire.add_child(l_dire); hud.add_child(f_dire); f_dire.visible = false
-	for a in [["g", func(): R.quart -= 1], ["d", func(): R.quart += 1], ["h", func(): R.horizon = not R.horizon], ["s", func(): ouvrir_sac()], ["c", func(): ouvrir_carte()]]: var b := _touche(hud, Vector2(44, 44), a[1]); b.trait_ = a[0]; b.name = "vue_" + a[0]
+	for a in [["g", func(): R.quart -= 1], ["d", func(): R.quart += 1], ["h", func(): R.horizon = not R.horizon], ["s", func(): ouvrir_sac(false, "objets")], ["r", func(): ouvrir_sac(false, "partie")], ["c", func(): ouvrir_carte()]]: var b := _touche(hud, Vector2(44, 44), a[1]); b.trait_ = a[0]; b.name = "vue_" + a[0]
+	b_carte = hud.get_node("vue_c"); b_carte.trait_ = ""; b_carte.size = Vector2.ONE * MiniCarte.COTE_MINI; b_carte.fond = Color.TRANSPARENT
 	b_manger = _touche(hud, Vector2(58, 58), j.manger); b_manger.rond = true; b_manger.tex = img.navet
 	b_esquive = _touche(hud, Vector2(58, 58), j.esquiver); b_esquive.rond = true; b_esquive.trait_ = "e"; b_pouvoir = _touche(hud, Vector2(58, 58), j.transformer); b_pouvoir.rond = true
 	b_agir = _touche(hud, Vector2(90, 90), j.agir); b_agir.rond = true; b_agir.fond = ROSE
@@ -69,11 +70,12 @@ func placer() -> void:
 	if OS.has_feature("mobile"): var z := DisplayServer.get_display_safe_area(); _zone = z; var e := Vector2(DisplayServer.window_get_size()); marge = Rect2(Vector2(z.position) / e * v, Vector2(z.size) / e * v)   # évite l'encoche
 	var g := marge.position + Vector2(12, 10); var d := marge.end.x - 12
 	coeurs.position = g; souffle.position = g + Vector2(0, 26); l_quete.position = g + Vector2(0, 38); l_quete.size = Vector2(minf(v.x - 142, 270), 0); res.position = g + Vector2(0, 102 if v.x < 420 else 82)
-	for a in [["g", 96, 0], ["d", 44, 0], ["h", 96, 52], ["s", 44, 52], ["c", 44, 104]]: hud.get_node("vue_" + a[0]).position = Vector2(d - a[1], g.y + a[2])
-	l_temps.size = Vector2(200, 30); l_temps.position = Vector2(d - 250, g.y + 108); var W := minf(v.x * .8, 400); var bx := v.x / 2 - W / 2
+	# mini-carte dans le coin ; les boutons dessous quand le téléphone est debout, à sa gauche quand il est couché
+	for a in ([["c", 96, 0], ["g", 96, 100], ["d", 44, 100], ["h", 96, 148], ["s", 44, 148], ["r", 44, 196]] if v.y > 500 else [["c", 96, 0], ["g", 240, 0], ["d", 192, 0], ["h", 144, 0], ["s", 192, 48], ["r", 144, 48]]): hud.get_node("vue_" + a[0]).position = Vector2(d - a[1], g.y + a[2])
+	l_temps.size = Vector2(200, 30); l_temps.position = Vector2(d - 304, g.y + 130) if v.y > 500 else Vector2(d - 200, g.y + 98); var W := minf(d - 106 - g.x, 400); var bx := minf(v.x / 2 - W / 2, d - 106 - W)
 	if v.y <= 500: W = minf(400, d - 106 - (g.x + 226)); bx = clampf(v.x / 2 - W / 2, g.x + 226, d - 106 - W)   # couché : entre les cœurs et les boutons
-	boss.position = Vector2(bx, g.y + (156 if v.y > 500 else 4)); boss.size = Vector2(W, 34)
-	f_dire.size = Vector2(minf(v.x - 40 if v.y > 500 else maxf(v.x - 324, 250), 400), 0); f_dire.position = Vector2(v.x / 2 - f_dire.size.x / 2, v.y * .3 if v.y > 500 else g.y + 110)
+	boss.position = Vector2(bx, g.y + (170 if v.y > 500 else 100)); boss.size = Vector2(W, 34)
+	f_dire.size = Vector2(minf(v.x - 40 if v.y > 500 else maxf(v.x - 324, 250), 400), 0); f_dire.position = Vector2(v.x / 2 - f_dire.size.x / 2, maxf(v.y * .3, g.y + 250) if v.y > 500 else g.y + 140)
 	barre.position.y = marge.end.y - 78; b_agir.position = Vector2(d - 94, marge.end.y - 188); b_manger.position = Vector2(d - 166, marge.end.y - 156); var x0 := marge.get_center().x - (outils.size() * 66 - 6) / 2.0; for i in outils.size(): outils[i].position = Vector2(x0 + i * 66, 0)
 	var haut := v.y > 500   # debout : au-dessus du gros bouton ; couché : à gauche, car la carte et l'heure occupent le haut
 	b_esquive.position = Vector2(d - 140, marge.end.y - 232) if haut else Vector2(d - 232, marge.end.y - 156); b_pouvoir.position = Vector2(d - 64, marge.end.y - 260) if haut else Vector2(d - 298, marge.end.y - 156)
@@ -160,6 +162,9 @@ func maj(dt: float) -> void:
 	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Evenements.fiche(w).get("n", Ciel.nom(w))), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
 	var v: float = b.hp / float(b.maxi) if b else -1.0; var nom: String = tr(b.def().n) if b else ""; if v != _boss_v or nom != _boss_nom: _boss_v = v; _boss_nom = nom; boss.queue_redraw()
+	if not mini_ or mini_.w != jeu.w:   # autre monde, autre carte
+		if mini_: mini_.queue_free()
+		mini_ = MiniCarte.new(jeu); b_carte.add_child(mini_)
 	var vh: Touche = hud.get_node("vue_h"); if vh.choisi != jeu.rendu.horizon: vh.choisi = jeu.rendu.horizon; vh.queue_redraw()
 	if stick.visible: stick.queue_redraw()
 func _dessiner_calque() -> void:

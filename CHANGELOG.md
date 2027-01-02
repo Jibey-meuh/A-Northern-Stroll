@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.21.0 (2027-01-02)
+
+- A round mini-map at the top right shows what is around you: dungeons, villages, portals, friends, and the way home (gold dot). It turns with the camera. Tap it for the big map. / Une mini-carte ronde, en haut à droite, montre ce qui t'entoure : donjons, villages, portails, copains, et la direction de chez toi (point doré). Elle tourne avec la caméra. Touche-la pour ouvrir la grande carte.
+- The camera, viewpoint and bag buttons sit next to it, with a new one for the settings. / Les boutons de la caméra, du point de vue et du sac sont juste à côté, avec un nouveau bouton pour les réglages.
+
 ## 0.20.0 (2027-01-02)
 
 - Sunrise and sunset: the sky catches fire on the sun's side, thin clouds turn pink and gold, slanted rays of light cross the land and the water glitters. / Lever et coucher de soleil : le ciel s'embrase du côté du soleil, des voiles de nuages virent au rose et à l'or, des rayons obliques traversent le paysage et l'eau scintille.
