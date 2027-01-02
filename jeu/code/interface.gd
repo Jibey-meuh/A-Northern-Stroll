@@ -225,6 +225,14 @@ func _zoom(p: Control) -> void:
 	var ecrire := func(): l.text = Donnees.ZOOMS[jeu.P.zoom][0]; B[0].disabled = jeu.P.zoom == 0; B[1].disabled = jeu.P.zoom == Donnees.ZOOMS.size() - 1
 	for s in [["-", -1], ["+", 1]]: var b := _bouton(h, s[0], func(): jeu.changer_zoom(s[1]); ecrire.call(), true); b.custom_minimum_size.x = 56; b.add_theme_font_size_override("font_size", 22); B.append(b); if B.size() == 1: h.add_child(l)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ecrire.call()
+## Réglage de difficulté : [−] nom [+], puis ce qu'il change
+func _difficulte(p: Control) -> void:
+	var regle: bool = jeu.reseau.hote() or jeu.permanent; var K := Donnees.DIFFICULTES.keys(); var i := K.find(jeu.w.difficulte); var D: Dictionary = Donnees.DIFFICULTES[K[i]]; var pc := func(c: String) -> int: return roundi(D[c] * 100)
+	var q := VBoxContainer.new(); q.name = "difficulte"; q.add_theme_constant_override("separation", 3); p.add_child(q); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); q.add_child(h); var moins := _bouton(h, "-", jeu.changer_difficulte.bind(-1), true)
+	var l := _texte(h, tr("Difficulté : %s") % tr(D.n), 16); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var plus := _bouton(h, "+", jeu.changer_difficulte.bind(1), true)
+	for b in [moins, plus]: b.custom_minimum_size.x = 56; b.add_theme_font_size_override("font_size", 22)
+	moins.name = "moins"; plus.name = "plus"; moins.disabled = not regle or i == 0; plus.disabled = not regle or i == K.size() - 1
+	_texte(q, tr("Ennemis : vie %d %%, force %d %%, nombre %d %%. Fabriquer coûte %d %%. Guérison au repos : %d %%.") % [pc.call("pv"), pc.call("dmg"), pc.call("nombre"), pc.call("cout"), pc.call("repos")] + (" " + tr("Une chance sur %d de doubler le butin.") % roundi(1 / D.butin) if D.butin else ""), 12, Color(1, 1, 1, .7))
 ## Réglage de volume : [−] nom [+]. Le menu n'est pas reconstruit, pour garder sa place dans la page
 func _volume(p: Control, s: String, cle: String, bs: Button) -> void:
 	var h := HBoxContainer.new(); h.name = "vol_" + cle; h.add_theme_constant_override("separation", 8); p.add_child(h); var l := Label.new()
@@ -308,7 +316,7 @@ func _choix_monde(v: Control, d: Control) -> void:
 			b.add_theme_stylebox_override(k, x)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
 	if _ordre.size() > COURT and not _tous: _bouton(v, tr("Tous tes mondes (%d)") % _ordre.size(), func(): _tous = true; aller("monde"), true).name = "tous"
-	_bouton(v, "Jouer seul", jeu.jouer).name = "jouer"; var n := HBoxContainer.new(); n.add_theme_constant_override("separation", 8); v.add_child(n)
+	_difficulte(v); _bouton(v, "Jouer seul", jeu.jouer).name = "jouer"; var n := HBoxContainer.new(); n.add_theme_constant_override("separation", 8); v.add_child(n)
 	for a in [["Nouveau monde", func(): ouvrir.call(randi() % Codes.NB), "hasard"], ["Écrire un code", func(): _code = not _code; aller("monde"), "code"]]: var b := _bouton(n, a[0], a[1], true); b.name = a[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
 	if _code:
 		_texte(v, "Trois mots suffisent pour recréer la même île, avec ses donjons. Tes autres mondes sont gardés.", 13); var champ := LineEdit.new(); champ.name = "champ"; champ.placeholder_text = "Code : trois mots"; champ.max_length = 48; champ.custom_minimum_size.y = 46; v.add_child(champ)
@@ -416,7 +424,7 @@ func _reglages(v: Control) -> void:
 	var o := _grille(v, 290, 9); _bouton(o, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(o, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(o, "Ambiance : %d %%", "ambiance", bs); _volume(o, "Bruitages : %d %%", "bruits", bs); _zoom(o); _bouton(o, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(o, LANGUE, jeu.changer_langue, true); _bouton(o, ECRANS[clampi(P.ecran, 0, 2)], jeu.changer_ecran, true).name = "ecran"
 	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not (hote or jeu.permanent)
 	for b in o.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote or jeu.permanent else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
+	_difficulte(v); _texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote or jeu.permanent else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Changer de personnage ou de monde", jeu.sortir, true)
 
 # ---------- outils ----------
@@ -440,7 +448,7 @@ func ouvrir_fiche(f: String) -> void:
 		var r: Dictionary = Donnees.recette(f, i) if i else M; var c := PanelContainer.new(); var s := _boite(Color(1, 1, 1, .14 if i <= nv else .06), 14, 6); if i == nv: s.border_color = OR; s.set_border_width_all(3)
 		c.name = "n_%d" % i; c.add_theme_stylebox_override("panel", s); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); c.add_child(h)
 		_vignette(h, img[M.img[i]], Vector2(58, 58)).modulate.a = 1.0 if i <= nv + 1 else .5; var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.add_theme_constant_override("separation", 1); h.add_child(q)
-		_texte(q, tr(r.n) + (" ✓" if i <= nv else ""), 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); if i > nv: _texte(q, _compte(r.cost), 13, OR)
+		_texte(q, tr(r.n) + (" ✓" if i <= nv else ""), 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); if i > nv: _texte(q, _compte(jeu.cout(r.cost)), 13, OR)
 	if nv < M.img.size() - 1: _texte(v, "Le niveau suivant se fabrique à la table de magie (menu Bâtir)." if f == "baton" else "Le niveau suivant se fabrique à la forge (menu Bâtir).", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Retour", ouvrir_sac.bind(true), true); _bouton(v, "Fermer", func(): panneau.visible = false)
 func _compte(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), c[a], tr(Donnees.ITEMS[a]).to_lower()]))
@@ -470,8 +478,8 @@ func ouvrir_etabli(k: String) -> void:
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Bouton d'une recette : image, effet, prix
 func _recette(g: Control, r: Dictionary) -> void:
-	var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), jeu.effet(r), ", ".join(r.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), r.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+	var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), jeu.effet(r), _compte(jeu.cout(r.cost))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = not jeu.peut(jeu.cout(r.cost)); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 ## Tableau d'annonces : l'événement en cours, le prochain, et trois demandes
 func ouvrir_annonces() -> void:
 	var w: Monde = jeu.w; var v := _panneau("annonces"); var gris := Color(1, 1, 1, .7); _texte(v, "Tableau d’annonces", 20); var E := Evenements.fiche(w); if E: _texte(v, "%s. %s" % [tr(E.n), tr(E.d)], 14, OR)
@@ -546,8 +554,8 @@ func _vestiaire() -> void:
 	var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(q); _texte(q, D[k].n, 17)
 	if a_moi: _texte(q, "Sur toi en ce moment.", 13, gris)
 	else:
-		_texte(q, ", ".join(D[k].cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), D[k].cost[a], tr(Donnees.ITEMS[a]).to_lower()])), 14, OR)
-		var b := _bouton(q, "Coudre", jeu.coudre.bind(_onglet, k)); b.name = "coudre"; b.disabled = not jeu.peut(D[k].cost)
+		_texte(q, _compte(jeu.cout(D[k].cost)), 14, OR)
+		var b := _bouton(q, "Coudre", jeu.coudre.bind(_onglet, k)); b.name = "coudre"; b.disabled = not jeu.peut(jeu.cout(D[k].cost))
 	var t := HBoxContainer.new(); t.add_theme_constant_override("separation", 8); v.add_child(t)
 	for o in [["bonnet", "Bonnets"], ["habit", "Tenues"]]: var b := _bouton(t, o[1], func(): _onglet = o[0]; _vestiaire.call_deferred(), o[0] != _onglet); b.name = "o_" + o[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var g := _grille(v, 68)

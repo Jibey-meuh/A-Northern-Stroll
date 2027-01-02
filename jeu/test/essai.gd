@@ -79,7 +79,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await repas(); await champignons(); await fleurs(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await repas(); await difficultes(); await champignons(); await fleurs(); await tresors(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await villes(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 func textes_villages() -> Array:
 	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
 	for D in Donnees.ETALS.values(): for x in D.get("dit", []): L.append(x[1])
@@ -1023,6 +1023,26 @@ func photos_repas() -> void:
 	J.P.gouts = ["soupe", "navet_grille"]; J.P.xp = {"fermier": 40.0, "epeiste": 30.0}; J.P.plat = "ragout"; J.P.plat_t = 250.0; J.moi.pv = 96; w().poser(V(1, 2), 0, "feu"); J.moi.p = Monde.centre(V(0, 2)); J.ui.rafraichir(); await att(1); J.ui.f_dire.visible = false; await photo("v_jeu")
 	J.ui.ouvrir_etabli("feu"); await photo("v_feu"); for o in Interface.POCHES: J.ui._poche = o; J.ui.panneau.visible = false; J.ui.ouvrir_sac(); await photo("v_" + o)
 	J.ui.ouvrir_sac(true, "heros"); await photo("v_heros")
+## Cinq difficultés : ennemis, prix, guérison, butin, réglage, sauvegarde
+func difficultes() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); var inv: Dictionary = J.P.inv; var eq: Dictionary = J.P.equip; var ep: int = J.P.epee; var t0: float = w().t; var b1: bool = w().boss1; J.P.equip = {}; J.P.plat = ""; J.moi.forme = ""; var K := Donnees.DIFFICULTES.keys(); var r := Donnees.recette("plastron", 1); var c2 := Donnees.recette("casque", 2)
+	ok("normal au départ : rien ne change", w().difficulte == "normal" and J.cout(r.cost) == r.cost and K.size() == 5 and Donnees.DIFFICULTES.values().all(func(D): return Langue.EN.has(D.n)))
+	var vies := []; var coups := []; var prix := []; var monstres := []
+	for k in K:
+		w().difficulte = k; J.moi.p = w().depart; J.betes.clear(); w().boss1 = false; J._appeler_boss("twrch"); vies.append(J.betes[0].maxi); J.betes.clear()
+		var m := Betes.nouvelle("kobold", J.moi.p); m.s = 3; J.betes = [m] as Array[Betes.Bete]; J.moi.pv = 100; J.moi.inv = 0; J.moi.roule = 0.0; J.set_process(false); J._process(.001); J.set_process(true); coups.append(100 - J.moi.pv); J.betes.clear(); J.moi.rec = Vector2.ZERO
+		J.P.inv = J.cout(r.cost).duplicate(); prix.append(J.P.inv.bois); J.P.equip = {}; J.fabriquer(r); ok(k + " : fabriqué au juste prix", J.possede("plastron") == 1 and J.P.inv.bois == 0); J.P.equip = {}; ok("  une seule défense demandée", J.cout(c2.cost).defense == 1)
+		for x in Donnees.RECETTES: if not J.cout(x.cost).values().all(func(n): return n >= 1): ok("  prix nul : " + x.n, false)
+		var L: Array[Betes.Bete] = []; w().t = 250; for i in 900: Betes.apparaitre(w(), L, [Monde.centre(w().plan(0).depart)] as Array[Vector2])
+		monstres.append(L.size()); ok("  gardée avec le monde", Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))).difficulte == k); for g in ["armures", "habits"]: if Donnees.ETALS.has(g): ok("  boutique %s" % g, J.offres(g, 5) == J.offres(g, 5))
+	var monte := func(T: Array) -> bool: return range(4).all(func(i): return T[i] < T[i + 1])
+	print("  ", vies, coups, prix, monstres); ok("tout monte avec la difficulté", monte.call(vies) and monte.call(coups) and monte.call(prix) and monte.call(monstres)); ok("normal : comme avant", vies[2] == 50 and coups[2] == 20 and prix[2] == 15 and monstres[2] == 5)
+	var vieux := w().exporter(); vieux.erase("difficulte"); ok("monde d'avant : normal", Monde.importer(vieux).difficulte == "normal"); vieux.difficulte = "zut"; ok("abîmée : normal", Monde.importer(vieux).difficulte == "normal")
+	w().difficulte = "normal"; J._recu("difficulte", "facile", 5); ok("un invité ne la règle pas", w().difficulte == "normal"); J.ui.ouvrir_sac(true, "partie"); var q: Control = J.ui.panneau.find_child("difficulte", true, false); q.find_child("plus", true, false).pressed.emit(); ok("bouton +", w().difficulte == "difficile"); J.changer_difficulte(1); J.changer_difficulte(1); ok("s'arrête au bout", w().difficulte == "tres_difficile"); await process_frame
+	J.ui.panneau.visible = false; J._lire(); ok("sauvée tout de suite", w().difficulte == "tres_difficile"); w().difficulte = "normal"; w().boss1 = b1; w().t = t0; J._ouvrir(); J.P.inv = inv; J.P.equip = eq; J.P.epee = ep; J._spawn = 0; J.betes.clear(); J.moi.inv = 0.0; J.moi.pv = 100; J.moi.p = w().depart; J.ui.rafraichir()
+func photos_difficulte() -> void:
+	J.persos(); J.P.nom = "Jibey"; J.changer_langue(); J.ui.aller("monde"); await photo("w_accueil"); w().difficulte = "difficile"; J.entrer("Jibey"); J._spawn = 1e9; w().t = 60; J.ui.ouvrir_sac(false, "partie"); await photo("w_partie"); J.P.inv = {"bois": 30, "pierre": 10}; J.ui.ouvrir_etabli("armurerie"); await photo("w_prix")
 ## Champignons : cueillir, poser devant chez soi, reprendre, manger, s'éclairer ; et où ils poussent
 func champignons() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -1304,7 +1324,7 @@ func permanent() -> void:
 	J.garder_serveur(0, "Chez nous", "127.0.0.1:24700", "troll qui dort"); J.ui.aller("monde"); B.call("s_0").pressed.emit(); ok("entré", await jusque(func(): return J.actif, 6) and w().graine == 77 and J.invite and J.permanent)
 	ok("nouveau venu : au village, premier objectif", J.P.q == 0 and J.P.lit == null and J.moi.p == w().depart); await att(3); ok("personne d'autre : le serveur n'a pas de personnage", J.autres.is_empty())
 	var t: float = w().t; J.betes.clear(); w().t = 205; ok("monstres et animaux du serveur", await jusque(func(): return J.betes.size() + w().animaux.size() > 0, 15)); await att(.5); ok("l'heure vient du serveur", absf(w().t - t) < 40)
-	J.changer_rythme(); ok("rythme changé depuis un téléphone", await jusque(func(): return w().rythme == 1, 3)); var c := vide(); J.poser(c, 4, "lit"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J._utiliser(c); J.P.q = 4; var ici: Vector2 = J.moi.p; await att(.5); J.sauver(); await att(1)
+	J.changer_rythme(); ok("rythme changé depuis un téléphone", await jusque(func(): return w().rythme == 1, 3)); J.changer_difficulte(1); ok("difficulté aussi", await jusque(func(): return w().difficulte == "difficile", 3)); var c := vide(); J.poser(c, 4, "lit"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J._utiliser(c); J.P.q = 4; var ici: Vector2 = J.moi.p; await att(.5); J.sauver(); await att(1)
 	var relu = Jeu._relire(Jeu.FICHIER); ok("fermé en pleine visite : ma partie reste la mienne", relu.joueur.q == 7 and relu.joueur.lit == lit and relu.monde.graine == 4242)
 	J.sortir("monde"); ok("rentré chez moi", a_moi.call()); await att(1); J.ui.aller("monde"); B.call("s_0").pressed.emit(); await jusque(func(): return J.actif, 6)
 	ok("retrouve place, lit et objectif", J.actif and J.P.q == 4 and J.P.lit == ici and J.moi.p.distance_to(ici) < .3 and w().objet(c) == "lit" and w().rythme == 1); await att(11)

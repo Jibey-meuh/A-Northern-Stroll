@@ -503,4 +503,7 @@ const EN := {
 	"Points de vie : %d / %d": "Hit points: %d / %d", "%d au départ": "%d to start with", "+%d : %d plats goûtés sur %d": "+%d: %d of %d meals tasted", "+%d : niveaux de compétence": "+%d: skill levels", "+%d : plat en cours": "+%d: current meal", "Goûte de nouveaux plats et progresse : ta vie monte pour toujours.": "Taste new meals and improve your skills: your health goes up for good.",
 	"Outils": "Tools", "Plats": "Meals", "Ingrédients": "Ingredients", "Manger": "Eat", "Une surprise à chaque bouchée.": "A surprise in every bite.",
 	"Les ingrédients se cuisinent : grille-les en touchant un feu, ou prépare de bons plats à la cuisine.": "Ingredients need cooking: tap a fire to grill them, or make proper meals in the kitchen.",
+	"Très facile": "Very easy", "Facile": "Easy", "Normale": "Normal", "Difficile": "Hard", "Très difficile": "Very hard", "Difficulté : %s": "Difficulty: %s",
+	"Ennemis : vie %d %%, force %d %%, nombre %d %%. Fabriquer coûte %d %%. Guérison au repos : %d %%.": "Enemies: health %d%%, strength %d%%, number %d%%. Crafting costs %d%%. Healing at rest: %d%%.",
+	"Une chance sur %d de doubler le butin.": "One chance in %d of double loot.",
 }

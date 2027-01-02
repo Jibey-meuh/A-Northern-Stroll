@@ -25,6 +25,7 @@ signal change(c: Vector2i)
 
 var graine := 1
 var t := 20.0
+var difficulte := "normal"   ## clé dans Donnees.DIFFICULTES
 var rythme := 0            ## numéro dans Donnees.RYTHMES
 var boss1 := false
 var vaincus := {}          ## boss vaincus après le premier : nom -> true
@@ -570,6 +571,7 @@ func bouger(p: Vector2, d: Vector2, r: float, bete := false) -> Array:
 ## Portail suivant de la même couleur, ou null s'il est seul
 func autre_passage(c: Vector2i):
 	var L := passages.keys().filter(func(x): return passages[x] == passages.get(c, -1)); L.sort(); var i := L.find(c); return L[(i + 1) % L.size()] if i >= 0 and L.size() > 1 else null
+func defi(cle: String) -> float: return Donnees.DIFFICULTES[difficulte][cle]
 func vitesse() -> float: return Donnees.RYTHMES[rythme][1]
 func est_nuit() -> bool: return fmod(t, Donnees.JOUR) > Donnees.NUIT
 func feu_proche(p: Vector2, d: float):
@@ -577,11 +579,12 @@ func feu_proche(p: Vector2, d: float):
 	return null
 
 func _lieux(villes: bool) -> Array: return villages.filter(func(v): return v.ville() == villes).map(func(v): return v.c)
-func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "difficulte": difficulte, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
 	var w := Monde.new(s.graine, false); w.t = float(s.get("t", 20.0)); if s.get("rythme") is int: w.rythme = clampi(s.rythme, 0, Donnees.RYTHMES.size() - 1)
+	if s.get("difficulte") is String and Donnees.DIFFICULTES.has(s.difficulte): w.difficulte = s.difficulte
 	w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)
 	for c in s.modifs:
