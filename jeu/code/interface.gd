@@ -9,7 +9,9 @@ var hud := Control.new(); var barre := Control.new(); var calque := Control.new(
 var b_carte: Touche; var mini_: MiniCarte; var b_agir: Touche; var b_manger: Touche; var b_esquive: Touche; var b_pouvoir: Touche; var souffle := Control.new(); var _souffle := -1.0; var _plat := 0; var touches: Array[Touche] = []; var outils: Array[Touche] = []
 var l_quete := Label.new(); var l_temps := Label.new(); var l_dire := Label.new(); var f_dire := PanelContainer.new(); var coeurs := Control.new(); var res := Control.new(); var boss := Control.new()
 var nom := LineEdit.new(); var village := LineEdit.new(); var l_etat := Label.new()
-var l_monde := Button.new(); var b_ecran: Button; var _bas: VBoxContainer; var _zone := Rect2i(); var _zone_t := 0.0; var _noir := ColorRect.new()
+var _vue := ""; var _col: BoxContainer; var _bas: VBoxContainer   ## accueil : page ouverte, ses deux colonnes, et ce qui va tout en bas
+var _creer := false; var _teint := 0; var _ordre := []; var _tous := false; var _code := false   ## nouveau personnage ou non, couleur essayée, mondes dans l'ordre de la page, liste dépliée, champ du code ouvert
+var _zone := Rect2i(); var _zone_t := 0.0; var _noir := ColorRect.new()
 var _vest: VBoxContainer; var _mannequin := {}; var _onglet := "bonnet"; var _essai := {"habit": "", "bonnet": ""}   ## vestiaire ouvert, personnage qui essaie, vêtements essayés
 var _calque := true; var textes := []; var marge := Rect2(); var _msg := 0.0; var _lettres := 0.0; var pv := 10; var _boss_nom := ""; var _boss_v := -1.0; var stick_p := Vector2.ZERO; var stick_v := Vector2.ZERO
 
@@ -63,7 +65,8 @@ func preparer(j: Node) -> void:
 	_noir.color = Color("1b1430"); _noir.set_anchors_preset(Control.PRESET_FULL_RECT); _noir.mouse_filter = Control.MOUSE_FILTER_IGNORE; _noir.modulate.a = 0; calque.add_child(_noir)
 	b_tourne.size = Vector2(52, 52); b_tourne.visible = false; b_tourne.focus_mode = Control.FOCUS_NONE; for k in ["normal", "hover", "pressed"]: b_tourne.add_theme_stylebox_override(k, _boite(Color("5f6368e6"), 26))
 	b_tourne.draw.connect(_dessiner_tourne); b_tourne.pressed.connect(func(): b_tourne.visible = false; jeu.son.jouer("clic"); _couche = _vers if _vers != DisplayServer.SCREEN_PORTRAIT else _couche; jeu.tourner_vers(_vers)); add_child(b_tourne)
-	_accueil(); get_viewport().size_changed.connect(placer); placer()
+	nom.placeholder_text = "Ton prénom"; nom.max_length = 14; village.placeholder_text = "Nom du village (ou adresse)"; village.max_length = 24; for c in [nom, village]: c.custom_minimum_size.y = 46
+	aller("persos"); get_viewport().size_changed.connect(placer); placer()
 
 func placer() -> void:
 	var v := get_viewport().get_visible_rect().size; marge = Rect2(Vector2.ZERO, v); if jeu.actif: jeu._lacher()
@@ -112,14 +115,16 @@ func rafraichir() -> void:
 		var c := Donnees.prix(id, jeu.teinte_de(id)); b.pastille = Color(Donnees.TEINTES[o.teintes][jeu.teinte_de(id)].c[0]) if o.has("teintes") else Color.TRANSPARENT
 		b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if id in ["graine", "houe"] else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else icone_outil(Donnees.TOOLS[jeu.outil].id); b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
-	b_ecran.text = ECRANS[clampi(P.ecran, 0, 2)]; l_monde.text = tr("Monde : %s") % Codes.ecrire(jeu.w.graine)
+	if accueil.visible and not jeu.actif: aller(_vue)
 	if panneau.visible and jeu.actif and _vest: _vestiaire.call_deferred()
 	elif panneau.visible and jeu.actif and panneau.get_meta("sac", false): _sur_place(ouvrir_sac.bind(true))
 	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): _sur_place(ouvrir_etabli.bind(panneau.get_meta("etabli")))
 ## Refait un menu sans perdre sa place dans la page
 func _sur_place(ouvrir: Callable) -> void:
-	var y: int = panneau.get_child(-1).scroll_vertical; ouvrir.call(); if y == 0: return
-	var sc: ScrollContainer = panneau.get_child(-1); var b := sc.get_v_scroll_bar(); sc.set_meta("y", y)
+	var y: int = panneau.get_child(-1).scroll_vertical; ouvrir.call(); _garder_place(panneau.get_child(-1), y)
+func _garder_place(sc: ScrollContainer, y: int) -> void:
+	if y == 0: return
+	var b := sc.get_v_scroll_bar(); sc.set_meta("y", y)
 	b.changed.connect(func(): if sc.has_meta("y") and b.max_value - b.page >= mini(y, 1): sc.scroll_vertical = y; sc.remove_meta("y"))
 func _coeurs() -> void:
 	for i in 5:
@@ -195,13 +200,15 @@ func _grille(p: Control, l: float, ecart := 6) -> GridContainer:
 	var g := GridContainer.new(); g.set_meta("case", l); for c in ["h_separation", "v_separation"]: g.add_theme_constant_override(c, ecart)
 	p.add_child(g); var m := p; while not m.has_meta("large"): m = m.get_parent()
 	_colonnes(g, _largeur(m.get_meta("large"))); return g
-func _colonnes(g: GridContainer, l: float) -> void: var e := g.get_theme_constant("h_separation"); g.columns = maxi(1, int((l + e) / (g.get_meta("case") + e)))
+func _colonnes(g: GridContainer, l: float) -> void:
+	if g.has_meta("demi") and l >= 560: l = (l - 9) / 2   # dans une des deux colonnes de l'accueil
+	var e := g.get_theme_constant("h_separation"); g.columns = maxi(1, int((l + e) / (g.get_meta("case") + e)))
 ## Le téléphone a tourné : les menus ouverts changent de largeur et de colonnes sans être refaits
 func _adapter() -> void:
 	for m in find_children("*", "VBoxContainer", true, false):
 		if not m.has_meta("large"): continue
 		var l := _largeur(m.get_meta("large")); m.custom_minimum_size.x = l; for g in m.find_children("*", "GridContainer", true, false): if g.has_meta("case"): _colonnes(g, l)
-	if _bas: var b: BoxContainer = accueil.find_child("colonnes", true, false); b.vertical = _largeur(true) < 560; var ou: Node = b.get_parent() if b.vertical else b.get_child(0); if _bas.get_parent() != ou: _bas.reparent(ou)
+	if _col: _col.vertical = _largeur(true) < 560; var ou: Node = _col.get_parent() if _col.vertical else _col.get_child(0); if _bas.get_parent() != ou: _bas.reparent(ou)
 func _carte(parent: Control, large: bool) -> VBoxContainer:
 	var sc := ScrollContainer.new(); sc.set_anchors_preset(Control.PRESET_FULL_RECT); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; parent.add_child(sc); var ce := CenterContainer.new(); ce.size_flags_horizontal = 3; ce.size_flags_vertical = 3; sc.add_child(ce); sc.scroll_deadzone = 12; _laisser_glisser.call_deferred(sc)   # 12 : un doigt qui tremble appuie, il ne fait pas défiler
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _boite(Color(PRUNE, .95), 24, 18)); ce.add_child(p); var v := VBoxContainer.new(); v.set_meta("large", large); v.custom_minimum_size.x = _largeur(large); v.add_theme_constant_override("separation", 9); p.add_child(v); return v
@@ -225,22 +232,98 @@ func _volume(p: Control, s: String, cle: String, bs: Button) -> void:
 	for b in [moins, plus]: b.custom_minimum_size.x = 56; b.add_theme_font_size_override("font_size", 22)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ecrire.call()
 func _texte(p: Control, s: String, t := 15, c := Color.WHITE) -> Label: var l := Label.new(); l.text = s; l.add_theme_font_size_override("font_size", t); l.add_theme_color_override("font_color", c); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(l); return l
-func _accueil() -> void:
-	var page := _carte(accueil, true); var co := BoxContainer.new(); co.name = "colonnes"; co.vertical = true; co.add_theme_constant_override("separation", 9); page.add_child(co); var V := []   # couché : qui je suis à gauche, où je joue à droite
-	for p in [co, co, page]: var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 9); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.add_child(q); V.append(q)
-	var v: VBoxContainer = V[0]; _bas = V[2]; _texte(v, "A Northern Stroll", 32).horizontal_alignment = 1; _texte(v, "Le jour, cultive et bâtis ton village. La nuit, le folklore se réveille.", 14)
-	nom.placeholder_text = "Ton prénom"; nom.max_length = 14; nom.text = jeu.P.nom; nom.custom_minimum_size.y = 46; v.add_child(nom); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
-	for i in 6: var b := Button.new(); b.custom_minimum_size = Vector2(0, 40); b.size_flags_horizontal = 3; h.add_child(b); b.pressed.connect(func(): jeu.P.c = i; jeu.son.jouer("clic"); _couleurs(h))
-	_couleurs(h); v = V[1]; _bouton(v, "Jouer seul", func(): jeu.entrer(nom.text)); l_monde = _bouton(v, "", ouvrir_mondes, true); _texte(v, "Avec des copains, sur le même Wi-Fi", 14, OR); village.placeholder_text = "Nom du village (ou adresse)"; village.max_length = 24; village.custom_minimum_size.y = 46; v.add_child(village)
-	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 8); v.add_child(g); for a in [["Héberger", jeu.heberger], ["Rejoindre", jeu.rejoindre]]: _bouton(g, a[0], func(): a[1].call(nom.text, village.text), true).size_flags_horizontal = 3
-	v = _bas; var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); v.add_child(r); b_ecran = _bouton(r, "", jeu.changer_ecran)
-	for b in [_bouton(r, LANGUE, jeu.changer_langue), b_ecran]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
-	_texte(v, "v%s · %s" % [ProjectSettings.get_setting("application/config/version"), ProjectSettings.get_setting("application/config/date", "")], 12, Color(1, 1, 1, .6)).horizontal_alignment = 1
-	l_etat = _texte(v, "", 13, OR); l_etat.visible = false
+# ---------- accueil : le personnage, puis le monde ----------
+## Pages : « persos » (choisir), « heros » (créer ou modifier), « monde » (choisir et partir). Refaire la page ouverte garde sa place et ce qui est écrit
+func aller(vue: String) -> void:
+	if vue == "persos" and not jeu.persos(): vue = "heros"; if _vue != "heros" or not _creer: _creer = true; _teint = 0; nom.text = ""
+	var y: int = accueil.get_child(0).scroll_vertical if vue == _vue and accueil.get_child_count() else 0
+	if vue == "monde" and vue != _vue: _ordre = jeu.mondes(); _tous = false; _code = false
+	for c in [nom, village]: if c.get_parent(): c.get_parent().remove_child(c)
+	for c in accueil.get_children(): accueil.remove_child(c); c.queue_free()
+	_vue = vue; var page := _carte(accueil, true); _col = BoxContainer.new(); _col.add_theme_constant_override("separation", 9); page.add_child(_col); var V := []   # couché : deux colonnes
+	for p in [_col, _col, page]: var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 9); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.add_child(q); V.append(q)
+	_bas = V[2]
+	match vue:
+		"persos": _choix_perso(V[0], V[1])
+		"heros": _atelier_perso(V[0], V[1])
+		"monde": _choix_monde(V[0], V[1])
+	if vue != "monde": _pied()
+	_adapter(); _garder_place(accueil.get_child(0), y)
+## Bouton retour du téléphone ; faux s'il n'y a pas de page avant celle-ci
+func reculer() -> bool:
+	if _vue == "persos" or not jeu.persos(): return false
+	jeu._renoncer(); aller("persos" if _vue == "monde" or _creer else "monde"); return true
+func _pied() -> void:
+	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); _bas.add_child(r)
+	for b in [_bouton(r, LANGUE, jeu.changer_langue), _bouton(r, ECRANS[clampi(jeu.P.ecran, 0, 2)], jeu.changer_ecran)]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
+	_texte(_bas, "v%s · %s" % [ProjectSettings.get_setting("application/config/version"), ProjectSettings.get_setting("application/config/date", "")], 12, Color(1, 1, 1, .6)).horizontal_alignment = 1
+	l_etat = _texte(_bas, "", 13, OR); l_etat.visible = false
+func _portrait(Q: Dictionary, c := -1) -> Texture2D: return jeu.rendu.apercu("perso", jeu.tenue_de(Q), clampi(Q.c if c < 0 else c, 0, 5))
+func _avancee(q: int) -> String: return tr("Objectif %d sur %d") % [q + 1, Donnees.QUETES.size()] if q else tr("Nouveau départ")
+func _choix_perso(v: Control, d: Control) -> void:
+	_texte(v, "A Northern Stroll", 32).horizontal_alignment = 1; _texte(v, "Le jour, cultive et bâtis ton village. La nuit, le folklore se réveille.", 14)
+	_texte(d, "Choisis ton personnage", 20); var g := _grille(d, 142, 8); g.set_meta("demi", true)
+	for Q in jeu.persos():
+		var b := _bouton_image(g, "%s\n%s" % [Q.nom, _avancee(Q.q)], _portrait(Q), _prendre_perso.bind(Q.id), Q.id == jeu.P.id, true)
+		b.name = "p_%d" % Q.id; b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_bouton_image(g, "Nouveau personnage", jeu.rendu.apercu("perso", 0, 6), _ouvrir_atelier.bind(true), false, false).name = "nouveau"
+func _prendre_perso(id: int) -> void:
+	if jeu.choisir_perso(id): aller("monde")
+	else: etat("Ce personnage n’a pas pu être ouvert. Rien n’est perdu.")
+func _ouvrir_atelier(creer: bool) -> void:
+	_creer = creer; nom.text = "" if creer else jeu.P.nom; _teint = jeu.persos().size() % 6 if creer else clampi(jeu.P.c, 0, 5); aller("heros")
+func _atelier_perso(v: Control, d: Control) -> void:
+	var Q: Dictionary = Jeu.neuf() if _creer else jeu.P; _texte(v, "Nouveau personnage" if _creer else "Modifier le personnage", 20).horizontal_alignment = 1; var im := _vignette(v, _portrait(Q, _teint), Vector2(192, 144))
+	_texte(d, "Son prénom et sa couleur", 14); d.add_child(nom); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); d.add_child(h)
+	for i in 6: var b := Button.new(); b.name = "c_%d" % i; b.custom_minimum_size = Vector2(0, 40); b.size_flags_horizontal = 3; h.add_child(b); b.pressed.connect(func(): _teint = i; jeu.son.jouer("clic"); im.texture = _portrait(Q, i); _couleurs(h))
+	_couleurs(h); if _creer: _texte(d, "Il part avec un gourdin, une houe et quelques graines. Tes autres personnages gardent tout.", 13, Color(1, 1, 1, .7))
+	_bouton(d, "Créer" if _creer else "Enregistrer", func():
+		if (jeu.creer_perso if _creer else jeu.modifier_perso).call(nom.text, _teint): aller("monde")
+		else: etat("La sauvegarde a échoué. Vérifie la place libre du téléphone.")
+	).name = "valider"
+	if not jeu.persos(): return
+	_bouton(d, "Retour", reculer, true)
+	if _creer: return
+	var s := _bouton(d, "Supprimer ce personnage", func(): pass, true); s.name = "supprimer"; s.pressed.connect(_supprimer_perso.bind(s))
+func _supprimer_perso(b: Button) -> void:
+	if b.text != SUR: b.text = SUR; return
+	if jeu.supprimer_perso(): aller("persos")
+	else: etat("La sauvegarde a échoué. Vérifie la place libre du téléphone.")
+const SUR := "Appuie encore : il disparaîtra pour toujours, avec son sac."
+const COURT := 3   ## mondes montrés avant de déplier la liste
+func _choix_monde(v: Control, d: Control) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h); _vignette(h, _portrait(jeu.P), Vector2(96, 72)); var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(q)
+	_texte(q, jeu.P.nom, 20).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; var r := HBoxContainer.new(); q.add_child(r)
+	for a in [["Changer", reculer, "changer"], ["Modifier", _ouvrir_atelier.bind(false), "modifier"]]: var b := _bouton(r, a[0], a[1], true); b.name = a[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
+	_texte(v, "Choisis un monde", 20); if not jeu.w.graine in _ordre: _ordre.push_front(jeu.w.graine)
+	var err := Label.new(); var ouvrir := func(g: int):
+		if jeu.changer_monde(g): _code = false; aller("monde")
+		else: err.visible = true; err.text = "Ce monde n’a pas pu être ouvert. Rien n’est perdu."
+	for i in _ordre.size():
+		var g: int = _ordre[i]; var ici: bool = g == jeu.w.graine; if i >= COURT and not _tous and not ici: continue
+		var b := _bouton(v, "%s%s\n%s" % [Codes.ecrire(g), " ✓" if ici else "", _avancee(jeu.avance(g))], ouvrir.bind(g)); b.name = "m_%d" % g; b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; b.add_theme_font_size_override("font_size", 15)
+		for k in ["normal", "hover", "pressed"]:
+			var x := _boite(Color(1, 1, 1, .14), 14, 6); if ici: x.border_color = OR; x.set_border_width_all(3)
+			b.add_theme_stylebox_override(k, x)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
+	if _ordre.size() > COURT and not _tous: _bouton(v, tr("Tous tes mondes (%d)") % _ordre.size(), func(): _tous = true; aller("monde"), true).name = "tous"
+	_bouton(v, "Jouer seul", jeu.jouer).name = "jouer"; var n := HBoxContainer.new(); n.add_theme_constant_override("separation", 8); v.add_child(n)
+	for a in [["Nouveau monde", func(): ouvrir.call(randi() % Codes.NB), "hasard"], ["Écrire un code", func(): _code = not _code; aller("monde"), "code"]]: var b := _bouton(n, a[0], a[1], true); b.name = a[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
+	if _code:
+		_texte(v, "Trois mots suffisent pour recréer la même île, avec ses donjons. Tes autres mondes sont gardés.", 13); var champ := LineEdit.new(); champ.name = "champ"; champ.placeholder_text = "Code : trois mots"; champ.max_length = 48; champ.custom_minimum_size.y = 46; v.add_child(champ)
+		_bouton(v, "Aller dans ce monde", func():
+			var c := Codes.lire(champ.text)
+			if c.has("g"): ouvrir.call(c.g)
+			else: err.visible = true; err.text = tr(c.erreur) % c.mots if c.has("mots") else c.erreur
+		).name = "y_aller"
+	v.add_child(err); err.visible = false; err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; err.add_theme_font_size_override("font_size", 13); err.add_theme_color_override("font_color", OR)
+	_texte(d, "Avec des copains, sur le même Wi-Fi", 14, OR); d.add_child(village); var t := HBoxContainer.new(); t.add_theme_constant_override("separation", 8); d.add_child(t)
+	for a in [["Héberger", jeu.heberger], ["Rejoindre", jeu.rejoindre]]: _bouton(t, a[0], func(): a[1].call(jeu.P.nom, village.text), true).size_flags_horizontal = 3
+	_texte(d, "Héberger ouvre le monde choisi. Rejoindre t’emmène dans celui d’un copain.", 13, Color(1, 1, 1, .7)); l_etat = _texte(d, "", 13, OR); l_etat.visible = false
 func _couleurs(h: HBoxContainer) -> void:
 	for i in 6:
 		var s := _boite(Color(Modeles.COULEURS[i]), 13)
-		if i == jeu.P.c: s.border_color = Color.WHITE; s.set_border_width_all(4)
+		if i == _teint: s.border_color = Color.WHITE; s.set_border_width_all(4)
 		for k in ["normal", "hover", "pressed"]: h.get_child(i).add_theme_stylebox_override(k, s)
 func etat(s: String) -> void: l_etat.text = s; l_etat.visible = s != ""
 ## Le sac a trois pages : l'inventaire seul, le héros, puis la partie et ses réglages
@@ -286,7 +369,7 @@ func _reglages(v: Control) -> void:
 	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not hote
 	for b in o.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
-	_bouton(v, "Retour à l’accueil", jeu.sortir, true)
+	_bouton(v, "Changer de personnage ou de monde", jeu.sortir, true)
 
 # ---------- outils ----------
 ## Niveau montré : celui qu'on a, ou le premier qu'on pourra fabriquer
@@ -492,28 +575,12 @@ func ouvrir_teintes(id: String) -> void:
 func ouvrir_menu() -> void:
 	var v := _panneau("menu"); _texte(v, "Menu", 20); _bouton(v, "Reprendre", func(): panneau.visible = false)
 	_bouton(v, "Sauvegarder", func(): panneau.visible = false; dire("Partie sauvegardée." if jeu.sauver() else "La sauvegarde a échoué. Vérifie la place libre du téléphone."), true)
-	_bouton(v, "Réglages", ouvrir_sac.bind(true, "partie"), true).name = "reglages"; _bouton(v, "Sauvegarder et quitter", jeu.quitter_jeu, true); _texte(v, "Ou appuie encore sur retour pour quitter.", 13).horizontal_alignment = 1
-## Vide le panneau et le rouvre sous un autre genre : menu, sac, carte ou mondes
+	_bouton(v, "Réglages", ouvrir_sac.bind(true, "partie"), true).name = "reglages"; _bouton(v, "Changer de personnage ou de monde", jeu.sortir, true).name = "changer"; _bouton(v, "Sauvegarder et quitter", jeu.quitter_jeu, true); _texte(v, "Ou appuie encore sur retour pour quitter.", 13).horizontal_alignment = 1
+## Vide le panneau et le rouvre sous un autre genre : menu, sac, ou carte
 func _panneau(genre: String) -> VBoxContainer:
 	_vest = null; for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "outils", "batir", "etabli", "vestiaire", "mondes", "annonces"])
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "outils", "batir", "etabli", "vestiaire", "annonces"])
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
-
-# ---------- mondes ----------
-func fermer_mondes() -> void: panneau.visible = false; accueil.visible = true; rafraichir()
-func ouvrir_mondes() -> void:
-	accueil.visible = false; var v := _panneau("mondes"); _texte(v, "Tes mondes", 20); _texte(v, "Trois mots suffisent pour recréer la même île, avec ses donjons. Tes autres mondes sont gardés.", 14)
-	var champ := LineEdit.new(); champ.placeholder_text = "Code : trois mots"; champ.max_length = 48; champ.custom_minimum_size.y = 46; v.add_child(champ); var err := _texte(v, "", 13, OR); err.visible = false
-	var aller := func(g: int):
-		if jeu.changer_monde(g): fermer_mondes()
-		else: err.visible = true; err.text = "Ce monde n’a pas pu être ouvert. Rien n’est perdu."
-	_bouton(v, "Aller dans ce monde", func():
-		var r := Codes.lire(champ.text)
-		if r.has("g"): aller.call(r.g)
-		else: err.visible = true; err.text = tr(r.erreur) % r.mots if r.has("mots") else r.erreur)
-	_bouton(v, "Nouveau monde au hasard", func(): aller.call(randi() % Codes.NB))
-	for g in jeu.mondes(): _bouton(v, Codes.ecrire(g) + (" ✓" if g == jeu.w.graine else ""), aller.bind(g), true)
-	_bouton(v, "Retour", fermer_mondes)
 
 # ---------- carte (voir carte.gd) ----------
 func ouvrir_carte() -> void:

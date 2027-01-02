@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.22.0 (2027-01-02)
+
+- The game now starts by choosing a character, then a world. Each character has their own picture, bag, tools, clothes, skills and powers. / Le jeu commence maintenant par le choix du personnage, puis du monde. Chaque personnage a son image, son sac, ses outils, ses vêtements, ses compétences et ses pouvoirs.
+- Create as many characters as you like, with a name and a colour. A new one starts from scratch, with the club. / Crée autant de personnages que tu veux, avec un prénom et une couleur. Un nouveau repart de zéro, avec le gourdin.
+- Several characters can share a world: each keeps their own goals, bed and place there. / Plusieurs personnages peuvent partager un monde : chacun y garde ses objectifs, son lit et sa place.
+- The menu of the back button also lets you switch character or world, without closing the game. / Le menu du bouton retour permet aussi de changer de personnage ou de monde, sans fermer le jeu.
+- Games already started: your character, bag and worlds are all there, in the list. / Parties commencées : ton personnage, ton sac et tes mondes sont tous là, dans la liste.
+
 ## 0.21.0 (2027-01-02)
 
 - A round mini-map at the top right shows what is around you: dungeons, villages, portals, friends, and the way home (gold dot). It turns with the camera. Tap it for the big map. / Une mini-carte ronde, en haut à droite, montre ce qui t'entoure : donjons, villages, portails, copains, et la direction de chez toi (point doré). Elle tourne avec la caméra. Touche-la pour ouvrir la grande carte.
