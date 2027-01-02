@@ -7,7 +7,7 @@
 <title>A Northern Stroll</title>
 <meta name="description" content="A cute co-op game for Android: farm by day, meet folklore by night.">
 <meta property="og:title" content="A Northern Stroll">
-<meta property="og:image" content="https://jibey-meuh.github.io/A-Northern-Stroll/capture.png">
+<meta property="og:image" content="https://jibey-meuh.github.io/A-Northern-Stroll/capture-en.jpg">
 <link rel="icon" href="icone.png">
 <style>
 @font-face{font-family:Grandstander;src:url(police.ttf);font-weight:100 900;font-display:swap}
@@ -27,6 +27,11 @@ h1{margin:0;font-size:36px;line-height:1.1;font-weight:800;color:#fff}
 details{border-top:1px solid #e6d8c6;padding:10px 0}details:last-child{padding-bottom:0}summary{cursor:pointer;font-weight:700}
 a{color:#7a2e5d}
 img.vue{display:block;width:100%;height:auto;border-radius:20px;margin-top:22px}
+nav{display:flex;gap:8px;margin-top:22px}
+nav button{flex:1;min-height:48px;border:0;border-radius:16px;background:#fffaf2;color:#33263d;font:inherit;font-weight:700;cursor:pointer}
+nav button[aria-selected=true]{background:#33263d;color:#fff}
+nav button:focus-visible,summary:focus-visible{outline:3px solid #33263d;outline-offset:3px}
+summary small{font-size:14px;font-weight:500}
 footer{margin-top:22px;font-size:15px}
 html[lang=en] .fr,html[lang=fr] .en{display:none}
 </style>
@@ -37,13 +42,19 @@ html[lang=en] .fr,html[lang=fr] .en{display:none}
 <h1>A Northern Stroll</h1>
 <p class="sous"><span class="en">Farm by day, meet folklore by night, with your friends.</span><span class="fr">Le jour, on cultive. La nuit, le folklore se réveille. Et tout ça entre amis.</span></p>
 <a class="b" href="northern-stroll-%VERSION%.apk" download><span class="en">Download for Android</span><span class="fr">Télécharger pour Android</span><small>%VERSION% · %DATE% · %MO% <span class="en">MB</span><span class="fr">Mo</span></small></a>
-<img class="vue" src="capture.png" width="1236" height="800" alt="A Northern Stroll">
+<nav role="tablist" aria-label="A Northern Stroll">
+<button role="tab" id="t-jeu" aria-controls="jeu" aria-selected="true"><span class="en">The game</span><span class="fr">Le jeu</span></button>
+<button role="tab" id="t-versions" aria-controls="versions" aria-selected="false"><span class="en">Versions</span><span class="fr">Versions</span></button>
+</nav>
+<div id="jeu" role="tabpanel" aria-labelledby="t-jeu">
+<img class="vue en" src="capture-en.jpg" width="1236" height="800" alt="Three views of the game: first steps with the club, a village, northern lights" loading="lazy">
+<img class="vue fr" src="capture-fr.jpg" width="1236" height="800" alt="Trois vues du jeu : premiers pas avec le gourdin, un village, une aurore boréale" loading="lazy">
 <section class="carte">
 <h2><span class="en">What is it?</span><span class="fr">C’est quoi ?</span></h2>
-<p class="en">You arrive on an island with a sword, a hoe and a great deal of optimism. By day, you plant turnips and build your house. By night, northern folklore comes out to stretch its legs. Some of it has too many.</p>
-<p class="fr">Tu arrives sur une île avec une épée, une houe et beaucoup d’optimisme. Le jour, tu plantes des navets et tu bâtis ta maison. La nuit, le folklore du Nord sort se dégourdir les pattes. Certains en ont trop.</p>
-<ul class="en"><li><b>Build.</b> Close your walls with a door and the roof appears by itself. Nobody knows who puts it there. They have never sent a bill.</li><li><b>Make friends with animals.</b> Hens, sheep, Highland cows, foxes. Feed them well and they give you eggs, wool, milk or fairy dust.</li><li><b>Fight.</b> Beat a boss and you can take its shape: boar, wolf, frog, even dragon.</li><li><b>Explore.</b> Four lands, from the meadow to the Frozen Mountains, and dungeons with a chest to find. Three words are enough to share your world with a friend.</li><li><b>Meet people.</b> Pedlar, fortune teller, trolls around a cooking pot: passers-by stop near your village, often with a small quest.</li><li><b>Bring friends.</b> Up to 10 players on the same Wi-Fi. That makes nine people to blame when the turnips go missing.</li></ul>
-<ul class="fr"><li><b>Bâtis.</b> Ferme tes murs avec une porte, et le toit apparaît tout seul. Personne ne sait qui le pose. Il n’a jamais envoyé de facture.</li><li><b>Apprivoise.</b> Poules, moutons, vaches des Highlands, renards. Bien nourris, ils donnent des œufs, de la laine, du lait ou de la poudre de fée.</li><li><b>Combats.</b> Bats un boss et tu peux prendre sa forme : sanglier, loup, grenouille, et même dragon.</li><li><b>Explore.</b> Quatre régions, de la prairie aux Monts gelés, et des donjons avec un coffre à trouver. Trois mots suffisent pour partager ton monde avec un ami.</li><li><b>Fais des rencontres.</b> Colporteur, voyante, trolls autour d’une marmite : des passants s’arrêtent près de ton village, souvent avec une petite quête.</li><li><b>Invite tes amis.</b> Jusqu’à 10 joueurs sur le même Wi-Fi. Cela fait neuf personnes à accuser quand il manque des navets.</li></ul>
+<p class="en">You arrive on an island with a club, a hoe and a great deal of optimism. By day, you plant turnips and build your house. By night, northern folklore comes out to stretch its legs. Some of it has too many.</p>
+<p class="fr">Tu arrives sur une île avec un gourdin, une houe et beaucoup d’optimisme. Le jour, tu plantes des navets et tu bâtis ta maison. La nuit, le folklore du Nord sort se dégourdir les pattes. Certains en ont trop.</p>
+<ul class="en"><li><b>Craft.</b> Your club does everything, but slowly. A little wood makes a hatchet, a pickaxe and a sword, and the forge then improves them, all the way to frost.</li><li><b>Build.</b> Close your walls with a door and the roof appears by itself. Nobody knows who puts it there. They have never sent a bill.</li><li><b>Make friends with animals.</b> Hens, sheep, Highland cows, foxes. Feed them well and they give you eggs, wool, milk or fairy dust.</li><li><b>Fight.</b> Beat a boss and you can take its shape: boar, wolf, frog, even dragon.</li><li><b>Explore.</b> Four lands, from the Celtic Glade to the Frozen Mountains, dungeons with a chest to find, and five villages with their sellers and guards. Three words are enough to share your world with a friend.</li><li><b>Look up.</b> Rainbows, sunsets, shooting stars and northern lights.</li><li><b>Meet people.</b> Pedlar, fortune teller, trolls around a cooking pot: passers-by stop near your village, often with a small quest.</li><li><b>Change heroes.</b> Create several characters, each with their own bag, clothes and powers.</li><li><b>Bring friends.</b> Up to 10 players on the same Wi-Fi. That makes nine people to blame when the turnips go missing.</li></ul>
+<ul class="fr"><li><b>Fabrique.</b> Ton gourdin sait tout faire, mais lentement. Un peu de bois suffit pour une hachette, une pioche et une épée, et la forge les améliore ensuite, jusqu’au givre.</li><li><b>Bâtis.</b> Ferme tes murs avec une porte, et le toit apparaît tout seul. Personne ne sait qui le pose. Il n’a jamais envoyé de facture.</li><li><b>Apprivoise.</b> Poules, moutons, vaches des Highlands, renards. Bien nourris, ils donnent des œufs, de la laine, du lait ou de la poudre de fée.</li><li><b>Combats.</b> Bats un boss et tu peux prendre sa forme : sanglier, loup, grenouille, et même dragon.</li><li><b>Explore.</b> Quatre régions, de la Clairière celte aux Monts gelés, des donjons avec un coffre à trouver, et cinq villages avec leurs vendeurs et leurs gardes. Trois mots suffisent pour partager ton monde avec un ami.</li><li><b>Lève les yeux.</b> Arcs-en-ciel, couchers de soleil, étoiles filantes et aurores boréales.</li><li><b>Fais des rencontres.</b> Colporteur, voyante, trolls autour d’une marmite : des passants s’arrêtent près de ton village, souvent avec une petite quête.</li><li><b>Change de héros.</b> Crée plusieurs personnages, chacun avec son sac, ses vêtements et ses pouvoirs.</li><li><b>Invite tes amis.</b> Jusqu’à 10 joueurs sur le même Wi-Fi. Cela fait neuf personnes à accuser quand il manque des navets.</li></ul>
 <p class="en">Free, no ads, no account, in English and French. The game is still being built: if something strange happens, it is either a bug or folklore.</p>
 <p class="fr">Gratuit, sans publicité, sans compte, en français et en anglais. Le jeu est encore en chantier : s’il arrive quelque chose de bizarre, c’est un bug ou du folklore.</p>
 </section>
@@ -78,8 +89,23 @@ html[lang=en] .fr,html[lang=fr] .en{display:none}
 <p class="fr">Essaie <a href="https://github.com/Jibey-meuh/A-Northern-Stroll/raw/apk/northern-stroll-%VERSION%.apk">le deuxième lien</a>.</p>
 </details>
 </section>
-<footer><a href="https://github.com/Jibey-meuh/A-Northern-Stroll"><span class="en">Source code (GPL v3)</span><span class="fr">Code source (GPL v3)</span></a> · <a href="https://github.com/Jibey-meuh/A-Northern-Stroll/blob/main/CHANGELOG.md"><span class="en">What's new</span><span class="fr">Nouveautés</span></a></footer>
+</div>
+<div id="versions" role="tabpanel" aria-labelledby="t-versions">
+<section class="carte">
+<h2><span class="en">What each version brings</span><span class="fr">Ce que chaque version apporte</span></h2>
+%VERSIONS%
+</section>
+</div>
+<footer><a href="https://github.com/Jibey-meuh/A-Northern-Stroll"><span class="en">Source code (GPL v3)</span><span class="fr">Code source (GPL v3)</span></a> · <a href="#versions"><span class="en">What's new</span><span class="fr">Nouveautés</span></a></footer>
 </main>
-<script>if(/^fr/i.test(navigator.language))document.documentElement.lang='fr'</script>
+<script>
+if(/^fr/i.test(navigator.language))document.documentElement.lang='fr'
+const onglets=[...document.querySelectorAll('[role=tab]')]
+function voir(){const v=location.hash=='#versions'?'versions':'jeu';for(const o of onglets){const k=o.getAttribute('aria-controls');o.setAttribute('aria-selected',k==v);o.tabIndex=k==v?0:-1;document.getElementById(k).hidden=k!=v}}
+function aller(k){history.replaceState(null,'',k=='versions'?'#versions':location.pathname+location.search);voir()}
+onglets.forEach((o,i)=>{o.onclick=()=>aller(o.getAttribute('aria-controls'));o.onkeydown=e=>{if(e.key=='ArrowLeft'||e.key=='ArrowRight'){const a=onglets[1-i];aller(a.getAttribute('aria-controls'));a.focus()}}})
+document.querySelector('footer a[href="#versions"]').onclick=e=>{e.preventDefault();aller('versions');document.querySelector('nav').scrollIntoView()}
+onhashchange=voir;voir()
+</script>
 </body>
 </html>
