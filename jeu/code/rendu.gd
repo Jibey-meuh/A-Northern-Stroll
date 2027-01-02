@@ -383,6 +383,8 @@ func _joueur_animal(P: Dictionary, j: Dictionary) -> void:
 func _rouler(b: Node3D, reste: float, mil: float) -> void:
 	if reste <= 0: return
 	var a := (1 - reste / Donnees.ESQUIVE.t) * TAU; b.rotation = Vector3(a, 0, 0); b.position = Vector3(0, mil - mil * cos(a) + .12 * sin(a / 2), -mil * sin(a))
+## Hache, pioche, houe, marteau : demi-tour du manche, pour que le fer regarde devant le personnage. 0 pour les armes qui balaient
+func _fer(lame: int) -> float: var n: String = Donnees.LAMES[clampi(lame, 0, Donnees.LAMES.size() - 1)]; return PI if n == "marteau" or n.begins_with("hache") or n.begins_with("pioche") or n.begins_with("houe") else 0.0
 ## j : Dictionary {id, p, a, c, epee, marche, coup, touche, ko, forme, roule, fonce}
 func _joueur(j: Dictionary, dt: float) -> void:
 	var P = _persos.get(j.id)
@@ -407,7 +409,9 @@ func _joueur(j: Dictionary, dt: float) -> void:
 	P.corps.scale = Vector3(2 - r, r, 2 - r); P.tete.position.y = .68 * r; P.tete.rotation = Vector3(0, 0 if j.marche else sin(t * .7 + P.ph) * .22, s * .07)   # respire et regarde autour de lui
 	P.b.rotation.x = -1.45 if j.ko else 0.0; if j.ko: P.b.position.y = .2
 	_rouler(P.b, j.roule, .45); if P.animal: _joueur_animal(P, j)
-	var k: float = j.coup; P.main.rotation = Vector3(.1 if k > 0 else -.7, 1.7 - (1 - k) * 3.3 if k > 0 else .1, 0); P.main.position = Vector3(.3 - ((1 - k) * .25 if k > 0 else 0.0), .45, .08)
+	var k: float = j.coup; var fer := _fer(j.epee)
+	if k > 0 and fer: P.main.rotation = Vector3(lerpf(-1.9, .4, (1 - k) * (1 - k)), -.2, fer); P.main.position = Vector3(.3, .5, .12)   # de haut en bas, le fer devant
+	else: P.main.rotation = Vector3(.1 if k > 0 else -.7, 1.7 - (1 - k) * 3.3 if k > 0 else .1, fer); P.main.position = Vector3(.3 - ((1 - k) * .25 if k > 0 else 0.0), .45, .08)
 	P.g.visible = not (j.touche and int(t * 14) % 2 == 1) and not _invisible(j.p); P.vu = t
 	if j.marche and not j.ko:
 		P.pas += dt
@@ -418,7 +422,7 @@ static var _soudes := {}
 func _souder_corps(P: Dictionary, j: Dictionary) -> void:
 	var cle := [P.c, P.eq, j.has("nain")]
 	if not _soudes.has(cle):
-		var st := SurfaceTool.new(); var L := [[P.corps.mesh, Transform3D.IDENTITY], [P.tete.mesh, Transform3D(Basis(), Vector3(0, .68, 0))], [P.jg.mesh, Transform3D(Basis(), P.jg.position)], [P.jd.mesh, Transform3D(Basis(), P.jd.position)], [P.lame.mesh, Transform3D(Basis.from_euler(Vector3(-.7, .1, 0)), Vector3(.3, .45, .08))]]
+		var st := SurfaceTool.new(); var L := [[P.corps.mesh, Transform3D.IDENTITY], [P.tete.mesh, Transform3D(Basis(), Vector3(0, .68, 0))], [P.jg.mesh, Transform3D(Basis(), P.jg.position)], [P.jd.mesh, Transform3D(Basis(), P.jd.position)], [P.lame.mesh, Transform3D(Basis.from_euler(Vector3(-.7, .1, _fer(j.epee))), Vector3(.3, .45, .08))]]
 		if j.has("nain"): L.append([Modeles.maillage("barbe"), L[1][1]])
 		for x in L: st.append_from(x[0], 0, x[1])
 		_soudes[cle] = st.commit()

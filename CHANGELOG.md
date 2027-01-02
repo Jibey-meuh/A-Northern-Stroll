@@ -14,6 +14,11 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - In worlds already started, the towns settle away from what you built, and villages and mossy chests stay where they are. / Dans les mondes déjà commencés, les villes s'installent loin de ce que tu as construit, et les villages et les coffres moussus restent à leur place.
 - All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
 
+## 0.25.1 (2027-01-02)
+**Axes the right way round / Les haches dans le bon sens**
+
+- Axes, pickaxes, hoes and the hammer now strike from top to bottom, with the blade facing forward, in your hands and your friends' too. / La hache, la pioche, la houe et le marteau frappent maintenant de haut en bas, le fer vers l'avant, chez toi comme chez tes copains.
+
 ## 0.25.0 (2027-01-02)
 **Hidden treasures / Trésors cachés**
 
