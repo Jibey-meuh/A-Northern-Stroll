@@ -237,7 +237,7 @@ func _texte(p: Control, s: String, t := 15, c := Color.WHITE) -> Label: var l :=
 func aller(vue: String) -> void:
 	if vue == "persos" and not jeu.persos(): vue = "heros"; if _vue != "heros" or not _creer: _creer = true; _teint = 0; nom.text = ""
 	var y: int = accueil.get_child(0).scroll_vertical if vue == _vue and accueil.get_child_count() else 0
-	if vue == "monde" and vue != _vue: _ordre = jeu.mondes(); _tous = false; _code = false
+	if vue == "monde" and vue != _vue: _srv = -1; _ordre = jeu.mondes(); _tous = false; _code = false
 	for c in [nom, village]: if c.get_parent(): c.get_parent().remove_child(c)
 	for c in accueil.get_children(): accueil.remove_child(c); c.queue_free()
 	_vue = vue; var page := _carte(accueil, true); _col = BoxContainer.new(); _col.add_theme_constant_override("separation", 9); page.add_child(_col); var V := []   # couché : deux colonnes
@@ -319,7 +319,27 @@ func _choix_monde(v: Control, d: Control) -> void:
 	v.add_child(err); err.visible = false; err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; err.add_theme_font_size_override("font_size", 13); err.add_theme_color_override("font_color", OR)
 	_texte(d, "Avec des copains, sur le même Wi-Fi", 14, OR); d.add_child(village); var t := HBoxContainer.new(); t.add_theme_constant_override("separation", 8); d.add_child(t)
 	for a in [["Héberger", jeu.heberger], ["Rejoindre", jeu.rejoindre]]: _bouton(t, a[0], func(): a[1].call(jeu.P.nom, village.text), true).size_flags_horizontal = 3
-	_texte(d, "Héberger ouvre le monde choisi. Rejoindre t’emmène dans celui d’un copain.", 13, Color(1, 1, 1, .7)); l_etat = _texte(d, "", 13, OR); l_etat.visible = false
+	_texte(d, "Héberger ouvre le monde choisi. Rejoindre t’emmène dans celui d’un copain.", 13, Color(1, 1, 1, .7)); _choix_serveur(d); l_etat = _texte(d, "", 13, OR); l_etat.visible = false
+var _srv := -1   ## serveur dont la fiche est ouverte ; -1 aucun, taille de la liste = un nouveau
+func _choix_serveur(d: Control) -> void:
+	var L: Array = jeu.P.serveurs; _texte(d, "Serveurs toujours ouverts", 14, OR)
+	for i in L.size():
+		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); d.add_child(r); var b := _bouton(r, L[i].nom, jeu.rejoindre_serveur.bind(i)); b.name = "s_%d" % i; b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.clip_text = true
+		var f := _bouton(r, "Modifier", _ouvrir_serveur.bind(i), true); f.name = "sm_%d" % i; f.add_theme_font_size_override("font_size", 14)
+	if _srv != L.size(): _bouton(d, "Ajouter un serveur", _ouvrir_serveur.bind(L.size()), true).name = "s_ajouter"
+	if _srv < 0 or _srv > L.size(): return
+	var S: Dictionary = L[_srv] if _srv < L.size() else {"nom": "", "adresse": "", "mot": ""}; var C := {}
+	for c in [["adresse", "Adresse du serveur", 120], ["mot", "Mot de passe", 64], ["nom", "Son nom (au choix)", 24]]: var e := LineEdit.new(); e.name = "s_" + c[0]; e.text = S[c[0]]; e.placeholder_text = c[1]; e.max_length = c[2]; e.custom_minimum_size.y = 46; d.add_child(e); C[c[0]] = e
+	_bouton(d, "Enregistrer", func():
+		if jeu.garder_serveur(_srv, C.nom.text, C.adresse.text, C.mot.text): _srv = -1; aller("monde")
+		else: etat("Cette adresse ne va pas. Exemple : 51.38.12.7")
+	).name = "s_garder"
+	if _srv == L.size(): _bouton(d, "Annuler", _ouvrir_serveur.bind(-1), true).name = "s_annuler"; return
+	if jeu.a_copie(_srv): _bouton(d, "Ouvrir ma copie de ce monde", func():
+		if jeu.ouvrir_copie(_srv): _srv = -1; aller("monde")
+		else: etat("Cette île est déjà dans tes mondes."), true).name = "s_copie"
+	_bouton(d, "Oublier ce serveur", func(): jeu.oublier_serveur(_srv); _srv = -1; aller("monde"), true).name = "s_oublier"
+func _ouvrir_serveur(i: int) -> void: _srv = -1 if i == _srv else i; aller("monde")
 func _couleurs(h: HBoxContainer) -> void:
 	for i in 6:
 		var s := _boite(Color(Modeles.COULEURS[i]), 13)
@@ -366,9 +386,9 @@ func _reglages(v: Control) -> void:
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
 	if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
 	var o := _grille(v, 290, 9); _bouton(o, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(o, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(o, "Ambiance : %d %%", "ambiance", bs); _volume(o, "Bruitages : %d %%", "bruits", bs); _zoom(o); _bouton(o, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(o, LANGUE, jeu.changer_langue, true); _bouton(o, ECRANS[clampi(P.ecran, 0, 2)], jeu.changer_ecran, true).name = "ecran"
-	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not hote
+	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not (hote or jeu.permanent)
 	for b in o.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
+	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote or jeu.permanent else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Changer de personnage ou de monde", jeu.sortir, true)
 
 # ---------- outils ----------

@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"id": 1, "nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
+	J.P = {"id": 1, "nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "serveurs": [], "jeton": ""}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J._carnets = {}; J.ui.aller("persos")
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -1068,6 +1068,33 @@ func invite() -> void:
 	if J.moi.forme: J._recharge = 0; J.transformer()
 	J.P.pouvoirs = ["dragon"]; J.choisir_pouvoir("dragon"); J.moi.p = Monde.centre(w().quais[0]) + Vector2(0, 1.4); J._utiliser(w().quais[0]); ok("l'invité prend le drakkar", J.moi.p.y < 0); await att(1); var gel: Betes.Bete = null; for m in J.betes: if m.k == "schrat": gel = m
 	ok("monstre du nord vu", gel != null); if gel: J.moi.p = gel.p + Vector2(0, 3); J.moi.a = PI; J._recharge = 0; J.transformer(); await att(.4); J.moi.souffle = 100; J._recharge = 0; J.agir(); await att(.8); ok("gel vu par l'invité", J.betes.any(func(m): return m.s == 10))
+## Serveur permanent : lance un vrai serveur à côté, y entre, le coupe et y revient
+var _pid := 0
+func lancer_serveur(d: String) -> void:
+	var moi := OS.get_environment("XDG_DATA_HOME"); OS.set_environment("XDG_DATA_HOME", d); _pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--log-file", d + "/journal.txt", "--", "serveur"]); OS.set_environment("XDG_DATA_HOME", moi); await att(4)
+func jusque(f: Callable, s: float) -> bool:
+	var fin := Time.get_ticks_msec() + s * 1000; while Time.get_ticks_msec() < fin and not f.call(): await process_frame
+	return f.call()
+func permanent() -> void:
+	var d := "/tmp/essai-serveur"; OS.execute("rm", ["-rf", d]); var u := d + "/godot/app_userdata/A Northern Stroll"; DirAccess.make_dir_recursive_absolute(u)
+	var C := ConfigFile.new(); C.set_value("serveur", "mot", "troll qui dort"); C.set_value("serveur", "port", 24700); C.set_value("serveur", "monde", Codes.ecrire(77)); C.save(u + "/serveur.cfg"); await lancer_serveur(d)
+	if DirAccess.dir_exists_absolute("user://copies"): for f in DirAccess.get_files_at("user://copies"): DirAccess.remove_absolute("user://copies/" + f)
+	w().poser(Vector2i(600, 600), 4, ""); J.P.q = 7; J.P.n = {"bois": 30}; J.P.lit = w().depart + Vector2(3, 0); J.moi.p = w().depart + Vector2(0, 2); var chez: Vector2 = J.moi.p; var lit: Vector2 = J.P.lit
+	var a_moi := func(): return not J.actif and not J.invite and w().graine == 4242 and w().sol(Vector2i(600, 600)) == 4 and J.P.q == 7 and J.P.n.get("bois") == 30 and J.P.lit == lit and J.moi.p == chez
+	J.ui.aller("monde"); var B := func(n: String): return J.ui.accueil.find_child(n, true, false)
+	B.call("s_ajouter").pressed.emit(); B.call("s_adresse").text = "pas une adresse"; B.call("s_garder").pressed.emit(); ok("mauvaise adresse refusée", J.P.serveurs.is_empty())
+	B.call("s_adresse").text = "127.0.0.1:24700"; B.call("s_mot").text = "autre chose"; B.call("s_nom").text = "Chez nous"; B.call("s_garder").pressed.emit(); ok("serveur dans la liste", J.P.serveurs.size() == 1 and B.call("s_0").text == "Chez nous")
+	B.call("s_0").pressed.emit(); ok("mauvais mot de passe refusé", await jusque(func(): return J.ui.l_etat.text == "Mauvais mot de passe.", 6) and a_moi.call()); await att(4); ok("et pas de nouvel essai", not J._attend and J._reprise <= 0)
+	J.garder_serveur(0, "Chez nous", "127.0.0.1:24700", "troll qui dort"); J.ui.aller("monde"); B.call("s_0").pressed.emit(); ok("entré", await jusque(func(): return J.actif, 6) and w().graine == 77 and J.invite and J.permanent)
+	ok("nouveau venu : au village, premier objectif", J.P.q == 0 and J.P.lit == null and J.moi.p == w().depart); await att(3); ok("personne d'autre : le serveur n'a pas de personnage", J.autres.is_empty())
+	var t: float = w().t; J.betes.clear(); w().t = 205; ok("monstres et animaux du serveur", await jusque(func(): return J.betes.size() + w().animaux.size() > 0, 15)); await att(.5); ok("l'heure vient du serveur", absf(w().t - t) < 40)
+	J.changer_rythme(); ok("rythme changé depuis un téléphone", await jusque(func(): return w().rythme == 1, 3)); var c := vide(); J.poser(c, 4, "lit"); J.moi.p = Monde.centre(c) + Vector2(0, 1); J._utiliser(c); J.P.q = 4; var ici: Vector2 = J.moi.p; await att(.5); J.sauver(); await att(1)
+	var relu = Jeu._relire(Jeu.FICHIER); ok("fermé en pleine visite : ma partie reste la mienne", relu.joueur.q == 7 and relu.joueur.lit == lit and relu.monde.graine == 4242)
+	J.sortir("monde"); ok("rentré chez moi", a_moi.call()); await att(1); J.ui.aller("monde"); B.call("s_0").pressed.emit(); await jusque(func(): return J.actif, 6)
+	ok("retrouve place, lit et objectif", J.actif and J.P.q == 4 and J.P.lit == ici and J.moi.p.distance_to(ici) < .3 and w().objet(c) == "lit" and w().rythme == 1); await att(11)
+	OS.kill(_pid); ok("serveur tombé : chez moi, rien de perdu", await jusque(func(): return not J.actif, 40) and a_moi.call()); await lancer_serveur(d); ok("il revient : on y retourne seul", await jusque(func(): return J.actif, 30) and w().objet(c) == "lit" and J.P.q == 4 and J.P.lit == ici)
+	J.sortir("monde"); ok("sortir arrête les essais", J._reprise <= 0 and a_moi.call()); ok("sauvegarde du jour", DirAccess.get_files_at(u + "/sauvegardes").size() == 1)
+	ok("copie ouverte sur le téléphone", J.a_copie(0) and J.ouvrir_copie(0) and w().graine == 77 and w().objet(c) == "lit" and J.P.q == 4); OS.kill(_pid)
 func photo(n: String) -> void:
 	RenderingServer.render_loop_enabled = false; await att(.8); RenderingServer.render_loop_enabled = true; for i in 3: await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
