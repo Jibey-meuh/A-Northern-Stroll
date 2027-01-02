@@ -364,6 +364,20 @@ func coffres() -> void:
 	J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.P.inv = {"bois": 50}; outil("marteau"); J.construire(c); ok("coffre plein : pas démonté", w().objet(c) == "bahut"); var copie := Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))); ok("coffre sauvé et relu", copie.reserves.hash() == w().reserves.hash() and copie.bahuts.has(c))
 	var faux := w().exporter(); faux.reserves = {c: {"bois": -5, "nimporte": 3, 4: 2, "navet": "x"}, "x": 1}; ok("coffre abîmé : ignoré", Monde.importer(faux).reserves.is_empty()); J._depot(c, "navet", -50, 1); ok("on ne prend pas plus qu'il n'y a", not w().reserves[c].has("navet")); w().reserves.clear(); J.construire(c); ok("vide : démonté", w().objet(c) == "" and not w().bahuts.has(c))
 	w().modifs = avant; w().hauts.clear(); w().aretes.clear(); w().socles.clear(); w().bahuts.clear(); w().reserves.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.sans_fond = eu; J._spawn = 0; outil("epee"); J.ui.panneau.visible = false; J.ui.rafraichir()
+## Ateliers dans une maison finie, feu et cuisine dehors, cheminée
+func ateliers() -> void:
+	if not J.actif: J.entrer("Essai")
+	J._spawn = 999; J.betes.clear(); J.P.inv = {"bois": 300, "pierre": 300, "poudre": 50, "graine": 50}; var o := V(-3, -3); await _maison(o); var d := o + Vector2i(1, 5); var i := o + Vector2i(2, 1)
+	var essaie := func(id: String, c: Vector2i) -> bool: J.moi.p = Monde.centre(c) + Vector2(0, .9); outil(id); J.construire(c); var oui: bool = w().objet(c) == Donnees.outil(id).put; w().poser(c, w().sol(c), ""); J.ui.panneau.visible = false; return oui
+	for k in ["forge", "armurerie", "magie", "metier", "cheminee", "bahut"]: ok("dedans seulement : " + k, essaie.call(k, i) and not essaie.call(k, d))
+	for k in ["feu", "cuisine"]: ok("dehors seulement : " + k, essaie.call(k, d) and not essaie.call(k, i))
+	w().poser(d, 0, "forge"); J.moi.p = Monde.centre(d) + Vector2(0, 1); J._utiliser(d); ok("ancienne forge dehors : sert toujours", J.ui.panneau.visible and J.ui.panneau.get_meta("etabli") == "forge"); J.ui.panneau.visible = false
+	var toit := func() -> int: return J.rendu._blocs[Monde.bloc_de(i)].etages[1].toit.mesh.surface_get_array_len(0)
+	await att(.3); var t0: int = toit.call(); J.moi.p = Monde.centre(i) + Vector2(0, 1); outil("cheminee"); J.construire(i); await att(.3); ok("cheminée : chauffe comme un feu, conduit sur le toit", w().feu_proche(J.moi.p, 3.3) != null and J.rendu._flammes.has(i) and toit.call() == t0 + 60)
+	outil("marteau"); J.construire(i); await att(.3); ok("démontée : plus de flamme ni de conduit", w().feu_proche(J.moi.p, 3.3) == null and not J.rendu._flammes.has(i) and toit.call() == t0)
+func photos_ateliers() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ici = 0; J._ev = "x"; J._veille = 9999; w().t = 240; Ciel.forcee = 0; var o := V(-3, -3); await _maison(o); w().poser(o + Vector2i(1, 0), w().sol(o), "cheminee"); w().poser(o + Vector2i(2, 0), w().sol(o), "forge"); w().poser(o + Vector2i(0, 1), w().sol(o), "cheminee", 16)
+	J.ui.rafraichir(); J.moi.p = Monde.centre(o + Vector2i(1, 2)); await att(2); J.ui.f_dire.visible = false; await photo("a_dedans"); J.moi.p = Monde.centre(o + Vector2i(1, 5)); w().t = 60; await att(2); J.ui.f_dire.visible = false; await photo("a_dehors")
 func photos_coffres() -> void:
 	J.sans_fond = false; J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ici = 0; J._ev = "x"; J._veille = 9999; w().t = 60; Ciel.forcee = 0; var o := V(-3, -3); await _maison(o); w().poser(o + Vector2i(2, 1), w().sol(o), "bahut"); for k in Donnees.ITEMS.keys().slice(0, 16): w().mettre(o + Vector2i(2, 1), k, 137)
 	J.P.inv = {"bois": 50, "pierre": 32, "navet": 10, "soupe": 2, "poudre": 7}; J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.ui.rafraichir(); await att(2); J.ui.f_dire.visible = false; await photo("c_piece"); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_menu"); J.ui.panneau.visible = false; J.ui.ouvrir_sac(); await photo("c_sac"); root.size = Vector2i(1600, 720); J.ui.panneau.visible = false; await att(1); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_couche")
@@ -861,7 +875,7 @@ func habits() -> void:
 		await process_frame; await process_frame
 	var noms := Donnees.HABITS.keys() + Donnees.BONNETS.keys(); var unique := {}; for k in noms: unique[k] = 1
 	ok("listes : noms uniques, numéros transmissibles", unique.size() == noms.size() and Donnees.HABITS.size() <= 32 and Donnees.BONNETS.size() <= 32 and Donnees.TEINTURES.size() <= 15); ok("vêtements traduits", (Donnees.HABITS.values() + Donnees.BONNETS.values()).all(func(x): return Langue.EN.has(x.n)))
-	var c := vide(); w().poser(c, 0, "fleur"); pres(c); await frapper(1); ok("fleur cueillie", J.P.inv.get("petale", 0) > 0 and w().brut(c) == "tige"); w().t += 250; ok("elle repousse", w().objet(c) == "fleur"); w().poser(c, 0, "")
+	var c := vide(); w().poser(c, 0, "fleur"); pres(c); await frapper(1); ok("fleur cueillie", J.P.inv.get("petale", 0) > 0 and w().brut(c) == "tige"); w().t += 250; ok("elle repousse", w().objet(c) == "fleur"); w().poser(c, 0, ""); await _maison(V(-3, -3)); c = V(-2, -2); pres(c)
 	outil("metier"); J.construire(c); ok("métier posé", w().objet(c) == "metier"); outil("epee"); J._recharge = 0; J.agir(); await process_frame; await process_frame; ok("vestiaire ouvert", U._vest != null and bouton.call("v_lapin") != null)
 	await clic.call("v_lapin"); ok("essayé, pas porté", J.P.bonnet == "pointu" and U._essai.bonnet == "lapin" and bouton.call("coudre").disabled and U._mannequin.m[1].mesh == Modeles.maillage("tete>b_lapin", Donnees.BONNETS.lapin.c)); J.coudre("bonnet", "lapin"); ok("sans laine, rien", not J.P.vetements.has("lapin"))
 	J.P.inv.merge({"laine": 99, "petale": 4, "bois": 60, "pierre": 20, "graine": 20, "poudre": 9, "oeuf": 2, "lait": 2, "champignon": 2, "etoile": 5}, true); U.rafraichir(); await process_frame; await process_frame; await clic.call("coudre"); ok("bonnet lapin cousu et porté", J.P.bonnet == "lapin" and J.P.inv.laine == 97 and J.P.n.couture == 1)
@@ -956,10 +970,10 @@ func photos_outils() -> void:
 func etablis() -> void:
 	if not J.actif: J.entrer("Essai")
 	J.ui.panneau.visible = false; J.betes.clear(); J.moi.ko = 0.0; J.moi.pv = 100; J.moi.forme = ""; J.P.epee = 0; J.P.equip = {}; J.moi.p = w().depart; await att(.1)
-	J.P.inv = {"bois": 200, "pierre": 200, "navet": 9, "poudre": 60, "defense": 1, "graine": 20}; J.ui.rafraichir(); var c := vide()
+	J.P.inv = {"bois": 200, "pierre": 200, "navet": 9, "poudre": 60, "defense": 1, "graine": 20}; J.ui.rafraichir(); await _maison(V(-9, -6)); var dedans := V(-8, -5); var dehors := vide(); var c := dehors
 	var rec := func(n: String): for r in Donnees.RECETTES: if r.n == n: return r
 	for k in Donnees.ETABLIS:
-		w().poser(c, 0, "", 0); pres(c); outil(k); J._recharge = 0; var b0: int = J.P.inv.bois; J.construire(c); ok("posé : " + k, w().objet(c) == k and J.P.inv.bois < b0 and not J.ui.panneau.visible)
+		c = dedans if Donnees.outil(k).has("dedans") else dehors; w().poser(c, w().sol(c), "", 0); pres(c); outil(k); J._recharge = 0; var b0: int = J.P.inv.bois; J.construire(c); ok("posé : " + k, w().objet(c) == k and J.P.inv.bois < b0 and not J.ui.panneau.visible)
 		outil("epee"); await att(.4); pres(c); doigt(1, J.ui.b_agir.get_global_rect().get_center(), true); await process_frame; ok("ouvert au doigt : " + k, J.ui.panneau.visible and J.ui.panneau.get_meta("etabli") == k); await att(.1)
 		doigt(1, J.ui.b_agir.get_global_rect().get_center(), false); J.ui.panneau.visible = false; await att(.5); ok("ne se rouvre pas tout seul", not J.ui.panneau.visible and J._agir < 0 and J._tenus.is_empty())
 		J.ui.ouvrir_etabli(k); await process_frame
@@ -1456,7 +1470,7 @@ func histoire() -> void:
 		if J.P.n.get(compte, 0) >= n: break
 		var c := proche(k); if c.x < -9000: break
 		J.moi.p = Monde.centre(c) + Vector2(0, .95); J.moi.a = PI; J._coup_decor(c, 9)
-	var bat := func(id: String, c: Vector2i, te := 0): w().poser(c, 0, ""); J.P.teintes[id] = te; outil(id); J.moi.p = Monde.centre(c) + Vector2(0, 1.1); J.construire(c); return w().objet(c) == id
+	var bat := func(id: String, c: Vector2i, te := 0): w().poser(c, w().sol(c) if Donnees.outil(id).has("dedans") else 0, ""); J.P.teintes[id] = te; outil(id); J.moi.p = Monde.centre(c) + Vector2(0, 1.1); J.construire(c); return w().objet(c) == id
 	var tue := func(k: String):
 		for i in 300: await process_frame; if J.betes.any(func(m): return m.k == k): break
 		ok("  %s est venu" % k, J.betes.any(func(m): return m.k == k)); for i in 90: for m in J.betes.duplicate(): if m.k == k: J.moi.pv = 100; J.moi.ko = 0.0; J.moi.p = m.p + Vector2(0, 2); J._toucher_bete(m, 4, Vector2.UP); await process_frame
@@ -1466,7 +1480,7 @@ func histoire() -> void:
 			if w().objet(c) != "coffre": w().t += 1000
 			J._utiliser(c); if boss: await tue.call(boss); J.betes.clear(); J.moi.p = Monde.centre(c) + Vector2(0, 1.2); J._utiliser(c)
 			ok("  coffre ouvert", w().objet(c) == "coffre_ouvert"); J._utiliser(w().plan(i).sortie); ok("  dehors", not Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25)); break
-	var g := V(0, 0); var garde := -1
+	var g := V(0, 0); var garde := -1; var chez := V(8, 8)
 	while J.P.q < Donnees.QUETES.size() - 1 and garde != J.P.q:
 		garde = J.P.q; riche.call(); J.moi.pv = 100; J.moi.ko = 0.0; J.moi.inv = 0; J.ui.panneau.visible = false; if J.moi.forme: J.moi.forme = ""
 		var c := V(-4, 6)
@@ -1477,7 +1491,7 @@ func histoire() -> void:
 			3: for i in 4: var q := V(3 + i, 5); w().poser(q, 0, ""); J.moi.p = Monde.centre(q); outil("mur"); J.murer(Monde.arete(q, Vector2i.UP))
 			4: bat.call("feu", c)
 			5: bat.call("lit", c + Vector2i(0, 2)); J._utiliser(c + Vector2i(0, 2))
-			6: bat.call("forge", c + Vector2i(2, 2)); J._utiliser(c + Vector2i(2, 2)); for r in Donnees.RECETTES: if r.get("f") == "epee": J.fabriquer(r)
+			6: await _maison(chez); bat.call("forge", chez); J._utiliser(chez); for r in Donnees.RECETTES: if r.get("f") == "epee": J.fabriquer(r)
 			7: for i in 3: var q := c + Vector2i(i, 0); w().poser(q, 2, "navet", w().t - 900); J.moi.p = Monde.centre(q) + Vector2(0, 1); J._utiliser(q)
 			8: J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
 			9: if not J.betes.any(func(m): return m.k == "twrch"): J.moi.p = Monde.centre(w().autel) + Vector2(0, 1.2); J._utiliser(w().autel)
@@ -1485,7 +1499,7 @@ func histoire() -> void:
 		match garde:
 			10: J.moi.p = w().depart; J.transformer()
 			11, 21: J.moi.p = Monde.centre(w().rune) + Vector2(0, 1.2); J._utiliser(w().rune)
-			13: bat.call("armurerie", c); bat.call("magie", c + Vector2i(2, 0))
+			13: bat.call("armurerie", chez + Vector2i(1, 0)); bat.call("magie", chez + Vector2i(2, 0))
 			14: var o := V(-2, -9); for x in range(-1, 6): for y in range(-1, 6): w().poser(o + Vector2i(x, y), 0, "")
 			15: for i in 9: var a := Animaux.nouvel("poule", J.moi.p + Vector2(.8, 0)); w().animaux.append(a); for n in 9: a.s = 0; a.repas = -1.0; J.offrir(a)
 			16: for r in Donnees.RECETTES: if r.chez == "cuisine": J.fabriquer(r); break
@@ -1509,6 +1523,7 @@ func histoire() -> void:
 				var cm := w().cachettes[0]; J.moi.p = Monde.centre(cm) + Vector2(0, 1.2); J._utiliser(cm)
 			32:
 				var o: Dictionary = J.offres("aubergiste", 5)[0]; J.P.inv.merge(o.cost, true); J.troquer(o, "aubergiste", 5)
+		if garde == 33: bat.call("bahut", chez + Vector2i(2, 2)); J.P.inv.navet = 3; J.ranger_au_coffre(chez + Vector2i(2, 2), "navet")
 		match garde:
 			12: await fouille.call(0, 4, "")
 			14:

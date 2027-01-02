@@ -3,6 +3,13 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.31.0 (2027-01-02)
+**A warm home / Au coin du feu**
+
+- New: the fireplace (12 stones, 4 wood; Build menu, Furniture tab). It goes inside a finished house, lights it up, helps you heal faster, and its chimney comes out of the roof. / Nouveau : la cheminée (12 pierres, 4 bois ; menu Bâtir, onglet des meubles). Elle se pose dans une maison finie, l'éclaire, t'aide à guérir plus vite, et son conduit sort du toit.
+- The forge, armoury, magic table and loom are now placed inside a finished house: closed walls, a door and a roof. The fire and the kitchen go outside. / La forge, l'armurerie, la table de magie et le métier à tisser se posent maintenant dans une maison finie : des murs fermés, une porte et un toit. Le feu et la cuisine vont dehors.
+- Anything already placed elsewhere stays there and still works. / Ce qui est déjà posé ailleurs y reste et marche toujours.
+
 ## 0.30.0 (2027-01-02)
 **A chest at home / Un coffre à la maison**
 

@@ -390,7 +390,7 @@ func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void:
 	change.emit(c)
 	if perce: _devoiler(c)
 func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
-	if o == "feu": feux[c] = true
+	if o in ["feu", "cheminee"]: feux[c] = true
 	else: feux.erase(c)
 	if o == "passage": passages[c] = teinte(d)
 	else: passages.erase(c)
@@ -506,6 +506,8 @@ func maison(c: Vector2i) -> Array[Vector2i]:
 func dedans(c: Vector2i) -> bool:
 	if not plancher(sol(c)) or not couvert(centre(c)): return false
 	var L := piece(c); return not L.is_empty() and (niveau_c(c) > 0 or a_porte(L))
+## Vrai si cette case est hors de toute maison : ni toit au-dessus, ni murs fermés autour
+func dehors(c: Vector2i) -> bool: return not couvert(centre(c)) and piece(c).is_empty()
 ## Vrai si un mur sépare deux points proches
 func separe(a: Vector2, b: Vector2) -> bool:
 	if not aretes.has(bloc_de(au_sol_c(case_de(a)))) and not aretes.has(bloc_de(au_sol_c(case_de(b)))): return false

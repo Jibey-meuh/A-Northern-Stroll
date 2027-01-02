@@ -280,8 +280,8 @@ func _toiture(_k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
 	var a_toit := func(c: Vector2i) -> bool:
 		if not tuiles.has(c): tuiles[c] = w.brut(c) == "toit"
 		return tuiles[c]
-	var i := MeshInstance3D.new(); i.mesh = _maille_toit(L, a_toit, func(c: Vector2i) -> Array: return [mini(Monde.teinte(w.date(c)), Donnees.TEINTES.toits.size() - 1), Monde.quart(w.date(c)), _base(Monde.centre(c)) - .04]); i.material_override = _mat_sol; return i
-## fiche(case) = [matière, forme, hauteur du bas du toit]
+	var i := MeshInstance3D.new(); i.mesh = _maille_toit(L, a_toit, func(c: Vector2i) -> Array: return [mini(Monde.teinte(w.date(c)), Donnees.TEINTES.toits.size() - 1), Monde.quart(w.date(c)), _base(Monde.centre(c)) - .04, range(1, Donnees.ETAGES + 2).any(func(n): return Monde.niveau_c(c) >= n and w.brut(c - Monde.DESSUS * n) == "cheminee")]); i.material_override = _mat_sol; return i
+## fiche(case) = [matière, forme, hauteur du bas du toit, conduit de cheminée]
 static func _maille_toit(L: Array[Vector2i], a_toit: Callable, fiche: Callable) -> ArrayMesh:
 	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray()
 	for c in L:
@@ -302,6 +302,12 @@ static func _maille_toit(L: Array[Vector2i], a_toit: Callable, fiche: Callable) 
 				var p: Vector3 = pts[j * 3 + i]; var q: Vector3 = pts[j * 3 + i + 1]; var r: Vector3 = pts[j * 3 + i + 3]; var s: Vector3 = pts[j * 3 + i + 4]; var t := coul; t.v *= .93 + Monde.h(c.x * 2 + i, c.y * 2 + j, 77) * .12
 				if absf(p.y - s.y) >= absf(q.y - r.y): tri.call(p, q, s, t); tri.call(p, s, r, t)
 				else: tri.call(p, q, r, t); tri.call(q, s, r, t)
+		if F.size() > 3 and F[3]:   # le conduit sort du toit, soudé à lui
+			var m: Vector3 = pts[4]
+			for g in [[.17, -.4, .5, Color("a5a4bd")], [.23, .5, .62, Color("8c8aa6")]]:
+				var q := []; for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: q.append(m + Vector3(d.x * g[0], 0, d.y * g[0]))
+				var b := Vector3(0, g[1], 0); var h := Vector3(0, g[2], 0); tri.call(q[0] + h, q[1] + h, q[2] + h, g[3]); tri.call(q[0] + h, q[2] + h, q[3] + h, g[3])
+				for i in 4: var u: Vector3 = q[i]; var v: Vector3 = q[(i + 1) % 4]; tri.call(u + b, v + b, v + h, g[3].darkened(.08 * (i % 2))); tri.call(u + b, v + h, u + h, g[3].darkened(.08 * (i % 2)))
 		for f in 4:   # tranche du bord, plus sombre, et pignon sous un toit à deux pans
 			var a: Array = [[0, 1, 2], [2, 5, 8], [8, 7, 6], [6, 3, 0]][f]; if a_toit.call(c + Monde.COTES[f]): continue
 			for i in 2:
@@ -623,7 +629,7 @@ func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	for f in _flammes.keys(): if not f in L: _flammes[f].queue_free(); _flammes.erase(f)
 	for i in L.size():
 		if not _flammes.has(L[i]): var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.shading_mode = 0; var n := _maille("flamme", self, pos3(Monde.centre(L[i])), "", mt); n.cast_shadow = 0; _flammes[L[i]] = n
-		var o: Node3D = _flammes[L[i]]; o.scale = Vector3(1 + sin(t * 11 + i) * .1, 1 + sin(t * 9 + i) * .16, 1); o.rotation.y = t * 2; o.visible = not _invisible(Monde.centre(L[i]))
+		var o: Node3D = _flammes[L[i]]; var foyer := w.brut(L[i]) == "cheminee"; o.scale = Vector3(1 + sin(t * 11 + i) * .1, 1 + sin(t * 9 + i) * .16, 1) * (.62 if foyer else 1.0); o.rotation.y = t * 2; o.position = pos3(Monde.centre(L[i])) + (Vector3(0, .1, -.1).rotated(Vector3.UP, Monde.quart(w.date(L[i])) * PI / 2) if foyer else Vector3.ZERO); o.visible = not _invisible(Monde.centre(L[i]))
 	for i in 2: _lampes[i].visible = i < S.size(); if i < S.size(): var feu := w.feux.has(S[i]); _lampes[i].light_color = Color("7fb4f0") if w.brut(S[i]) == "lampion" else Color("ff9a4c"); _lampes[i].position = pos3(Monde.centre(S[i]), 1.0 if feu else 1.25); _lampes[i].light_energy = (.5 + c.nuit * 2.2) * (1 + sin(t * 12 + i) * .08) if feu else c.nuit * (1.3 if w.brut(S[i]) == "lampion" else 1.9)
 	_lampes[2].visible = c.nuit > .02; _lampes[2].position = ici + Vector3(0, 1.6, 0); _lampes[2].light_energy = c.nuit * (.8 + lueur * 1.5); _lampes[2].omni_range = 5 + lueur * 5; _lampes[2].light_color = Color("ffd9a0").lerp(Color("8ff0dc"), lueur * .7)
 signal bulle(p: Vector2)
