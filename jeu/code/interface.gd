@@ -39,7 +39,7 @@ func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "epee3": "epee3", "marteau": "marteau"}
 	for M in Donnees.MAINS.values(): for m in M.img: if m: N[m] = m
 	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k)
-	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.PAROIS else Donnees.modele(o.id, 0)
+	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.BORDS else Donnees.modele(o.id, 0)
 	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
 	for k in Donnees.FORMES: N[k] = "i_" + k
 	img = R.icones(N); img.epee = img.epee0; for k in Donnees.PLATS: if not img.has(k): img[k] = img.tourte
@@ -253,7 +253,9 @@ func _reglages(v: Control) -> void:
 	_bouton(v, "Copier le code", func(): DisplayServer.clipboard_set(code); dire("Code copié. Un copain qui l’écrit aura la même île."); panneau.visible = false, true)
 	if jeu.reseau.en_ligne(): _texte(v, tr("Village « %s »%s") % [jeu.nom_village, tr("\nAdresse pour tes copains : ") + jeu.reseau.adresse() if jeu.reseau.hote() else ""], 14)
 	var o := _grille(v, 290, 9); _bouton(o, "Économie de batterie : oui, 30 images/s" if P.eco else "Économie de batterie : non, 60 images/s", jeu.changer_eco, true); var bs := _bouton(o, "Sons : coupés" if P.muet else "Sons : activés", jeu.changer_son, true); _volume(o, "Ambiance : %d %%", "ambiance", bs); _volume(o, "Bruitages : %d %%", "bruits", bs); _bouton(o, tr("Qualité d’image : %d/4") % (P.image + 1), jeu.changer_image, true); _bouton(o, LANGUE, jeu.changer_langue, true); _bouton(o, ECRANS[clampi(P.ecran, 0, 2)], jeu.changer_ecran, true).name = "ecran"
+	var hote: bool = jeu.reseau.hote(); var br := _bouton(o, Donnees.RYTHMES[jeu.w.rythme][0], jeu.changer_rythme, true); br.name = "rythme"; br.disabled = not hote
 	for b in o.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_texte(v, "Les cultures, les animaux et la météo suivent le rythme des jours." if hote else "L’hébergeur règle le rythme des jours.", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Retour à l’accueil", jeu.sortir, true)
 
 # ---------- outils ----------

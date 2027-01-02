@@ -92,6 +92,7 @@ func _peindre_bloc(b: Vector2i) -> void:
 		var x := i % Monde.B; var y := i / Monde.B; var c: Color = SOLS.get(4 if B.s[i] >= 16 else B.s[i], _teinte(b.x * Monde.B + x, b.y * Monde.B + y)); var o := B.o[i]
 		if o and not (o == "portail" and w.boss1) and not (o == "portail2" and w.marais_ouvert()): c = OBJETS.get(o, c)
 		_im.set_pixel(p.x + x, p.y + y, c)
+	for e in w.aretes.get(b, {}): if w.brut(e) in Donnees.CLOTURES and not Monde.niveau_c(e): _im.set_pixel(p.x + (e.x & 15), p.y + (e.y & 15), OBJETS[w.brut(e)])
 
 func _draw() -> void:
 	var T := vers(); var f := get_theme_default_font(); var l := maxf(2, 2 / k)

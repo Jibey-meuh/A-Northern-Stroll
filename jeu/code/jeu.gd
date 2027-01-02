@@ -87,6 +87,10 @@ func _surveiller(dt: float) -> void:
 	_lent = _lent + 1 if _mes_n / _mes_t < Engine.max_fps * .8 else 0; _mes_t = 0.0; _mes_n = 0
 	if _lent >= 2 and P.image > 0: _lent = 0; P.image -= 1; _qualite()
 func changer_langue() -> void: P.fr = not P.fr; son.jouer("clic"); _reglages(); ui.rafraichir(); for b in ui.touches: b.queue_redraw()
+## Rapidité du jour et de la nuit : l'hôte choisit, pour tout le monde
+func changer_rythme() -> void:
+	if not reseau.hote(): return
+	w.rythme = (w.rythme + 1) % Donnees.RYTHMES.size(); reseau.envoyer("rythme", w.rythme); ui.rafraichir(); sauver()
 func changer_eco() -> void: P.eco = not P.eco; _reglages(); ui.rafraichir()
 func changer_son() -> void: P.muet = not P.muet; _reglages(); ui.rafraichir()
 ## Volume « ambiance » ou « bruits », de 0 à 5 ; un petit son fait entendre le résultat
@@ -466,7 +470,7 @@ func aider_passant(k: String) -> void:
 	if D.has("vend"): payer(D.cost); gagner(D.vend, 1, passant.p); compter("troc"); son.jouer("pose")
 	elif D.has("bat"): C.e = 1; son.jouer("quete", .8)
 	elif D.has("dispute"):
-		C.e = 1; C.n += 1; C.z = w.t + DISPUTE; C.ou = passant.betes.map(func(m): return m.p); son.jouer("charge", .7); for m in passant.betes: m.flash = .25
+		C.e = 1; C.n += 1; C.z = w.t + DISPUTE * w.vitesse(); C.ou = passant.betes.map(func(m): return m.p); son.jouer("charge", .7); for m in passant.betes: m.flash = .25
 	else:
 		if D.has("apporte"): payer(D.apporte)
 		_remercier_passant(k); if k == "troll_pont": _ponter()
@@ -771,7 +775,7 @@ func construire(c: Vector2i) -> void:
 	if _chez_eux(Monde.centre(c)): return
 	var O: Dictionary = Donnees.TOOLS[outil]; var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c)
 	if p.distance_to(moi.p) > 3.5 + .2 * niveau("batisseur"): ui.dire("Trop loin.", 1.2); return
-	if O.has("put") and O.put in Donnees.PAROIS: murer(Monde.arete(c, Vector2i.UP)); return
+	if O.has("put") and O.put in Donnees.BORDS: murer(Monde.arete(c, Vector2i.UP)); return
 	if O.id == "marteau": _demonter(c); return
 	if Donnees.ETABLIS.has(k): _utiliser(c); return
 	if O.id == "houe": _labourer(c); return
@@ -857,7 +861,7 @@ func _place_escalier(c: Vector2i, q: int) -> bool:
 	if Monde.niveau_c(c) >= Donnees.ETAGES: ui.dire("La maison est déjà assez haute.", 1.5); return false
 	var h := c + Monde.DESSUS; var v := -Monde.vers_quart(q); var palier := h + v
 	if not Monde.plancher(w.sol(h)) or not Monde.plancher(w.sol(palier)): ui.dire("Il faut un étage au-dessus et devant : ajoute-le avec l’outil Étage.", 2.5); return false
-	if w.brut(h) != "" or w.brut(palier) != "" or w.cloison(h, v) or w.cloison(c, -v): ui.dire("Il faut de la place au pied, et à l’étage au-dessus et devant.", 2); return false
+	if w.brut(h) != "" or w.brut(palier) != "" or w.bord(h, v) or w.bord(c, -v): ui.dire("Il faut de la place au pied, et à l’étage au-dessus et devant.", 2); return false
 	return true
 func _ouvrir_tremie(c: Vector2i, d: float) -> void: poser(c + Monde.DESSUS, 6, "tremie", d)
 
@@ -866,12 +870,12 @@ func _ouvrir_tremie(c: Vector2i, d: float) -> void: poser(c + Monde.DESSUS, 6, "
 func batir_en(p: Vector2, doigt := false) -> void:
 	var O: Dictionary = Donnees.TOOLS[outil]
 	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
-	if O.get("put", "") in Donnees.PAROIS: murer(Monde.arete_visee(p) if doigt else bord_devant()); return
+	if O.get("put", "") in Donnees.BORDS: murer(Monde.arete_visee(p) if doigt else bord_devant()); return
 	if O.id == "houe": var c := Monde.case_de(p); var k := w.objet(c); if k != "" and k != "navet" and p.distance_to(moi.p) < 2.2 and _utiliser(c): return   # coffre, lit, annonces… : pas besoin de changer d'outil
 	if _chez_eux(p): return
 	if O.id == "marteau":
 		var e := Monde.arete_visee(p) if doigt else bord_devant()
-		if w.brut(e) in Donnees.PAROIS and (not doigt or absf((p - Monde.milieu(e)).x if Monde.debout(e) else (p - Monde.milieu(e)).y) < .3): _demonter_mur(e); return
+		if w.brut(e) in Donnees.BORDS and (not doigt or absf((p - Monde.milieu(e)).x if Monde.debout(e) else (p - Monde.milieu(e)).y) < .3): _demonter_mur(e); return
 	construire(Monde.case_de(p))
 ## Les villages gardent leurs maisons
 func _chez_eux(p: Vector2) -> bool:
@@ -879,7 +883,7 @@ func _chez_eux(p: Vector2) -> bool:
 	ui.dire("Ce village est déjà bâti. Construis plutôt dehors.", 1.8); return true
 ## Le bord de sa case que le joueur regarde
 func bord_devant() -> Vector2i: var v: Vector2 = devant(1) - moi.p; return Monde.arete(Monde.case_de(moi.p), Vector2i(int(signf(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, int(signf(v.y))))
-## Pose, remplace ou repeint un mur, une fenêtre ou une porte sur un bord de case
+## Pose, remplace ou repeint un mur, une fenêtre, une porte, une clôture ou un portillon sur un bord de case
 func murer(e: Vector2i) -> void:
 	if Monde.deux_cotes(e).any(func(c): return w.village(Monde.centre(c)) >= 0): _chez_eux(Monde.centre(w.villages[0].c)); return
 	var O: Dictionary = Donnees.TOOLS[outil]; var p := Monde.milieu(e); var te := teinte_de(O.id); var cout := Donnees.prix(O.id, te); var C := Monde.deux_cotes(e); var k := w.brut(e); var n := Monde.niveau_c(e)
@@ -887,15 +891,15 @@ func murer(e: Vector2i) -> void:
 	if k == O.put and Monde.teinte(w.date(e)) == te: return
 	if n and not C.any(func(c): return Monde.plancher(w.sol(c))): ui.dire("Il faut un plancher dessous.", 1.5); return
 	if C.any(func(c): return w.sol(c) in [1, 7]) or (not n and C.any(func(c): return w.brut(c) in ["ronce", "portail", "portail2", "entree", "autel", "rune", "isba", "isba_bord", "isba_vide", "pieu", "ygg", "ygg_bord", "pic"])): ui.dire("Impossible de construire ici.", 1.5); return
-	var avant := w.piece(C[0]); var finie: bool = not avant.is_empty() and (n > 0 or w.a_porte(avant)) if k == "" else [w.piece(C[0]), w.piece(C[1])].all(func(L): return L.is_empty() or n > 0 or w.a_porte(L))
+	var avant := w.piece(C[0]); var finie: bool = not avant.is_empty() and (n > 0 or w.a_porte(avant)) if not k in Donnees.PAROIS else [w.piece(C[0]), w.piece(C[1])].all(func(L): return L.is_empty() or n > 0 or w.a_porte(L))
 	if not _peut_ou_dire(cout): return
-	if O.put != "porte":   # pousse le joueur s'il est sur le bord
+	if O.put in Monde.ARRETE:   # pousse le joueur s'il est sur le bord
 		var v := Vector2(1, 0) if Monde.debout(e) else Vector2(0, 1); var loin: float = (moi.p - p).dot(v); var marge := (.25 if Monde.debout(e) else .15) + Monde.EPAIS + .02
 		if absf(loin) < marge and absf((moi.p - p).dot(Vector2(v.y, v.x))) < .9:
 			var q: Vector2 = moi.p + v * ((marge if loin >= 0 else -marge) - loin); if not w.libre(q, .25): ui.dire("Recule un peu.", 1.2); return
 			moi.p = q
 	payer(cout); if k != "": _rendre(Donnees.prix(k, Monde.teinte(w.date(e))), p)
-	poser(e, 6, O.put, te); compter(O.id); _bruit_pose(O, p, 2 if k == "" else 0); if finie: return
+	poser(e, 6, O.put, te); compter(O.id); _bruit_pose(O, p, 2 if k == "" else 0); if finie or O.put in Donnees.CLOTURES: return
 	var close := false
 	for c in C:
 		var L := w.piece(c); if L.is_empty(): continue
@@ -1107,6 +1111,7 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 				var n: int = vus[m.id]; var q := Vector2(d[n + 1], d[n + 2]); if q.is_finite() and is_finite(d[n + 3]): m.but = q; m.a = d[n + 3]; m.s = clampi(int(d[n + 4]), 0, 4)
 		"appel": if reseau.hote() and d is Array and d.size() == 2 and d[0] in ["twrch", "krampus", "roi", "vodianoi", "hutte", "garm", "nidhogg"] and d[1] is Vector2i: _appeler_boss(d[0], d[1])
 		"dodo": if reseau.hote(): _matin()
+		"rythme": if de == 1 and d is int and d >= 0 and d < Donnees.RYTHMES.size(): w.rythme = d; ui.dire(Donnees.RYTHMES[d][0])
 		"fiole": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 6: var C: Dictionary = Donnees.FORMES.sorciere.charge; rendu.fiole(d[0], d[1], C.t); get_tree().create_timer(C.t).timeout.connect(_eclater.bind(d[1], C.onde))
 		"souffle": if d is Array and d.size() == 2 and d[0] is Vector2 and d[0].is_finite() and d[1] is float and is_finite(d[1]): _souffle(d[0], d[1], Donnees.FORMES.dragon.charge.souffle)
 		"filante": if de == 1 and d is Vector2i and absi(d.x) < 1e4 and absi(d.y) < 1e4: _filer(d)
@@ -1178,7 +1183,7 @@ func objectif_atteint(q: int) -> bool:
 # ---------- boucle ----------
 func _process(dt: float) -> void:
 	if actif: _surveiller(dt)
-	dt = minf(dt, .06); _t += dt; w.t += dt; _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.equip = tenue(); _sort -= dt
+	dt = minf(dt, .06); _t += dt; w.t += dt * w.vitesse(); _recharge -= dt; moi.coup = maxf(0, moi.coup - dt * 3.4); moi.inv -= dt; moi.touche = moi.inv > 0; moi.c = P.c; moi.equip = tenue(); _sort -= dt
 	if _barre >= 0 and _barre_dx.length() < 24 and Time.get_ticks_msec() - _barre_h > 420: changer_case(ui.outils.find(_barre_t))
 	var tenu: String = Donnees.TOOLS[outil].id; if tenu == "graine": tenu = "houe"
 	moi.epee = Donnees.LAMES.find(valeur(tenu, "img") if Donnees.MAINS.has(tenu) else "marteau")
@@ -1213,7 +1218,7 @@ func _process(dt: float) -> void:
 	var c := rendu.dessiner(moi, monde, B, dt); son.ambiance(c, dt); if c.eclair: get_tree().create_timer(.5).timeout.connect(son.jouer.bind("tonnerre"))
 	if actif: ui.maj(dt)
 func _cible() -> Vector2i:
-	var O: Dictionary = Donnees.TOOLS[outil]; var e := bord_devant(); return e if O.get("put", "") in Donnees.PAROIS or (O.id == "marteau" and w.brut(e) in Donnees.PAROIS) else Monde.case_de(devant())
+	var O: Dictionary = Donnees.TOOLS[outil]; var e := bord_devant(); return e if O.get("put", "") in Donnees.BORDS or (O.id == "marteau" and w.brut(e) in Donnees.BORDS) else Monde.case_de(devant())
 func _direction() -> Vector2:
 	var v := ui.stick_v if not ui.panneau.visible else Vector2.ZERO
 	if not OS.has_feature("mobile") and not ui.panneau.visible: v += Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
