@@ -206,6 +206,7 @@ func _grille(p: Control, l: float, ecart := 6) -> GridContainer:
 func _colonnes(g: GridContainer, l: float) -> void:
 	if g.has_meta("demi") and l >= 560: l = (l - 9) / 2   # dans une des deux colonnes de l'accueil
 	var e := g.get_theme_constant("h_separation"); g.columns = maxi(1, int((l + e) / (g.get_meta("case") + e)))
+	if g.has_meta("place"): var P: Array = g.get_meta("place"); g.custom_minimum_size.y = ceili(float(P[0]) / g.columns) * (P[1] + e) - e   # [cases, hauteur] : place gardée
 ## Le téléphone a tourné : les menus ouverts changent de largeur et de colonnes sans être refaits
 func _adapter() -> void:
 	for m in find_children("*", "VBoxContainer", true, false):
@@ -567,18 +568,22 @@ func ouvrir_animal(m: Animaux.Animal) -> void:
 		if b.has_meta("sur"): ferme.call(); jeu.demander(id, "liberer")
 		else: b.set_meta("sur", 1); b.text = "Touche encore pour le laisser partir")
 	_bouton(v, "Fermer", ferme, true)
-## Menu Bâtir : toutes les pièces, rangées par rayon
-func ouvrir_batir() -> void:
-	var v := _panneau("batir"); _texte(v, "Bâtir", 20); _texte(v, "Choisis une pièce : elle se range dans la case Bâtir, en bas. Retouche-la pour changer sa couleur.", 13, Color(1, 1, 1, .7))
-	var de := _bouton(v, "Démonter", jeu.choisir_piece.bind("marteau"), true); de.name = "demonter"; de.icon = img.marteau; de.add_theme_constant_override("icon_max_width", 34); var Q := {"": "Dernières pièces"}; Q.merge(Donnees.RAYONS)
-	for r in Q:
-		_texte(v, Q[r], 16, OR); var g := _grille(v, 93)
-		for o in Donnees.TOOLS if r else jeu.P.recents.map(Donnees.outil):
-			if r and o.get("cat") != r: continue
-			var b := _bouton(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), true); b.name = ("b_" if r else "q_") + o.id; b.icon = _apercu(o.id, jeu.teinte_de(o.id)); b.expand_icon = false; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.add_theme_constant_override("icon_max_width", 80); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 118)
-			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color(1, 1, 1, .12 if jeu.peut(Donnees.prix(o.id, jeu.teinte_de(o.id))) else .05), 14, 4))
-			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
+## Menu Bâtir : un onglet par type de pièce ; le dernier ouvert est retenu. Seules les images de l'onglet ouvert sont fabriquées
+var _rayon := "maison"
+func ouvrir_batir(rayon := "") -> void:
+	_rayon = rayon if rayon else _rayon; var v := _panneau("batir"); var h := HBoxContainer.new(); v.add_child(h); _texte(h, "Bâtir", 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var de := _bouton(h, "Démonter", jeu.choisir_piece.bind("marteau"), true); de.name = "demonter"; de.icon = img.marteau; de.add_theme_constant_override("icon_max_width", 34); de.custom_minimum_size.x = 150
+	var t := _grille(v, 93); var R: Array = jeu.P.recents; var I := {"recents": R[0] if R else "batir"}; I.merge(Donnees.ICONES_RAYONS)
+	for r in I:
+		var b := _bouton(t, Donnees.RAYONS.get(r, "Récents"), ouvrir_batir.bind(r)); b.name = "r_" + r; b.icon = img[I[r]]; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 34); b.add_theme_font_size_override("font_size", 13); b.custom_minimum_size = Vector2(93, 62)
+		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(OR if r == _rayon else Color("4fc3b0"), 14, 4))
+	_texte(v, "Choisis une pièce : elle se range dans la case Bâtir, en bas. Retouche-la pour changer sa couleur." if _rayon != "recents" or R else "Les pièces que tu choisis se rangent ici.", 13, Color(1, 1, 1, .7))
+	var L: Array = R.map(Donnees.outil) if _rayon == "recents" else Donnees.TOOLS.filter(func(o): return o.get("cat") == _rayon); var g := _grille(v, 93)
+	g.set_meta("place", [Donnees.RAYONS.keys().map(func(r): return Donnees.TOOLS.filter(func(o): return o.get("cat") == r).size()).max(), 118]); _colonnes(g, _largeur(true))   # même hauteur pour tous : les onglets ne bougent pas sous le doigt
+	for o in L:
+		var peut: bool = jeu.peut(Donnees.prix(o.id, jeu.teinte_de(o.id))); var b := _bouton_image(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], _apercu(o.id, jeu.teinte_de(o.id)), func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), false, peut)
+		b.name = "b_" + o.id; b.size_flags_vertical = 0; b.add_theme_constant_override("icon_max_width", 80); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 118)
+		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color(1, 1, 1, .12 if peut else .05), 14, 4))
 	_bouton(v, "Fermer", func(): panneau.visible = false)
 func _prix(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d %s" % [c[a], tr(Donnees.ITEMS[a]).to_lower()]))
 func _prix_de(id: String, te: int) -> String: return tr("prix de ses murs") if id == "etage" else _prix(Donnees.prix(id, te)) + (tr(" par case") if id == "toit" else "")

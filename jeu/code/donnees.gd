@@ -235,7 +235,9 @@ const PAROIS := ["mur", "fenetre", "porte"]
 ## Posées sur les bords elles aussi, mais elles ne ferment pas une maison : on voit et on frappe par-dessus
 const CLOTURES := ["cloture", "portillon"]
 const BORDS := PAROIS + CLOTURES
-const RAYONS := {"maison": "Maison", "deco": "Décoration", "atelier": "Ateliers et jardin"}
+## Onglets du menu Bâtir (« cat » des pièces), et l'icône de chacun
+const RAYONS := {"maison": "Maison", "meuble": "Meubles", "deco": "Déco", "jardin": "Jardin", "atelier": "Ateliers"}
+const ICONES_RAYONS := {"maison": "batir", "meuble": "lit", "deco": "banniere", "jardin": "myrtillier", "atelier": "forge"}
 const ETAGES := 2   ## étages au-dessus du rez-de-chaussée ; un toit peut encore se poser au-dessus
 const PIECE_MAX := 200   ## cases d'une pièce fermée ; au-delà, ce n'est plus une maison
 ## Formes de toit, dans l'ordre du numéro sauvé ; la dernière l'enlève
@@ -260,21 +262,21 @@ const TOOLS := [
 	{"id": "escalier", "n": "Escalier", "cat": "maison", "cost": {"bois": 6}, "put": "escalier", "d": "Il monte droit devant toi, vers l’étage."},
 	{"id": "etage", "n": "Étage", "cat": "maison", "dessus": 1, "teintes": "sols", "d": "Vise une maison finie : elle gagne un étage entier, et le toit monte."},
 	{"id": "toit", "n": "Toit", "cat": "maison", "cost": {"bois": 1}, "dessus": 1, "teintes": "toits", "d": "Vise une maison finie pour changer tout son toit."},
-	{"id": "tapis", "n": "Tapis", "cat": "deco", "cost": {"graine": 2}, "teintes": "tissus", "d": "Se pose sur un plancher, même sous un meuble."},
-	{"id": "lit", "n": "Lit", "cat": "deco", "cost": {"bois": 6}, "put": "lit", "teintes": "tissus"},
-	{"id": "table", "n": "Table", "cat": "deco", "cost": {"bois": 4}, "put": "table"},
-	{"id": "chaise", "n": "Chaise", "cat": "deco", "cost": {"bois": 2}, "put": "chaise", "teintes": "tissus"},
-	{"id": "coussin", "n": "Coussin", "cat": "deco", "cost": {"laine": 1}, "put": "coussin", "teintes": "tissus"},
-	{"id": "etagere", "n": "Étagère", "cat": "deco", "cost": {"bois": 5}, "put": "etagere"},
+	{"id": "tapis", "n": "Tapis", "cat": "meuble", "cost": {"graine": 2}, "teintes": "tissus", "d": "Se pose sur un plancher, même sous un meuble."},
+	{"id": "lit", "n": "Lit", "cat": "meuble", "cost": {"bois": 6}, "put": "lit", "teintes": "tissus"},
+	{"id": "table", "n": "Table", "cat": "meuble", "cost": {"bois": 4}, "put": "table"},
+	{"id": "chaise", "n": "Chaise", "cat": "meuble", "cost": {"bois": 2}, "put": "chaise", "teintes": "tissus"},
+	{"id": "coussin", "n": "Coussin", "cat": "meuble", "cost": {"laine": 1}, "put": "coussin", "teintes": "tissus"},
+	{"id": "etagere", "n": "Étagère", "cat": "meuble", "cost": {"bois": 5}, "put": "etagere"},
 	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
 	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
 	{"id": "astre", "n": "Lampe étoile", "cat": "deco", "cost": {"bois": 1, "etoile": 2}, "put": "astre", "d": "Elle brille toute la nuit. Les étoiles tombent certaines nuits."},
-	{"id": "tabouret", "n": "Tabouret champignon", "cat": "deco", "cost": {"bois": 1, "champignon": 2}, "put": "tabouret", "teintes": "tissus"},
+	{"id": "tabouret", "n": "Tabouret champignon", "cat": "meuble", "cost": {"bois": 1, "champignon": 2}, "put": "tabouret", "teintes": "tissus"},
 	{"id": "lampion", "n": "Lampe champignon", "cat": "deco", "cost": {"bois": 1, "luisant": 3}, "put": "lampion", "d": "Elle brille toute la nuit, d’une lumière douce. Les luisants poussent dans le marais et sous terre."},
-	{"id": "champi", "n": "Champignons", "cat": "deco", "cost": {"champignon": 2}, "put": "champi", "d": "À poser devant chez toi. Cueillis, ils repoussent ; le marteau les enlève."},
-	{"id": "girolle", "n": "Girolles", "cat": "deco", "cost": {"girolle": 2}, "put": "girolle", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire."},
-	{"id": "bolet", "n": "Cèpes", "cat": "deco", "cost": {"cepe": 2}, "put": "bolet", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire, et partout le jour des cèpes."},
-	{"id": "luisant", "n": "Luisants", "cat": "deco", "cost": {"luisant": 2}, "put": "luisant", "d": "Ils brillent la nuit. On en trouve dans le marais et sous terre."},
+	{"id": "champi", "n": "Champignons", "cat": "jardin", "cost": {"champignon": 2}, "put": "champi", "d": "À poser devant chez toi. Cueillis, ils repoussent ; le marteau les enlève."},
+	{"id": "girolle", "n": "Girolles", "cat": "jardin", "cost": {"girolle": 2}, "put": "girolle", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire."},
+	{"id": "bolet", "n": "Cèpes", "cat": "jardin", "cost": {"cepe": 2}, "put": "bolet", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire, et partout le jour des cèpes."},
+	{"id": "luisant", "n": "Luisants", "cat": "jardin", "cost": {"luisant": 2}, "put": "luisant", "d": "Ils brillent la nuit. On en trouve dans le marais et sous terre."},
 	{"id": "banniere", "n": "Bannière", "cat": "deco", "cost": {"bois": 2, "graine": 2}, "put": "banniere", "teintes": "tissus"},
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
 	{"id": "torque", "n": "Torque d’or", "cat": "deco", "cost": {"torque": 1}, "put": "torque", "d": "Un trésor de la Clairière celte. Une carte au trésor y mène ; on en trouve dans les donjons."},
@@ -283,11 +285,11 @@ const TOOLS := [
 	{"id": "corne_boire", "n": "Corne à boire", "cat": "deco", "cost": {"corne_boire": 1}, "put": "corne_boire", "d": "Un trésor des Monts gelés. Une carte au trésor y mène ; on en trouve dans les donjons."},
 	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
 	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
-	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture", "d": "Elle se pose entre deux cases, comme les murs."},
-	{"id": "portillon", "n": "Portillon", "cat": "atelier", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
-	{"id": "myrtillier", "n": "Myrtillier", "cat": "atelier", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
-	{"id": "canneberge", "n": "Canneberge", "cat": "atelier", "cost": {"canneberge": 3}, "put": "canneberge_nu", "d": "Elle donne des canneberges, encore et encore. On en trouve dans le marais."},
-	{"id": "plaquebiere", "n": "Plaquebière", "cat": "atelier", "cost": {"plaquebiere": 3}, "put": "plaquebiere_nu", "d": "Elle donne des plaquebières, encore et encore. On en trouve dans les Monts gelés."},
+	{"id": "cloture", "n": "Clôture", "cat": "jardin", "cost": {"bois": 1}, "put": "cloture", "d": "Elle se pose entre deux cases, comme les murs."},
+	{"id": "portillon", "n": "Portillon", "cat": "jardin", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
+	{"id": "myrtillier", "n": "Myrtillier", "cat": "jardin", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
+	{"id": "canneberge", "n": "Canneberge", "cat": "jardin", "cost": {"canneberge": 3}, "put": "canneberge_nu", "d": "Elle donne des canneberges, encore et encore. On en trouve dans le marais."},
+	{"id": "plaquebiere", "n": "Plaquebière", "cat": "jardin", "cost": {"plaquebiere": 3}, "put": "plaquebiere_nu", "d": "Elle donne des plaquebières, encore et encore. On en trouve dans les Monts gelés."},
 	{"id": "forge", "n": "Forge", "cat": "atelier", "cost": {"bois": 6, "pierre": 10}, "put": "forge"},
 	{"id": "armurerie", "n": "Armurerie", "cat": "atelier", "cost": {"bois": 10, "pierre": 4}, "put": "armurerie"},
 	{"id": "magie", "n": "Magie", "cat": "atelier", "cost": {"bois": 6, "pierre": 4, "poudre": 5}, "put": "magie"},

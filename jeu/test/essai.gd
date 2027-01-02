@@ -338,7 +338,10 @@ func batir() -> void:
 	va.call(o + Vector2i(1, 3)); outil("marteau"); J.construire(o + Vector2i(1, 2)); ok("escalier démonté, trémie partie", w().objet(o + Vector2i(1, 2)) == "" and w().sol(o + Vector2i(1, 2) + H) == 4)
 	# menu Bâtir, au doigt et aux boutons
 	J.P.recents = ["mur", "sol", "porte", "toit"]; J.outil = 0; J.ui.rafraichir(); J.choisir(Donnees.TOOLS.find(Donnees.outil("batir"))); ok("menu Bâtir", J.ui.panneau.visible and J.outil == 0); await process_frame
-	J.ui.panneau.find_child("b_banniere", true, false).pressed.emit(); await process_frame; await process_frame; J.ui.panneau.find_child("t_4", true, false).pressed.emit(); ok("pièce et couleur choisies", Donnees.TOOLS[J.outil].id == "banniere" and J.teinte_de("banniere") == 4 and not J.ui.panneau.visible and J.P.piece == "banniere" and J.P.recents[0] == "banniere" and J.P.recents.size() == 5)
+	var rangees := Donnees.TOOLS.filter(func(x): return x.has("cat")); ok("onglets : chaque pièce a le sien, aucun n'est vide", rangees.all(func(x): return Donnees.RAYONS.has(x.cat)) and Donnees.RAYONS.keys().all(func(r): return rangees.any(func(x): return x.cat == r) and J.ui.img.has(Donnees.ICONES_RAYONS[r])))
+	var onglet := func(r: String): J.ui.panneau.get_child(-1).find_child("r_" + r, true, false).pressed.emit(); for i in 3: await process_frame
+	var haut_ := {}; for r in ["recents"] + Donnees.RAYONS.keys(): await onglet.call(r); haut_[J.ui.panneau.get_child(-1).find_child("r_atelier", true, false).global_position] = 1; if J.ui.panneau.get_child(-1).find_children("b_*", "Button", true, false).size() != (J.P.recents.size() if r == "recents" else rangees.filter(func(x): return x.cat == r).size()): haut_[r] = 1
+	ok("onglets : bonnes pièces, et ils ne bougent pas %s" % [haut_.keys()], haut_.size() == 1); await onglet.call("deco"); J.ui.panneau.get_child(-1).find_child("b_banniere", true, false).pressed.emit(); await process_frame; await process_frame; J.ui.panneau.find_child("t_4", true, false).pressed.emit(); ok("pièce et couleur choisies", Donnees.TOOLS[J.outil].id == "banniere" and J.teinte_de("banniere") == 4 and not J.ui.panneau.visible and J.P.piece == "banniere" and J.P.recents[0] == "banniere" and J.P.recents.size() == 5)
 	J.choisir(J.outil); ok("retoucher : couleurs", J.ui.panneau.visible); J.ui.panneau.visible = false; J.P.piece = ""; J.P.recents = ["mur", "sol", "porte", "toit"]
 	w().modifs = avant; w().hauts.clear(); w().aretes.clear(); w().socles.clear(); w().feux.clear(); w().lampes.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J.P.n.erase("toit"); J.P.n.erase("escalier"); J._spawn = 0; outil("epee"); J.ui.rafraichir(); J.moi.pv = 10
 ## Enclos de t cases à partir de o, portillon au sud dans la colonne p
@@ -453,7 +456,9 @@ func photos_zoom() -> void:
 func photos_images() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; J.changer_langue()
 	var pret := func(): while J.rendu._a_photographier: await process_frame
-	J.ui.ouvrir_batir(); await pret.call(); J.ui.f_dire.visible = false; await photo("a_batir")
+	J.P.recents = ["porte", "mur", "lit"]
+	for r in ["recents"] + Donnees.RAYONS.keys(): J.ui.ouvrir_batir(r); await pret.call(); J.ui.f_dire.visible = false; await photo("a_batir_" + r)
+	root.size = Vector2i(1600, 720); J.ui.ouvrir_batir("maison"); await pret.call(); await photo("a_batir_couche"); root.size = Vector2i(720, 1440)
 	for k in ["mur", "porte", "fenetre", "toit", "etage"]: J.ui.ouvrir_teintes(k); await pret.call(); await photo("a_" + k)
 	J.ui.panneau.visible = false
 ## Un petit village pour les captures
@@ -721,8 +726,8 @@ func menus() -> void:
 		var y := sc.scroll_vertical; doigt(0, p, false); await process_frame; ok("%s : défile au doigt (%d)" % [n, y], y > minf(reste, 150) - 30 and clics[0] == 0 and J.ui.panneau.visible and is_instance_valid(sc))
 	J.ui.ouvrir_etabli("cuisine"); for i in 3: await process_frame
 	var f: ScrollContainer = J.ui.panneau.get_child(-1); f.scroll_vertical = 60; var y0 := f.scroll_vertical; J.ui.rafraichir(); await process_frame; await process_frame; ok("menu rafraîchi : garde sa place (%d)" % y0, y0 > 0 and J.ui.panneau.get_child(-1).scroll_vertical == y0)
-	J.ui.ouvrir_batir(); for i in 3: await process_frame
-	var t: Button = J.ui.panneau.get_child(-1).find_child("q_mur", true, false); var m := t.get_global_rect().get_center(); doigt(0, m, true); await process_frame; glisse(0, m + Vector2(2, 3), Vector2(2, 3)); await process_frame; doigt(0, m + Vector2(2, 3), false); for i in 3: await process_frame
+	J.ui.ouvrir_batir("maison"); for i in 3: await process_frame
+	var t: Button = J.ui.panneau.get_child(-1).find_child("b_mur", true, false); var m := t.get_global_rect().get_center(); doigt(0, m, true); await process_frame; glisse(0, m + Vector2(2, 3), Vector2(2, 3)); await process_frame; doigt(0, m + Vector2(2, 3), false); for i in 3: await process_frame
 	ok("un appui un peu tremblant choisit toujours", J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false; J.P.inv = avant; J.ui.rafraichir(); root.size = taille; await process_frame
 ## Accueil : plusieurs personnages, chacun son sac, ses objectifs et son lit ; anciennes parties gardées
 func persos() -> void:
@@ -859,7 +864,7 @@ func outils() -> void:
 	bouton("c_graine").pressed.emit(); ok("outil rangé et pris", J.P.barre[1] == "graine" and id.call() == "graine" and not J.ui.panneau.visible); J.ranger_outil(0, "graine"); ok("échange de cases", J.P.barre[0] == "graine" and J.P.barre[1] == "hache" and J.P.barre.size() == 5)
 	J.P.piece = "mur"; J.sauver(); J.P.barre = []; J.P.piece = ""; J._lire(); ok("barre sauvée", J.P.barre[0] == "graine" and J.P.piece == "mur"); J.P.barre = ["epee", "epee", 3, "x", "houe"]; J.P.piece = "x"; J.sauver(); J._lire(); ok("barre abîmée : remise à neuf", J.P.barre == Donnees.BARRE_OUTILLEE and J.P.piece == ""); J._ouvrir(); J.betes.clear()
 	# case Bâtir
-	J.toucher_case(4); ok("Bâtir : le menu", J.ui.panneau.visible and bouton("b_lit") != null); J.choisir_piece("table"); ok("pièce en main", id.call() == "table"); J.toucher_case(0); J.toucher_case(4); ok("Bâtir reprend la pièce", id.call() == "table" and not J.ui.panneau.visible); J.toucher_case(4); ok("retoucher : le menu", J.ui.panneau.visible); await process_frame; bouton("demonter").pressed.emit(); ok("démonter", id.call() == "marteau"); J.choisir_piece("mur"); J.toucher_case(4); ok("retoucher : couleurs", J.ui.panneau.visible and J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false
+	J.ui._rayon = "meuble"; J.toucher_case(4); ok("Bâtir : le menu", J.ui.panneau.visible and bouton("b_lit") != null); J.choisir_piece("table"); ok("pièce en main", id.call() == "table"); J.toucher_case(0); J.toucher_case(4); ok("Bâtir reprend la pièce", id.call() == "table" and not J.ui.panneau.visible); J.toucher_case(4); ok("retoucher : le menu", J.ui.panneau.visible); await process_frame; bouton("demonter").pressed.emit(); ok("démonter", id.call() == "marteau"); J.choisir_piece("mur"); J.toucher_case(4); ok("retoucher : couleurs", J.ui.panneau.visible and J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false
 	# bon outil, niveaux
 	for k in [["hache", "arbre", "souche"], ["pioche", "rocher", "gravats"]]:
 		for n in 4:
@@ -1028,7 +1033,7 @@ func photos_champignons() -> void:
 	for i in 4: w().poser(V(-3 + i, 1), 0, L[i]); w().poser(V(1 + i, 1), 0, L[i]); w().poser(V(3, -3 + i), 0, L[i]); w().poser(V(-3 + i, 3), 0, "tabouret", i)
 	w().poser(V(2, 3), 0, "lampion"); w().poser(V(-4, 1), 0, "lampion"); J.moi.p = Monde.centre(V(0, 2)); J.moi.a = .6; J.rendu.charger(w()); J.ui.rafraichir(); await att(2); J.ui.f_dire.visible = false; await photo("m_jour")
 	w().t = 250; J.ui.f_dire.visible = false; await photo("m_nuit"); J.P.plat = "luisante"; J.P.plat_t = 200.0; await att(3); J.ui.f_dire.visible = false; await photo("m_lueur"); J.P.plat = ""; J.changer_langue(); J.ui.ouvrir_etabli("cuisine"); await photo("m_cuisine"); J.ui.ouvrir_sac(true); await photo("m_sac"); J.ui.ouvrir_batir(); await att(2); await photo("m_batir")
-	J.ui.panneau.visible = false; J.changer_langue(); J.ui.ouvrir_batir(); await att(1); J.ui.panneau.find_children("*", "ScrollContainer", true, false)[-1].scroll_vertical = 1050; await att(3); await photo("m_deco")
+	J.ui.panneau.visible = false; J.changer_langue(); J.ui.ouvrir_batir("deco"); await att(3); await photo("m_deco")
 	J.ui.ouvrir_etabli("cuisine"); await process_frame; await process_frame; (J.ui.panneau.get_child(0) as ScrollContainer).scroll_vertical = 1500; await photo("m_plats"); J.ui.panneau.visible = false
 	for i in Monde.NB_DONJONS: var q := w().plan(i); var ici := Vector2i.ZERO; for c in q.o: if q.o[c] == "luisant" and w().libre(Monde.centre(Monde.origine(i) + c) + Vector2(1, 1), .25): ici = Monde.origine(i) + c; if ici: J.moi.p = Monde.centre(ici) + Vector2(1, 1); break
 	J.ui.f_dire.visible = false; J.betes.clear(); await photo("m_donjon"); J.P.plat = "luisante"; await att(3); J.betes.clear(); await photo("m_donjon2"); J.P.plat = ""; w().t = 260; J.moi.p = Monde.centre(w().isba) + Vector2(3, 9); await att(3); J.ui.f_dire.visible = false; await photo("m_marais")

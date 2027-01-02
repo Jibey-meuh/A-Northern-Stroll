@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.26.1 (2027-01-02)
+**Tabs in the build menu / Des onglets dans le menu Bâtir**
+
+- The build menu is sorted into tabs: House, Furniture, Decor, Garden and Workshops, plus Recent for the last pieces you picked. It reopens on the tab you used last. / Le menu Bâtir est rangé en onglets : Maison, Meubles, Déco, Jardin et Ateliers, plus Récents pour les dernières pièces choisies. Il se rouvre sur le dernier onglet utilisé.
+
 ## 0.26.0 (2027-01-02)
 **Towns and markets / Villes et marchés**
 
