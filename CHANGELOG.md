@@ -3,6 +3,13 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.25.2 (2027-01-02)
+**Better hidden secret rooms / Salles secrètes mieux cachées**
+
+- Dungeons: nothing shows the secret room any more until you break its wall: no floor, no walls, no chest, no glow. It appears when the way opens. / Donjons : plus rien ne montre la salle secrète tant que son mur n'est pas cassé : ni sol, ni murs, ni coffret, ni lueur. Elle apparaît quand le passage s'ouvre.
+- The cracked wall now looks almost like the others: a few thin cracks, and a draught you only notice from close by. / Le mur fissuré ressemble maintenant presque aux autres : quelques fines fissures, et un courant d'air qu'on ne remarque que de tout près.
+- Secret rooms you already opened stay open. / Les salles secrètes déjà ouvertes le restent.
+
 ## 0.25.1 (2027-01-02)
 **Axes the right way round / Les haches dans le bon sens**
 

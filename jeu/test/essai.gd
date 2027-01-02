@@ -1026,7 +1026,9 @@ func caches() -> void:
 			if p.coffrets.is_empty() or not p.coffrets.all(func(c): return m.objet(c) == "coffret" and touche(vu, c)) or not touche(vu, p.coffre): faux.append([i, "coffrets"])
 			if p.secret == Vector2i.ZERO: continue
 			sec += 1; if touche(vu, p.secret) or not touche(vu, p.fissure): faux.append([i, "ouverte"])
-			m.poser(p.fissure, 5, ""); if not touche(atteint(m, Monde.case_de(p.depart), true), p.secret): faux.append([i, "murée"])
+			if p.voile.is_empty() or p.voile.keys().any(func(l): var c: Vector2i = Monde.origine(i) + l; return m.sol(c) != 6 or m.objet(c) != ""): faux.append([i, "visible"])
+			m.poser(p.fissure, 5, ""); if not touche(atteint(m, Monde.case_de(p.depart), true), p.secret) or m.objet(p.secret) != "coffret": faux.append([i, "murée"])
+			m._blocs.clear(); if m.objet(p.secret) != "coffret" or m.sol(p.secret) != 5: faux.append([i, "oubliée"])
 		ok("  donjons %s" % [faux], faux.is_empty())
 	ok("salles secrètes : %d sur %d, coffrets %d" % [sec, nb, cof], sec > nb * .8)
 func photos_tresors() -> void:
