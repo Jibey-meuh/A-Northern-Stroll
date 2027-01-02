@@ -121,7 +121,9 @@ func rafraichir() -> void:
 	if accueil.visible and not jeu.actif: aller(_vue)
 	if panneau.visible and jeu.actif and _vest: _vestiaire.call_deferred()
 	elif panneau.visible and jeu.actif and panneau.get_meta("sac", false): _sur_place(ouvrir_sac.bind(true))
-	elif panneau.visible and jeu.actif and panneau.get_meta("coffre", null) != null: _sur_place(ouvrir_coffre.bind(panneau.get_meta("coffre")))
+	elif panneau.visible and jeu.actif and panneau.get_meta("coffre", false):
+		if is_instance_valid(_tenu) and _tenu.is_pressed(): _retard = true   # un doigt est posé dessus : on attend qu'il se lève
+		else: _sur_place(ouvrir_coffre.bind(panneau.get_meta("coffre")))
 	elif panneau.visible and jeu.actif and panneau.get_meta("etabli", ""): _sur_place(ouvrir_etabli.bind(panneau.get_meta("etabli")))
 ## Refait un menu sans perdre sa place dans la page
 func _sur_place(ouvrir: Callable) -> void:
@@ -220,6 +222,12 @@ func _bouton(p: Control, s: String, a: Callable, clair := false) -> Button:
 	var b := Button.new(); b.text = s; b.custom_minimum_size.y = 48; b.pressed.connect(func(): jeu.son.jouer("clic"); a.call()); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(b)
 	if clair: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color("4fc3b0")))
 	return b
+var _tenu: Button; var _retard := false   ## bouton sous le doigt ; fenêtre du coffre à refaire quand il se lèvera
+## Appui long sur un bouton ; un appui court garde son action. Un doigt qui fait défiler la liste ne compte pas
+func _long(b: Button, a: Callable) -> void:
+	var t := Timer.new(); t.name = "long"; t.one_shot = true; t.wait_time = .45; b.add_child(t); b.button_down.connect(func(): _tenu = b; t.start())
+	b.button_up.connect(func(): t.stop(); if _retard: _retard = false; rafraichir.call_deferred())
+	t.timeout.connect(func(): if b.is_pressed(): jeu.son.jouer("clic"); a.call_deferred())
 ## Réglage de zoom : [−] nom [+], comme les volumes ; la caméra bouge tout de suite derrière le menu
 func _zoom(p: Control) -> void:
 	var h := HBoxContainer.new(); h.name = "zoom"; h.add_theme_constant_override("separation", 8); p.add_child(h); var l := Label.new(); var B := []
@@ -247,7 +255,7 @@ func _texte(p: Control, s: String, t := 15, c := Color.WHITE) -> Label: var l :=
 func aller(vue: String) -> void:
 	if vue == "persos" and not jeu.persos(): vue = "heros"; if _vue != "heros" or not _creer: _creer = true; _teint = 0; nom.text = ""
 	var y: int = accueil.get_child(0).scroll_vertical if vue == _vue and accueil.get_child_count() else 0
-	if vue == "monde" and vue != _vue: _srv = -1; _ordre = jeu.mondes(); _tous = false; _code = false
+	if vue == "monde" and vue != _vue: _srv = -1; _ordre = jeu.mondes(); _tous = false; _code = false; _sup = -1
 	for c in [nom, village]: if c.get_parent(): c.get_parent().remove_child(c)
 	for c in accueil.get_children(): accueil.remove_child(c); c.queue_free()
 	_vue = vue; var page := _carte(accueil, true); _col = BoxContainer.new(); _col.add_theme_constant_override("separation", 9); page.add_child(_col); var V := []   # couché : deux colonnes
@@ -300,6 +308,15 @@ func _supprimer_perso(b: Button) -> void:
 	if jeu.supprimer_perso(): aller("persos")
 	else: etat("La sauvegarde a échoué. Vérifie la place libre du téléphone.")
 const SUR := "Appuie encore : il disparaîtra pour toujours, avec son sac."
+var _sup := -1   ## monde qu'on s'apprête à supprimer
+func _confirmer(v: Control, g: int) -> void:
+	_texte(v, "Supprimer ce monde ? Ses maisons, ses coffres et ses animaux disparaîtront pour toujours, pour tous tes personnages. Ce que tu portes reste avec toi.", 14, OR); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
+	var non := _bouton(h, "Le garder", func(): _sup = -1; aller("monde"), true); non.name = "garder"
+	var oui := _bouton(h, "Supprimer", func():
+		_sup = -1; var fait: bool = jeu.supprimer_monde(g); _ordre = _ordre.filter(func(x): return x != g or not fait); aller("monde")
+	); oui.name = "supprimer_monde"
+	for b in [non, oui]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
+	for k in ["normal", "hover", "pressed"]: oui.add_theme_stylebox_override(k, _boite(ROSE))
 const COURT := 3   ## mondes montrés avant de déplier la liste
 func _choix_monde(v: Control, d: Control) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h); _vignette(h, _portrait(jeu.P), Vector2(96, 72)); var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(q)
@@ -307,7 +324,7 @@ func _choix_monde(v: Control, d: Control) -> void:
 	for a in [["Changer", reculer, "changer"], ["Modifier", _ouvrir_atelier.bind(false), "modifier"]]: var b := _bouton(r, a[0], a[1], true); b.name = a[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
 	_texte(v, "Choisis un monde", 20); if not jeu.w.graine in _ordre: _ordre.push_front(jeu.w.graine)
 	var err := Label.new(); var ouvrir := func(g: int):
-		if jeu.changer_monde(g): _code = false; aller("monde")
+		if jeu.changer_monde(g): _code = false; _sup = -1; aller("monde")
 		else: err.visible = true; err.text = "Ce monde n’a pas pu être ouvert. Rien n’est perdu."
 	for i in _ordre.size():
 		var g: int = _ordre[i]; var ici: bool = g == jeu.w.graine; if i >= COURT and not _tous and not ici: continue
@@ -316,6 +333,8 @@ func _choix_monde(v: Control, d: Control) -> void:
 			var x := _boite(Color(1, 1, 1, .14), 14, 6); if ici: x.border_color = OR; x.set_border_width_all(3)
 			b.add_theme_stylebox_override(k, x)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
+		_long(b, func(): _sup = g; aller("monde")); if g == _sup: _confirmer(v, g)
+	_texte(v, "Appuie longtemps sur un monde pour le supprimer.", 12, Color(1, 1, 1, .7))
 	if _ordre.size() > COURT and not _tous: _bouton(v, tr("Tous tes mondes (%d)") % _ordre.size(), func(): _tous = true; aller("monde"), true).name = "tous"
 	_difficulte(v); _bouton(v, "Jouer seul", jeu.jouer).name = "jouer"; var n := HBoxContainer.new(); n.add_theme_constant_override("separation", 8); v.add_child(n)
 	for a in [["Nouveau monde", func(): ouvrir.call(randi() % Codes.NB), "hasard"], ["Écrire un code", func(): _code = not _code; aller("monde"), "code"]]: var b := _bouton(n, a[0], a[1], true); b.name = a[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
@@ -436,12 +455,25 @@ func _repas(g: Control, k: String, n: int) -> void:
 func _colonne(p: Control) -> BoxContainer: var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 6); q.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(q); return q
 ## Bouton « Poser » : par terre, devant soi
 func _poser(p: Control, k: String) -> Button: var b := _bouton(p, "Poser", ouvrir_poser.bind(k), true); b.name = "d_" + k.get_slice(":", 0); b.autowrap_mode = TextServer.AUTOWRAP_OFF; b.add_theme_font_size_override("font_size", 13); return b
+## Petite fenêtre « combien ? » : un seul, dix, la moitié, ou tout (au plus : la place qu'il y a)
+func _combien(titre: String, k: String, n: int, au_plus: int, faire: Callable) -> VBoxContainer:
+	var v := _panneau("coffre"); _texte(v, titre, 20); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); _vignette(h, img[k], Vector2(48, 48)); _texte(h, "%s x%d" % [tr(Donnees.ITEMS[k]), n], 15).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 8); v.add_child(g); var N := {1: "1"}; if n > 20: N[10] = "10"
+	if n > 3: N[n / 2] = tr("Moitié") + "\n%d" % (n / 2)
+	for x in N.keys(): if x >= au_plus: N.erase(x)
+	N[au_plus] = (tr("Tout") if au_plus == n else tr("Au plus")) + "\n%d" % au_plus
+	for x in N: var b := _bouton(g, N[x], faire.bind(x)); b.name = "n_%d" % x; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; b.add_theme_font_size_override("font_size", 14)
+	return v
+## Appui long sur un objet du coffre ou du sac : n'en passer qu'une partie
+func partager(c: Vector2i, cote: String, k: String) -> void:
+	var sac := cote == "s_"; var n: int = jeu._a_donner(k) if sac else jeu.w.reserves.get(c, {}).get(k, 0); var place: int = n if sac else mini(n, jeu._place(k)); var faire: Callable = jeu.ranger_au_coffre if sac else jeu.prendre_au_coffre
+	if place <= 1: faire.call(c, k); return
+	var sc: Node = panneau.find_child("fond_coffre", true, false); var y: int = sc.scroll_vertical if sc else 0
+	var v := _combien("Ranger dans le coffre" if sac else "Prendre dans le coffre", k, n, place, func(x): faire.call(c, k, x); ouvrir_coffre(c, cote, y)); _bouton(v, "Retour", ouvrir_coffre.bind(c, cote, y), true)
 ## Combien en poser ? Un seul objet se pose tout de suite
 func ouvrir_poser(k: String) -> void:
 	var n: int = jeu._a_donner(k); if n <= 1: jeu.poser_objet(k, n); return
-	var v := _panneau("coffre"); _texte(v, "Poser par terre", 20); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); _vignette(h, img[k], Vector2(48, 48)); var q := _texte(h, "%s x%d" % [tr(Donnees.ITEMS[k]), n], 15); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 8); v.add_child(g); var N := [1]; for x in [10, n / 2, n]: if x > N[-1]: N.append(x)
-	for x in N: var b := _bouton(g, tr("Tout") if x == n else str(x), jeu.poser_objet.bind(k, x)); b.name = "n_%d" % x; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := _combien("Poser par terre", k, n, n, func(x): jeu.poser_objet(k, x))
 	_texte(v, "Chacun peut le ramasser.", 13, Color(1, 1, 1, .7)); _bouton(v, "Retour", ouvrir_sac.bind(true), true)
 func _objet(g: Control, k: String, n: int) -> void:
 	var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.custom_minimum_size.x = 93; g.add_child(c); var q := VBoxContainer.new(); c.add_child(q)
@@ -528,9 +560,9 @@ func _recette(g: Control, r: Dictionary) -> void:
 	b.disabled = not jeu.peut(jeu.cout(r.cost)); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 var _cote := "k_"   ## onglet ouvert du coffre : k_ = ce qu'il contient, s_ = ce qu'on a dans le sac
 ## Coffre de la maison : une petite fenêtre, deux onglets. Un toucher fait passer un objet du coffre au sac, ou l'inverse
-func ouvrir_coffre(c: Vector2i, cote := _cote) -> void:
+func ouvrir_coffre(c: Vector2i, cote := _cote, y := 0) -> void:
 	if not jeu.w.bahuts.has(c): panneau.visible = false; return
-	var y := 0; var vieux: Node = panneau.find_child("fond_coffre", true, false); if panneau.visible and vieux and cote == _cote: y = vieux.scroll_vertical
+	var vieux: Node = panneau.find_child("fond_coffre", true, false); if panneau.visible and vieux and cote == _cote: y = vieux.scroll_vertical
 	_cote = cote; var sac := cote == "s_"; var S: Dictionary = jeu.P.inv if sac else jeu.w.reserves.get(c, {}); var v := _panneau("coffre"); panneau.set_meta("coffre", c); _texte(v, "Coffre", 20)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
 	for x in [["k_", "Dans le coffre"], ["s_", "Dans ton sac"]]: var b := _bouton(h, x[1], func(): ouvrir_coffre(c, x[0]), x[0] != cote); b.name = "v_" + x[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
@@ -538,9 +570,10 @@ func ouvrir_coffre(c: Vector2i, cote := _cote) -> void:
 	var rang := POCHES.keys(); var cles := Donnees.ITEMS.keys(); var L := cles.filter(func(k): return S.get(k, 0) > 0 and k != Donnees.MONNAIE).map(func(k): return [rang.find(poche(k)), cles.find(k), k]); L.sort(); var g := _grille(fond, 88)
 	var E: Array = jeu.pieces_libres().map(func(r): return jeu.cle_piece(r)) if sac else S.keys().filter(func(k): return ":" in k); for k in E: L.append([99, 0, k])
 	for x in L:
-		var k: String = x[2]; var n: int = S.get(k, 1); var R := Donnees.piece(k); var plein: bool = not sac and jeu._place(k) <= 0; var b := _bouton_image(g, tr(Donnees.nom_objet(k)) + ("" if R and n == 1 else "\n" + ("%d/%d" % [n, Jeu.limite(k)] if sac else str(n))), img[R.r.img if R else k], (jeu.ranger_au_coffre if sac else jeu.prendre_au_coffre).bind(c, k), false, not plein); b.name = cote + k.get_slice(":", 0)
+		var k: String = x[2]; var n: int = S.get(k, 1); var R := Donnees.piece(k); var plein: bool = not sac and jeu._place(k) <= 0; var b := _bouton_image(g, tr(Donnees.nom_objet(k)) + ("" if R and n == 1 else "\n" + ("%d/%d" % [n, Jeu.limite(k)] if sac else str(n))), img[R.r.img if R else k], (jeu.ranger_au_coffre if sac else jeu.prendre_au_coffre).bind(c, k), false, not plein); b.name = cote + k.get_slice(":", 0); _long(b, partager.bind(c, cote, k))
 		b.add_theme_constant_override("icon_max_width", 36); b.add_theme_font_size_override("font_size", 11); b.custom_minimum_size = Vector2(88, 84); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		if R and R.u: var l := _jauge(b, R.u / float(Donnees.SOLIDITE[R.r.f][R.r.niv])); l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); l.offset_left = 12; l.offset_right = -12; l.offset_top = 7; l.offset_bottom = 12
+	if L: _texte(v, "Appui long : n’en passer qu’une partie.", 12, Color(1, 1, 1, .7))
 	if L.is_empty(): _texte(fond, "Vide pour l’instant.", 14, Color(1, 1, 1, .7))
 	elif not sac and L.any(func(x): return jeu._place(x[2]) <= 0): _texte(v, "En sombre : tu en as déjà autant que possible.", 12, Color(1, 1, 1, .7))
 	if y: _garder_place(sc, y)
