@@ -708,6 +708,8 @@ func tourner() -> void:
 	var taille := root.size; var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"navet": 3, "bois": 200, "pierre": 50, "laine": 2, "poudre": 9, "petale": 4}; var pv: Array = J.P.pouvoirs; var po: String = J.P.pouvoir; J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.ui.panneau.visible = false; J.ui.rafraichir()
 	for t in [Vector2i(360, 720), Vector2i(360, 800), Vector2i(640, 360), Vector2i(800, 360), Vector2i(480, 360)]:
 		root.size = t; await process_frame; var e := Rect2(Vector2.ZERO, t); var B: Array = J.ui.touches.filter(func(b): return b.is_visible_in_tree() and not b in J.ui.outils); var faux := []
+		var O: Array = J.ui.outils; var col: bool = O.all(func(b): return b.global_position.x == O[0].global_position.x); ok("outils %s" % ("en colonne à gauche" if t.x > t.y else "en bas"), col == (t.x > t.y) and (not col or O[0].global_position.x < 20))
+		for b in O: for q in [J.ui.coeurs, J.ui.l_quete, J.ui.res, J.ui.boss, J.ui.f_dire, J.ui.b_tourne] + B: if Rect2(b.global_position, b.size).intersects(Rect2(q.global_position, q.size.max(Vector2(130, 20)) if q in [J.ui.coeurs, J.ui.res] else q.size)): faux.append([b.name, "sur", q])
 		for b in B: if Rect2(J.ui.b_tourne.position, J.ui.b_tourne.size).grow(-4).intersects(Rect2(b.global_position, b.size)): faux.append(["icône", b.name])
 		for b in B + J.ui.outils: if not e.encloses(Rect2(b.global_position, b.size)): faux.append(b.name)
 		for i in B.size(): for j in i: if B[i].position.distance_to(B[j].position) < 200 and (B[i].position + B[i].size / 2).distance_to(B[j].position + B[j].size / 2) < (B[i].size.x + B[j].size.x) / 2: faux.append([B[i].name, B[j].name])

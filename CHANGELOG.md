@@ -3,6 +3,10 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.22.1 (2027-01-02)
+
+- With the phone on its side, the five tools are now in a column on the left. Nothing changes upright. / Téléphone couché, les cinq outils sont maintenant en colonne à gauche. Rien ne change quand il est debout.
+
 ## 0.22.0 (2027-01-02)
 **Choose your character / Choisir son personnage**
 
