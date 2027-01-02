@@ -1,21 +1,25 @@
 #!/bin/bash
 # Installe un serveur permanent de A Northern Stroll sur une machine Ubuntu ou Debian (x86_64 ou ARM). À relancer sans risque : mot de passe et monde sont gardés.
+# Sans question, pour un script de démarrage (cloud-init) : ajouter MOT="…" et, au choix, ILE="…" après sudo.
 #   curl -fsSL https://raw.githubusercontent.com/Jibey-meuh/A-Northern-Stroll/main/outils/serveur.sh | sudo bash
 principal() {
   set -e; D=/opt/northern-stroll; PORT=24680; U=stroll; BR=${BRANCHE:-main}
   [ "$(id -u)" = 0 ] || { echo "Ajoute « sudo » devant la commande."; exit 1; }
   CFG="$D/donnees/godot/app_userdata/A Northern Stroll/serveur.cfg"
-  if [ ! -f "$CFG" ]; then
+  BON='^[A-Za-z0-9][A-Za-z0-9 _.-]{4,62}[A-Za-z0-9]$'; BONNE='^[A-Za-z -]{0,48}$'
+  if [ ! -f "$CFG" ] && [ -n "${MOT:-}" ]; then
+    [[ "$MOT" =~ $BON && "${ILE:-}" =~ $BONNE ]] || { echo "Mot de passe (6 à 64 lettres sans accent, chiffres ou espaces) ou code d'île incorrect."; exit 1; }
+  elif [ ! -f "$CFG" ]; then
     while :; do
       read -rp "Choisis le mot de passe du village (6 à 64 lettres sans accent, chiffres ou espaces) : " MOT < /dev/tty
-      [[ "$MOT" =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]{4,62}[A-Za-z0-9]$ ]] && break; echo "Celui-là ne va pas."
+      [[ "$MOT" =~ $BON ]] && break; echo "Celui-là ne va pas."
     done
     while :; do
       read -rp "Code de l'île, trois mots (ou Entrée pour une île au hasard) : " ILE < /dev/tty
-      [[ "$ILE" =~ ^[A-Za-z\ -]{0,48}$ ]] && break; echo "Celui-là ne va pas."
+      [[ "$ILE" =~ $BONNE ]] && break; echo "Celui-là ne va pas."
     done
   fi
-  echo "1/5 Outils nécessaires…"; export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -yqq git curl unzip ca-certificates libfontconfig1 iptables > /dev/null
+  echo "1/5 Outils nécessaires…"; export DEBIAN_FRONTEND=noninteractive; apt-get -o DPkg::Lock::Timeout=300 update -qq; apt-get -o DPkg::Lock::Timeout=300 install -yqq git curl unzip ca-certificates libfontconfig1 iptables > /dev/null
   if [ "$(free -m | awk '/^Mem:/{print $2}')" -lt 1500 ] && [ -z "$(swapon --noheadings 2>/dev/null)" ] && [ ! -f /swapfile ]; then   # petite machine : un peu de mémoire de secours
     fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap -q /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab || echo "(pas de mémoire de secours, on continue)"
   fi
