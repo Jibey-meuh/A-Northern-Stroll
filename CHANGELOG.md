@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.29.1 (2027-01-02)
+**A true shadow / Une vraie ombre**
+
+- The Erlking's power is now called Shadow form. One tap on the power turns you into a shadow, and that is all: no more charge. While you are a shadow, you walk straight through trees and rocks. / Le pouvoir du Roi des Aulnes s'appelle maintenant Forme d'ombre. Un toucher sur le pouvoir te transforme en ombre, et c'est tout : plus de charge. Tant que tu es une ombre, tu passes à travers les arbres et les rochers.
+- The power button or the big button gives you your shape back. If you were inside a tree, you step out next to it. Walls, water and brambles still stop you. / Le bouton du pouvoir ou le gros bouton te rend ta forme. Si tu étais dans un arbre, tu en ressors juste à côté. Les murs, l'eau et les ronces t'arrêtent toujours.
+
 ## 0.29.0 (2027-01-02)
 **Five difficulty levels / Cinq niveaux de difficulté**
 

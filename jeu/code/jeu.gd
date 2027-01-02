@@ -76,11 +76,18 @@ func _lire() -> void:
 	_placer(d.get("p") if d else null); moi.pv = pv_max()
 func _ouvrir() -> void: rendu.charger(w); if w.ancien: _moderniser()
 ## Remet le joueur où il était, sinon au village
-func _placer(p) -> void: moi.p = p if p is Vector2 and w.libre(p, .25) else w.depart
+func _placer(p) -> void: var q = _pres_de(p) if p is Vector2 and p.is_finite() else null; moi.p = q if q != null else w.depart
+## Le point libre le plus proche de p, à 3 cases au plus et du même côté des murs, ou null
+func _pres_de(p: Vector2):
+	if w.libre(p, .25): return p
+	for r in range(1, 11): for i in 16: var q := p + Vector2.from_angle(i * TAU / 16) * r * .3; if w.libre(q, .25) and not w.separe(p, q): return q
+	return null
+## Là où il faut retrouver le joueur : ni dans l'eau, ni dans un arbre
+func _au_sec() -> Vector2: return moi.p if _rive == Vector2.ZERO or (w.sol(Monde.case_de(moi.p)) != 1 and w.libre(moi.p, .25)) else _rive
 ## Le monde ouvert, avec ce que chaque personnage y a laissé : objectifs, lit, position
 func _carnet() -> Dictionary:
 	if serveur: var s := w.exporter(); s.visiteurs = _visiteurs; return s
-	var m := w.exporter(); var p: Vector2 = _rive if w.sol(Monde.case_de(moi.p)) == 1 and _rive else moi.p; _carnets[P.id] = {"q": P.q, "n": P.n, "lit": P.lit, "p": p}
+	var m := w.exporter(); var p := _au_sec(); _carnets[P.id] = {"q": P.q, "n": P.n, "lit": P.lit, "p": p}
 	m.merge({"carnets": _carnets.duplicate(), "visiteurs": _visiteurs, "p": p}); return m
 ## Passe à un autre monde. Le monde quitté est gardé : reprendre son code le rouvre tel quel. Le sac et l'épée suivent le joueur.
 func changer_monde(g: int) -> bool:
@@ -370,6 +377,7 @@ func transformer() -> void:
 	if not actif or moi.ko or moi.roule > 0 or moi.fonce > 0 or (moi.forme == "" and not P.pouvoir in P.pouvoirs): return
 	if w.sol(Monde.case_de(moi.p)) == 1: ui.dire("Regagne d’abord la terre ferme.", 1.5); return   # une grenouille en pleine eau
 	moi.forme = P.pouvoir if moi.forme == "" else ""; _recharge = .4
+	if moi.forme == "": var q = _pres_de(moi.p); moi.p = q if q != null else _rive if _rive else w.depart   # une ombre qui était dans un arbre
 	if moi.forme: compter("forme")
 	_effet_forme(moi.p); ui.rafraichir()
 func choisir_pouvoir(k: String) -> void:
@@ -388,8 +396,15 @@ func _gagner_pouvoir(boss: String) -> void:
 		if Donnees.FORMES[f].boss != boss or f in P.pouvoirs: continue
 		P.pouvoirs.append(f); P.pouvoir = f; ui.rafraichir(); sauver()
 		get_tree().create_timer(8).timeout.connect(func(): if actif: son.jouer("forme"); ui.dire(Donnees.FORMES[f].aide, 5))
+## Même transformé, on peut dormir, ouvrir un coffre ou un établi, tant qu'aucun monstre n'est près
+func _servir() -> bool:
+	var c = _viser(devant(.7)); if c == null or not w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre"] or betes.any(func(m): return m.p.distance_to(moi.p) < 5): return false
+	_recharge = .6; _utiliser(c); return true
 func _charger() -> void:
-	var c = _viser(devant(.7)); if c != null and w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre"] and not betes.any(func(m): return m.p.distance_to(moi.p) < 5): _recharge = .6; _utiliser(c); return
+	if _servir(): return
+	if not Donnees.FORMES[moi.forme].has("charge"):   # une ombre ne frappe pas : le gros bouton la fait redevenir elle-même
+		if not _repete: transformer()
+		return
 	var C: Dictionary = Donnees.FORMES[moi.forme].charge; if not _souffler(C.cout): return
 	moi.fonce = C.t; _recharge = C.t + .25; _renverses.clear(); moi.rec = Vector2.ZERO; if C.has("fiole"): rendu.fiole(moi.p, devant(C.fiole), C.t); reseau.envoyer("fiole", [moi.p, devant(C.fiole)])
 	if C.has("souffle"): _souffle(moi.p, moi.a, C.souffle); reseau.envoyer("souffle", [moi.p, moi.a]); return
@@ -404,7 +419,7 @@ func _elan(dt: float) -> void:
 		if moi.fonce == 0: _retomber(C)
 		return
 	for m in betes.duplicate(): if not _renverses.has(m.id) and m.p.distance_to(moi.p) < m.def().r + .75: _renverses[m.id] = true; son.jouer("coup", .7); _toucher_bete(m, C.dmg, (u + (m.p - moi.p).normalized()).normalized() * 2)
-	if r[1] or C.has("traverse"): return
+	if r[1]: return
 	var c := Monde.case_de(p0 + u * .75); var k := w.objet(c)
 	if k != "" and Donnees.OBJ[k].has("hp") and Donnees.OBJ[k].has("solid"): _coup_decor(c, C.dmg); moi.fonce = 0.0; moi.rec = -u * 4
 	elif moi.p.distance_to(p0) < C.v * dt * .3: moi.fonce = 0.0
@@ -1296,6 +1311,8 @@ func _toucher(e: Vector2) -> void:
 	var d: Vector2 = p - moi.p; moi.a = atan2(d.x, d.y)
 	var qui := _interlocuteur(p, .9); if qui and not moi.forme: _parler(qui); return
 	var an := animal_vise(p, .8); if an and not moi.forme and an.p.distance_to(moi.p) < 2.6: soigner(an); return
+	if moi.forme and not Donnees.FORMES[moi.forme].has("charge"): if _recharge <= 0: _servir()
+	if moi.forme and not Donnees.FORMES[moi.forme].has("charge"): return
 	if Donnees.TOOLS[outil].id in TRANCHANTS + ["baton"] or moi.forme: agir()
 	elif _recharge <= 0: _recharge = .2; moi.coup = 1.0; moi.nb += 1; batir_en(p, true)
 
@@ -1345,7 +1362,7 @@ func _coupe(raison: String) -> void:
 	_attend = false; ui.etat(raison); if encore and _essais < 20: _essais += 1; _chez = S; _reprise = 3.0; ui.etat("Connexion perdue. On y retourne…")
 ## Revient à l'accueil : au choix du personnage, ou à celui du monde
 func sortir(vue := "persos") -> void:
-	var visite := invite; sauver(); _copier(); permanent = false; _chez = {}; _reprise = 0; _jetons.clear(); if w.sol(Monde.case_de(moi.p)) == 1 and _rive: moi.p = _rive
+	var visite := invite; sauver(); _copier(); permanent = false; _chez = {}; _reprise = 0; _jetons.clear(); moi.p = _au_sec()
 	reseau.quitter(); autres.clear(); betes.clear(); visiteur = {}; passant = {}; gens = []; _hameaux = {}; _ev = ""; _pa = ""; actif = false; ui.panneau.visible = false; ui.hud.visible = false; ui.accueil.visible = true; _stick = -1; _agir = -1; moi.id = 1; moi.ko = 0.0; moi.forme = ""
 	invite = false; if visite: w = Monde.importer(_mien); _rive = Vector2.ZERO; _ouvrir(); _ouvrir_carnet(_lire_carnets(_mien).get(P.id, {}))
 	ui.aller(vue)
@@ -1528,7 +1545,8 @@ func _fouler(sens: float) -> void:
 	_frole = c; if w.objet(c) in ["herbe", "navet", "myrtillier", "roseau", "canneberge", "plaquebiere"] + Donnees.FLEURS: rendu.reagir(c, "frole", signf(sens + .01)); son.jouer("feuilles", 1.6, 4)
 	if not P.n.has("donjon") and w.entrees.any(func(e): return maxi(absi(e.x - c.x), absi(e.y - c.y)) < 4): ui.dire("Un passage sous la colline ! Frappe l’entrée pour descendre.", 2)
 func _marcher(dt: float) -> void:
-	w.nage = moi.forme != "" and Donnees.FORMES[moi.forme].has("nage"); _avancer(dt); w.nage = false; if w.sol(Monde.case_de(moi.p)) != 1: _rive = moi.p
+	w.nage = moi.forme != "" and Donnees.FORMES[moi.forme].has("nage"); w.ombre = moi.forme != "" and Donnees.FORMES[moi.forme].has("ombre"); _avancer(dt); w.nage = false; w.ombre = false
+	if w.sol(Monde.case_de(moi.p)) != 1 and w.libre(moi.p, .25): _rive = moi.p
 	if _agir >= 0: _repete = true; agir(); _repete = false
 var _rive := Vector2.ZERO   ## dernier endroit au sec, pour la sauvegarde
 var _glisse := Vector2.ZERO   ## vitesse gardée sur la glace
