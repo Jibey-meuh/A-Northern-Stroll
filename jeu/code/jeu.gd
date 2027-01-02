@@ -8,7 +8,7 @@ var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := So
 const PERSOS := "user://persos/"   ## les autres personnages du joueur, un fichier par numéro
 const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "zoom", "barre_vue"]   ## réglages du téléphone, les mêmes pour tous les personnages
 ## Un personnage tout neuf : ce qui lui appartient et le suit d'un village à l'autre
-static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.21), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.22), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
 var P := neuf()
 var _carnets := {}   ## dans le monde ouvert, ce qu'y a laissé chaque personnage : numéro -> {q, n, lit, p}
 var _avances := {}   ## mondes rangés : graine -> {numéro du personnage: objectif}, lu une seule fois
@@ -38,7 +38,7 @@ func _relire_perso(j) -> Dictionary:
 	if Q.piece != "marteau" and not Donnees.outil(Q.piece).has("cat"): Q.piece = ""
 	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(Q[g]): Q[g] = GARDE_ROBE[g].keys()[0]
 	return Q
-## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.21 il n'y avait qu'un personnage, le numéro 1
+## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.22 il n'y avait qu'un personnage, le numéro 1
 static func _lire_carnets(d) -> Dictionary:
 	var R := {}; if not d is Dictionary: return R
 	var C = d.get("carnets")
