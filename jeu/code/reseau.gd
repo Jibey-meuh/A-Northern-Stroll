@@ -16,12 +16,12 @@ signal trouve(adresse: String)
 signal perime   ## hôte : quelqu'un d'une autre version a essayé d'entrer
 
 var _annonce: PacketPeerUDP; var _ecoute: PacketPeerUDP; var _village := ""; var _tic := 0.0; var _attente := 0.0
-var _mot := ""; var _places := MAX_COPAINS; var _defis := {}; var _delai := 0.0   ## _defis = nombre envoyé à chacun de ceux qui attendent d'entrer ; _delai = temps laissé à une connexion
+var _mot := ""; var _places := MAX_COPAINS; var _defis := {}; var _admis := {}; var _delai := 0.0   ## _defis = nombre envoyé à chacun de ceux qui attendent d'entrer ; _delai = temps laissé à une connexion
 const REFUS := {"v": "Vos versions du jeu sont différentes. Mettez le jeu à jour.", "m": "Mauvais mot de passe.", "p": "Le village est complet."}
 
 func _ready() -> void:
-	multiplayer.auth_callback = _verifier; multiplayer.auth_timeout = 8; multiplayer.peer_authenticating.connect(_defier); multiplayer.peer_authentication_failed.connect(func(i): _defis.erase(i))
-	multiplayer.peer_disconnected.connect(func(id): parti.emit(id))
+	multiplayer.auth_callback = _verifier; multiplayer.auth_timeout = 8; multiplayer.peer_authenticating.connect(_defier); multiplayer.peer_authentication_failed.connect(func(i): _defis.erase(i); _admis.erase(i))
+	multiplayer.peer_disconnected.connect(func(id): _admis.erase(id); parti.emit(id))
 	multiplayer.connected_to_server.connect(func(): _delai = 0; bienvenue.emit())
 	multiplayer.connection_failed.connect(func(): quitter(); coupe.emit("Impossible de joindre ce village."))
 	multiplayer.server_disconnected.connect(func(): quitter(); coupe.emit("L’hébergeur a fermé le village."))
@@ -67,10 +67,10 @@ func _verifier(i: int, d: PackedByteArray) -> void:
 	var defi: PackedByteArray = _defis[i]; _defis.erase(i); var n := d.find(0); var r := "o"
 	if n < 0 or d.slice(0, n).get_string_from_utf8() != VERSION: r = "v"; perime.emit()
 	elif not Crypto.new().constant_time_compare(_preuve(_mot, defi), d.slice(n + 1)): r = "m"
-	elif multiplayer.get_peers().size() >= _places: r = "p"
-	multiplayer.send_auth(i, r.to_utf8_buffer()); if r == "o": multiplayer.complete_auth(i)   # un refusé part de lui-même, ou au bout de auth_timeout
+	elif _admis.size() >= _places: r = "p"
+	multiplayer.send_auth(i, r.to_utf8_buffer()); if r == "o": _admis[i] = true; multiplayer.complete_auth(i)   # un refusé part de lui-même, ou au bout de auth_timeout
 func quitter() -> void:
-	_defis.clear(); _delai = 0; if en_ligne(): multiplayer.multiplayer_peer.close()
+	_defis.clear(); _admis.clear(); _delai = 0; if en_ligne(): multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new(); _annonce = null; if _ecoute: _ecoute.close(); _ecoute = null
 func adresse() -> String:
 	for a in IP.get_local_addresses(): if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and a.count(".") == 3 and int(a.split(".")[1]) in range(16, 32)): return a

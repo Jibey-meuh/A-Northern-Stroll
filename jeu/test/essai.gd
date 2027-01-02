@@ -1237,3 +1237,8 @@ func histoire() -> void:
 func proche(k: String) -> Vector2i:
 	var c0 := {"arbre": w().depart, "aulne": Monde.centre(w().rune), "roseau": Monde.centre(w().isba), "cristal": Monde.centre(w().ygg)}[k] as Vector2; for r in range(3, 70): for i in range(-r, r + 1): for v in [Vector2i(i, -r), Vector2i(i, r), Vector2i(-r, i), Vector2i(r, i)]: if w().objet(Monde.case_de(c0) + v) == k: return Monde.case_de(c0) + v
 	return Vector2i(-9999, 0)
+
+## Le choix du monde, avec la fiche d'un serveur, debout puis couché
+func photos_serveur() -> void:
+	J.P.merge({"nom": "Jibey", "fr": true, "muet": true, "serveurs": [{"nom": "Chez nous", "adresse": "51.38.12.7", "mot": "troll qui dort"}]}, true); J._reglages()
+	for t in [Vector2i(720, 1440), Vector2i(1600, 720)]: root.size = t; J.ui.aller("monde"); J.ui._ouvrir_serveur(0); await att(2); J.ui.accueil.get_child(0).scroll_vertical = 2000; await photo("s_" + ("d" if t.x < t.y else "c")); J.ui._ouvrir_serveur(0)
