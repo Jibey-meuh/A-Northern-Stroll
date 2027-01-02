@@ -500,15 +500,17 @@ func _peupler() -> void:
 		_hameaux[i] = []
 		for n in V.gens.size():
 			var r: String = V.gens[n][0]; var D: Dictionary = Donnees.ETALS.get(r, Donnees.PAROLES.get(r)); var t: Array = D.gens if r in Donnees.ETALS else D.gens[(n + i) % D.gens.size()]; var garde := r == "garde"
-			_hameaux[i].append({"id": -1000 - i * 20 - n, "nom": D.n, "role": r, "v": i, "n": n, "poste": V.gens[n][1], "a0": V.gens[n][2], "z": 0.0, "coince": 0.0, "p": V.gens[n][1], "a": V.gens[n][2], "c": t[0], "epee": 1 if garde else Donnees.LAMES.find("baton"), "equip": (2 | 1 << 2 if garde else 0) | t[1] << 6 | t[2] << 15, "marche": false, "coup": 0.0, "touche": false, "ko": false, "forme": "", "roule": 0.0, "fonce": 0.0}); if D.has("nain"): _hameaux[i][-1].nain = true
-			if not garde: _hameaux[i][-1].fixe = true
-	var la := w.village(moi.p); if la >= 0 and la != _ici and not (ui.occupee() or moi.ko or ui.panneau.visible): _ici = la; son.jouer("quete", .8); ui.dire(tr("Bienvenue à %s. Ici, les gardes veillent.") % w.villages[la].nom, 3)
+			_hameaux[i].append({"id": -1000 - i * 100 - n, "nom": D.n, "role": r, "v": i, "n": n, "poste": V.gens[n][1], "a0": V.gens[n][2], "z": 0.0, "coince": 0.0, "p": V.gens[n][1], "a": V.gens[n][2], "c": t[0], "epee": 1 if garde else Donnees.LAMES.find("baton"), "equip": (2 | 1 << 2 if garde else 0) | t[1] << 6 | t[2] << 15, "marche": false, "coup": 0.0, "touche": false, "ko": false, "forme": "", "roule": 0.0, "fonce": 0.0}); if D.has("nain"): _hameaux[i][-1].nain = true
+			if r == "citadin": _hameaux[i][-1].merge({"foulees": true, "boucle": Villages.tour(V, V.gens[n][3]), "tour": V.gens[n][3], "s": -1.0, "dt": 1.0, "dehors": true})
+			elif not garde: _hameaux[i][-1].fixe = true
+	var la := w.village(moi.p); if la >= 0 and la != _ici and not (ui.occupee() or moi.ko or ui.panneau.visible): _ici = la; son.jouer("quete", .8); ui.dire(tr("Bienvenue à %s ! Le marché et l’auberge sont sur la place." if w.villages[la].ville() else "Bienvenue à %s. Ici, les gardes veillent.") % w.villages[la].nom, 3)
 	elif w.village(moi.p, 12) < 0: _ici = -1
 ## Les gardes courent après les monstres qui approchent de l'entrée ou survolent le village. Seul l'hôte compte les coups
 func _garder(dt: float) -> void:
 	gens = []; var ici := Monde.au_sol(moi.p)
 	for i in _hameaux:
 		for g in _hameaux[i]:
+			if g.role == "citadin": _promener(g, ici, dt); continue
 			if g.p.distance_to(ici) < 30: gens.append(g)
 			if g.role != "garde": var v: Vector2 = ici - g.p; g.a = atan2(v.x, v.y) if v.length() < 5 else g.a0; continue
 			g.coup = maxf(0, g.coup - dt * 3.4); g.z -= dt; var m: Betes.Bete = null; var d := 1e9
@@ -521,6 +523,19 @@ func _garder(dt: float) -> void:
 				g.a = atan2(u.x, u.y); if g.z > 0: continue
 				g.z = 1.1; g.coup = 1.0; m.flash = .22; son.jouer("coup", .9, moi.p.distance_to(g.p)); if reseau.hote(): frapper(m.id, Donnees.COUP_GARDE, u / maxf(l, .01), true)
 			else: g.a = g.a0
+const COUCHE_TARD := 3   ## passants encore dehors la nuit
+## Un passant suit sa boucle. Il s'arrête pour qui vient à lui, puis presse le pas ; la nuit, il rentre dès que personne ne le regarde
+func _promener(g: Dictionary, ici: Vector2, dt: float) -> void:
+	var l: float = g.p.distance_to(ici); g.dt += dt
+	if l > 12 and g.dt < .05:   # de loin, vingt fois par seconde suffisent
+		if g.dehors and l < 30: gens.append(g)
+		return
+	dt = g.dt; g.dt = 0.0; var but: float = w.t / w.vitesse() + g.tour * 17.0; if g.s < 0 or absf(but - g.s) > 40: g.s = but; g.dehors = g.tour < COUCHE_TARD or not w.est_nuit()
+	if l > 14: g.dehors = g.tour < COUCHE_TARD or not w.est_nuit()
+	var q := Villages.promener(g.boucle, g.s); g.marche = false
+	if l < 1.5 and g.dehors: var v: Vector2 = ici - q[0]; g.a = atan2(v.x, v.y)
+	else: g.s = but if absf(but - g.s) < dt * 1.5 else g.s + signf(but - g.s) * dt * 1.6 if but > g.s else g.s; q = Villages.promener(g.boucle, g.s); g.a = q[1]; g.marche = q[2]
+	g.p = q[0]; if g.dehors and l < 30: gens.append(g)
 func _bavarder(g: Dictionary) -> void:
 	son.jouer("babil", .9 if g.role == "garde" else 1.1)
 	if g.role in Donnees.ETALS:
@@ -629,7 +644,34 @@ func _noter_chasse(k: String) -> void:
 	for a in Evenements.annonces(w):
 		var C := carnet_annonces(); if not a.has("bat") or a.bat[0] != k or a.id in C.faites or C.n.get(a.id, 0) >= a.bat[1]: continue
 		C.n[a.id] = C.n.get(a.id, 0) + 1; if P.n.has("lu"): ui.flotter(tr("Annonce : %d/%d") % [C.n[a.id], a.bat[1]], moi.p, ui.OR)
+## Ce qu'une boutique propose aujourd'hui à ce joueur : trocs, équipement tout fait (r = recette) ou vêtements (habit, dans la garde-robe « genre »). promo = à moitié prix
+func offres(genre: String, village: int) -> Array:
+	var E: Dictionary = Donnees.ETALS[genre]; var L := Evenements.etal(w, village, genre); var q := int(w.t / Donnees.JOUR) + village; var F: Array = E.get("f", [])
+	for i in F.size():
+		for n in [possede(F[i]) + 1, 1]:
+			var r := Donnees.recette(F[i], n); if r.is_empty() or not a_faire(r): continue
+			L.insert(i, _promo({"r": r, "cost": r.cost}, F.size() > 1 and q % F.size() == i)); break
+	if E.has("habits"):
+		var T := []; for g in GARDE_ROBE: for k in GARDE_ROBE[g]: if GARDE_ROBE[g][k].has("cost"): T.append([Monde.h(q, 800 + T.size(), w.graine), g, k])
+		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": GARDE_ROBE[T[i][1]][T[i][2]].cost}, L.is_empty()))
+	return L
+func _promo(o: Dictionary, oui: bool) -> Dictionary:
+	if oui: o.promo = 1; o.cost = o.cost.duplicate(); for k in o.cost: o.cost[k] = ceili(o.cost[k] / 2.0)
+	return o
+## Achat dans une boutique de ville, sauf les simples trocs
+func acheter(o: Dictionary, genre: String, village: int) -> void:
+	if moi.ko or not peut(o.cost) or not o in offres(genre, village): return
+	payer(o.cost); compter("village")
+	if o.has("r"):
+		var neuf: bool = o.r.f in Donnees.A_MAIN and possede(o.r.f) < 0; if o.r.f == "epee": P.epee = o.r.niv
+		else: P.equip[o.r.f] = o.r.niv
+		if neuf: P.bois.append(o.r.f); _ranger_neuf(o.r.f)
+		son.jouer("enclume" if genre == "armes" else "sort" if genre == "mage" else "pose"); ui.dire(tr("%s : c’est à toi !") % tr(o.r.n), 2)
+	elif o.has("habit"): P.vetements[o.habit] = 0; P[o.genre] = o.habit; _tisser(); ui.dire(tr("%s : c’est à toi !") % tr(GARDE_ROBE[o.genre][o.habit].n), 2)
+	else: ui.panneau.visible = false; compter("auberge"); ui.rafraichir(); _deguster(o.donne[0]); sauver(); return
+	son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); ui.rafraichir(); sauver()
 func troquer(o: Dictionary, genre := "", village := -1) -> void:
+	if genre and (not o.has("donne") or Donnees.ETALS[genre].has("mange")): acheter(o, genre, village); return
 	if moi.ko or not peut(o.cost) or (not o in Evenements.etal(w, village, genre) if genre else visiteur.is_empty() or not o in Evenements.trocs(w)): return
 	payer(o.cost); gagner(o.donne[0], o.donne[1], moi.p if genre else visiteur.p); compter("village" if genre else "troc"); son.jouer("pose"); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); sauver()
 
@@ -758,7 +800,7 @@ func _viser(f: Vector2):
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var c := c0 + Vector2i(x, y); var k := w.objet(c); if k == "": continue
-			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "malle", "malle_ouverte"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
+			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir", "malle", "malle_ouverte"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
 			var d := Monde.centre(c).distance_to(f); if d < bd: bd = d; best = c
 	return best
 func _coup_decor(c: Vector2i, dmg: int, plus := 0) -> void:
@@ -834,7 +876,7 @@ func _utiliser(c: Vector2i) -> bool:
 			if Monde.sous_terre(moi.p) and betes.any(func(m): return m.p.distance_to(Monde.centre(c)) < 5): ui.dire("Des monstres gardent le coffre : chasse-les d’abord.", 2.5)
 			else: reseau.envoyer("coffre", c); _coffre(c); poser(c, w.sol(c), Donnees.ECRINS[w.objet(c)], w.t)
 		"forge", "armurerie", "magie", "cuisine", "metier": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_etabli(w.objet(c))
-		"etal", "etal2": for g in gens: if g.role in Donnees.ETALS and g.p.distance_to(Monde.centre(c)) < 2: _lacher(); _bavarder(g); return true
+		"etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir": for g in gens: if g.role in Donnees.ETALS and g.p.distance_to(Monde.centre(c)) < 1.6: _lacher(); _bavarder(g); return true
 		"malle": _fouiller(c)
 		"malle_ouverte": ui.dire("Il est vide. Les gens d’ici le rempliront dans quelques jours.", 2)
 		"passage": _traverser(c)
@@ -1378,6 +1420,7 @@ func objectif_atteint(q: int) -> bool:
 		29: return n.has("annonce")
 		30: return n.has("village")
 		31: return n.has("cachette")
+		32: return n.has("auberge")
 	return false
 
 # ---------- boucle ----------

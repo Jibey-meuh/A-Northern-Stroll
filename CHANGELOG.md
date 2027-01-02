@@ -3,6 +3,17 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.26.0 (2027-01-02)
+**Towns and markets / Villes et marchés**
+
+- Up to four towns per world, one per land, behind stone walls. The map shows them in white. / Jusqu'à quatre villes par monde, une par pays, derrière des remparts de pierre. La carte les montre en blanc.
+- Passers-by stroll through the streets and stop when you come to them. At night, most of them go home. / Des passants se promènent dans les rues et s'arrêtent quand tu viens à eux. La nuit, la plupart rentrent chez eux.
+- On the market square: weapons and tools, armour, clothes, and cooking ingredients. Equipment comes ready made, one level at a time, for the same price as at the workbench. One weapon or tool, one piece of armour and one item of clothing are half price each day. / Sur la place du marché : armes et outils, armures, vêtements et ingrédients de cuisine. L'équipement est vendu tout fait, un niveau après l'autre, au même prix qu'à l'établi. Chaque jour, une arme ou un outil, une pièce d'armure et un vêtement sont à moitié prix.
+- The inn serves a few meals a day, eaten on the spot. The wizard sells staffs, potions and treasure maps, in a tower you can climb. The craftsmen's forge, armoury and loom are open to all. / L'auberge sert quelques plats par jour, à manger sur place. Le mage vend des bâtons, des potions et des cartes au trésor, dans une tour où l'on peut monter. La forge, l'armurerie et le métier à tisser des artisans sont ouverts à tous.
+- A new goal at the end of the list. / Un nouvel objectif à la fin de la liste.
+- In worlds already started, the towns settle away from what you built, and villages and mossy chests stay where they are. / Dans les mondes déjà commencés, les villes s'installent loin de ce que tu as construit, et les villages et les coffres moussus restent à leur place.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.25.2 (2027-01-02)
 **Better hidden secret rooms / Salles secrètes mieux cachées**
 

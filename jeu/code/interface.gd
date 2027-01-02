@@ -180,7 +180,7 @@ func _dessiner_calque() -> void:
 	var f := calque.get_theme_default_font(); var R: Rendu = jeu.rendu
 	for j in jeu.autres.values(): if Monde.au_sol(j.p).distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(j.p, 1.95), j.nom, Color.WHITE, 14)
 	for m in jeu.betes: if m.hp < m.maxi and not m.def().has("boss") and m.p.distance_to(jeu.moi.p) < Rendu.LOIN: var p := R.ecran(m.p, 1.7); calque.draw_rect(Rect2(p - Vector2(19, 4), Vector2(38, 7)), PRUNE); calque.draw_rect(Rect2(p - Vector2(17, 2), Vector2(34.0 * maxi(0, m.hp) / m.maxi, 3)), ROSE)
-	for g in jeu.gens: if g.p.distance_to(Monde.au_sol(jeu.moi.p)) < 9: _ecrire(f, R.ecran(g.p, 1.95), tr(g.nom), OR, 13)
+	for g in jeu.gens: if g.p.distance_to(Monde.au_sol(jeu.moi.p)) < (2.5 if g.has("foulees") else 9.0): _ecrire(f, R.ecran(g.p, 1.95), tr(g.nom), OR, 13)
 	if jeu.visiteur and jeu.visiteur.p.distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(jeu.visiteur.p, 1.95), tr(jeu.visiteur.nom), OR, 14)
 	if jeu.passant.has("p") and jeu.passant.p.distance_to(Monde.au_sol(jeu.moi.p)) < Rendu.LOIN: _ecrire(f, R.ecran(jeu.passant.p, 2.3 if jeu.passant.k.begins_with("troll") else 1.95), tr(Donnees.PASSANTS[jeu.passant.k].n), OR, 14)
 	for m in w_animaux(): _bulle(f, R, m)
@@ -464,9 +464,16 @@ func ouvrir_annonces() -> void:
 ## Le colporteur : trois échanges par visite
 func ouvrir_troc(genre := "", village := -1) -> void:   ## genre = étal d'un village (ETALS), sinon le colporteur
 	var v := _panneau("annonces"); var E: Dictionary = Donnees.ETALS.get(genre, {"n": "Colporteur", "d": "Bonjour ! Regarde, je fais de bons échanges. Je repars ce soir."}); _texte(v, E.n, 20); _texte(v, E.d, 14, OR); var g := _grille(v, 290, 9)
-	for o in Evenements.etal(jeu.w, village, genre) if genre else Evenements.trocs(jeu.w):
-		var k: String = o.donne[0]; var b := _bouton(g, "%d %s\n%s %s" % [o.donne[1], tr(Donnees.ITEMS[k]), tr("contre"), ", ".join(o.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), o.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.troquer.bind(o, genre, village)); b.name = "t_" + k; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = not jeu.peut(o.cost); b.icon = img[k]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+	var L: Array = jeu.offres(genre, village) if genre else Evenements.trocs(jeu.w); var N := {}
+	for o in L: if o.has("habit"): var id := _icone_de(Jeu.GARDE_ROBE[o.genre][o.habit]); if not img.has(id): N[id] = id
+	if N: img.merge(jeu.rendu.icones(N))
+	if L.is_empty(): _texte(v, "Tu as déjà tout ce que je vends.", 15)
+	for o in L:
+		var k: String = o.r.img if o.has("r") else o.habit if o.has("habit") else o.donne[0]; var t := tr(o.r.n) + "\n" + tr(o.r.d) if o.has("r") else tr(Jeu.GARDE_ROBE[o.genre][o.habit].n) if o.has("habit") else "%d %s" % [o.donne[1], tr(Donnees.ITEMS[k])]
+		if E.has("mange"): t = tr(Donnees.ITEMS[k]); for r in Donnees.RECETTES: if r.get("donne", [""])[0] == k: t += "\n" + tr(r.d)
+		if o.has("promo"): t += "\n★ " + tr("À moitié prix aujourd’hui")
+		var b := _bouton(g, "%s\n%s %s" % [t, tr("contre"), _compte(o.cost)], jeu.troquer.bind(o, genre, village)); b.name = "t_" + k; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not jeu.peut(o.cost); b.icon = img[_icone_de(Jeu.GARDE_ROBE[o.genre][k]) if o.has("habit") else k]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Un dialogue, une réplique à la fois ; suite = menu à ouvrir après la dernière
 func ouvrir_dialogue(nom: String, dit: Array, suite := Callable(), vues := 1) -> void:
@@ -615,4 +622,4 @@ func ouvrir_carte() -> void:
 		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
 	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : ton village. Beige : les autres villages. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Vert d’eau : Yggdrasil. Rouge : drakkars. Croix rouge : ton trésor. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : ton village. Beige : les autres villages. Blanc : les villes. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Vert d’eau : Yggdrasil. Rouge : drakkars. Croix rouge : ton trésor. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
