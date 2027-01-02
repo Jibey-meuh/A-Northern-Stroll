@@ -3,6 +3,15 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.15.0 (2027-01-02)
+
+- Villages: five in each world, beside the paths, two of them in the Celtic Glade and one in each other land. Six to ten furnished houses in the style of the place, a square with a fire, a notice board and a palisade. They are on the map. / Des villages : cinq par monde, au bord des chemins, dont deux dans la Clairière celte et un dans chaque autre pays. Six à dix maisons meublées dans le style du pays, une place avec un feu, un tableau d'annonces et une palissade. Ils sont sur la carte.
+- One or two stalls per village, with four trades a day and local specialities. One of the sellers is a dwarf who greets you properly. / Un ou deux étals par village, avec quatre échanges par jour et les spécialités du pays. L'un des vendeurs est un nain qui sait saluer.
+- Guards chase the monsters that come near the gate or fly over the palisade. If a monster follows you, run to them. / Des gardes chassent les monstres qui approchent de l'entrée ou survolent la palissade. Si un monstre te suit, cours vers eux.
+- Chests to search in the houses; they fill up again after a few days. The villagers' beds are open to you too. / Des coffres à fouiller dans les maisons ; ils se remplissent de nouveau au bout de quelques jours. Les lits des habitants te sont ouverts aussi.
+- Worlds already started: the villages settle away from everything you built, and nothing you built moves. Around each village the ground is flatter and the trees are gone. / Mondes déjà commencés : les villages s'installent loin de tout ce que tu as bâti, et tes constructions ne bougent pas. Autour de chaque village, le terrain est aplani et les arbres ont disparu.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.14.0 (2027-01-02)
 
 - Nine passers-by, each with a short conversation: about every other day or night, someone stops near the village. By day, a hooded angler, a fortune teller short of a hero, a pie seller, a korrigan at his help desk and a dungeon inspector. By night, sheep with something to decide, three long-haired draugar, a troll without a bridge, and three trolls making dinner. / Neuf passants, chacun avec son petit dialogue : environ un jour ou une nuit sur deux, quelqu'un s'arrête près du village. Le jour, un pêcheur en capuche, une voyante qui manque de héros, un marchand de tourtes, un korrigan à son guichet et un inspecteur des donjons. La nuit, des moutons qui ont une décision à prendre, trois draugar aux cheveux longs, un troll sans pont, et trois trolls qui préparent leur dîner.

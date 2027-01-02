@@ -7,7 +7,7 @@ const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrti
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
-const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "saule", "isba", "ronce", "menhir", "rocher", "paroi", "entree", "epicea", "bouleau", "pic", "ygg", "drakkar", "troll_pierre"]
+const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "saule", "isba", "ronce", "menhir", "rocher", "paroi", "entree", "epicea", "bouleau", "pic", "ygg", "drakkar", "troll_pierre", "palissade", "porche"]
 
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
@@ -110,7 +110,7 @@ func _haut(k: Vector2i) -> PackedFloat32Array:
 	var H := PackedFloat32Array(); H.resize((B + 1) * (B + 1)); const R := 4; const L := B + 2 * R + 1
 	if k.x >= (Monde.DX - Monde.DPAS / 2) >> 4: _hauteurs[k] = H; return H   # sous terre, tout est plat
 	var nord := k.y < 0; var M: PackedFloat64Array = Monde.grille(k, 32, w.graine + 13) if nord else PackedFloat64Array()   # les monts : de grandes bosses de neige
-	var G := Monde.grille(k, 8, w.graine + 3); var mil := Vector2(k * B) + Vector2(8, 8); var pres := w.clairs.filter(func(l): return l[0].distance_to(mil) < 30)
+	var G := Monde.grille(k, 8, w.graine + 3); var mil := Vector2(k * B) + Vector2(8, 8); var pres := w.clairs.filter(func(l): return l[0].distance_to(mil) < maxf(30, l[1] + 16))
 	var S := PackedByteArray(); S.resize(L * L); var o := k * B - Vector2i(R, R); var eau := false
 	for y in L: for x in L: var s := w.sol(o + Vector2i(x, y)); if s == 1 or s == 7: S[y * L + x] = 1 if s == 1 else 2; eau = true
 	for y in B + 1:
@@ -175,18 +175,18 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			var c := k * B + Vector2i(x, y); var s := w.sol(c); var o := w.objet(c)
 			if s == 2: _plus(L, b, "labour", c, 0, 1, -.04, false)
 			elif Monde.plancher(s): _planches(b, c, s)
-			if o == "" or o in ["isba_bord", "isba_vide", "ygg_bord", "drakkar_bord"]: continue
+			if o == "" or o in ["isba_bord", "isba_vide", "ygg_bord", "drakkar_bord", "seuil"]: continue
 			var d: Dictionary = Donnees.OBJ[o]
 			if d.has("regrow"): b.echeance = minf(b.echeance, w.date(c) + d.regrow[1])
 			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
-			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
+			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if (o in ["porte", "cloture", "portillon"]) and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
-	for n in b.lots: if not L.has(n): b.lots[n].visible = false
+	for n in b.lots: if not L.has(n): b.lots[n].visible = false; b.lots[n].multimesh.instance_count = 0
 	for n in L:
 		var mi: MultiMeshInstance3D = b.lots.get(n)
 		if not mi: mi = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Modeles.maillage(n.get_slice("|", 0)); mi.multimesh = mm; mi.material_override = _mat; mi.cast_shadow = 0 if n.get_slice(":", 0) in PLATS or n == "herbe" or n.begins_with("navet") else 1; _ranger(b, mi, n); b.lots[n] = mi
@@ -297,6 +297,7 @@ func _toiture(k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
 func _cacher_etages(cb: Vector2i) -> void:
 	for k in _blocs:
 		var b: Dictionary = _blocs[k]; var ombre := int(_cache(1, k, cb)); for m in b.meubles: if m.cast_shadow != ombre: m.cast_shadow = ombre
+		if w.batis.has(k): for m in b.meubles: m.visible = ombre == 1   # les meubles des villages ne sont dessinés que quand on est entré dans une maison
 		for n in b.etages: b.etages[n].n.visible = not _cache(n, k, cb); if b.etages[n].has("dedans"): b.etages[n].dedans.visible = _cache(n + 1, k, cb)
 func _cache(n: int, k: Vector2i, cb: Vector2i) -> bool: return abri and n > _etage and maxi(absi(k.x - cb.x), absi(k.y - cb.y)) < 2
 ## Vrai si ce point est à un étage caché
@@ -375,10 +376,10 @@ func _joueur(j: Dictionary, dt: float) -> void:
 	if P.f != j.forme:
 		P.f = j.forme; P.n = t; P.b.visible = j.forme == ""; if P.animal: P.animal.b.queue_free(); P.animal = null
 		if j.forme != "": P.animal = _animal(P.g, j.forme); P.eq = -1
-	var ne: float = t - P.n; var gr := 1 - exp(-6 * ne) * cos(ne * 15) * .8; P.g.scale = Vector3(2 - gr, gr, 2 - gr) if ne < 1 else Vector3.ONE   # rebond en changeant de forme
+	var ne: float = t - P.n; var gr := 1 - exp(-6 * ne) * cos(ne * 15) * .8; P.g.scale = (Vector3(2 - gr, gr, 2 - gr) if ne < 1 else Vector3.ONE) * (.82 if j.has("nain") else 1.0)   # rebond en changeant de forme
 	if P.e != j.epee: P.e = j.epee; if P.lame: P.lame.queue_free()
 	if not is_instance_valid(P.lame) or P.lame.is_queued_for_deletion(): P.lame = _maille(Donnees.LAMES[clampi(j.epee, 0, Donnees.LAMES.size() - 1)], P.main)
-	if P.eq != j.get("equip", 0): P.eq = j.get("equip", 0); _habiller(P)
+	if P.eq != j.get("equip", 0): P.eq = j.get("equip", 0); _habiller(P); if j.has("fixe"): _souder_corps(P, j)
 	var s := sin(t * 13) if j.marche else 0.0; P.g.position = pos3(j.p, -.12 if j.forme == "grenouille" and w.sol(Monde.case_de(j.p)) == 1 else 0.0); P.g.rotation.y = lerp_angle(P.g.rotation.y, j.a, minf(1, dt * 16))
 	P.jg.rotation.x = s * .9; P.jd.rotation.x = -s * .9; P.b.position.y = absf(s) * .07; var r := 1 + sin(t * 2.4 + P.ph) * .015 - (absf(cos(t * 13)) - .5) * (.07 if j.marche else 0.0)
 	P.corps.scale = Vector3(2 - r, r, 2 - r); P.tete.position.y = .68 * r; P.tete.rotation = Vector3(0, 0 if j.marche else sin(t * .7 + P.ph) * .22, s * .07)   # respire et regarde autour de lui
@@ -390,6 +391,16 @@ func _joueur(j: Dictionary, dt: float) -> void:
 		P.pas += dt
 		if P.pas > (.11 if j.fonce > 0 else .24): P.pas = 0.0; pas.emit(j.id, j.p)
 signal pas(id, p: Vector2)
+## Un villageois qui ne marche jamais : tout son corps en un seul maillage, donc un seul appel de dessin
+static var _soudes := {}
+func _souder_corps(P: Dictionary, j: Dictionary) -> void:
+	var cle := [P.c, P.eq, j.has("nain")]
+	if not _soudes.has(cle):
+		var st := SurfaceTool.new(); var L := [[P.corps.mesh, Transform3D.IDENTITY], [P.tete.mesh, Transform3D(Basis(), Vector3(0, .68, 0))], [P.jg.mesh, Transform3D(Basis(), P.jg.position)], [P.jd.mesh, Transform3D(Basis(), P.jd.position)], [P.lame.mesh, Transform3D(Basis.from_euler(Vector3(-.7, .1, 0)), Vector3(.3, .45, .08))]]
+		if j.has("nain"): L.append([Modeles.maillage("barbe"), L[1][1]])
+		for x in L: st.append_from(x[0], 0, x[1])
+		_soudes[cle] = st.commit()
+	P.corps.mesh = _soudes[cle]; for n in [P.tete, P.jg, P.jd, P.main]: n.visible = false
 ## Vêtements et armure portés, d'après un seul nombre (voir Jeu.tenue). Tout est soudé au corps, à la tête et aux jambes : s'habiller n'ajoute aucun appel de dessin
 func _habiller(P: Dictionary) -> void:
 	var col: String = Modeles.COULEURS[clampi(P.c, 0, 5)]; var M := mailles_habit(P.eq, col); P.corps.mesh = M[0]; P.tete.mesh = M[1]; P.jg.mesh = M[2]; P.jd.mesh = M[2]

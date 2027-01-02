@@ -40,6 +40,10 @@ static func tirer(w: Monde, L: Array, n: int, quand: int, sel: int) -> Array:
 	var a := avance(w); var I := range(L.size()).filter(func(i): return L[i].get("b", 0) <= a); I.sort_custom(func(x, y): return Monde.h(quand, sel + x, w.graine) < Monde.h(quand, sel + y, w.graine)); return I.slice(0, n).map(func(i): return L[i])
 static func annonces(w: Monde) -> Array: return tirer(w, Donnees.ANNONCES, 3, int(w.t / PERIODE), 300)
 static func trocs(w: Monde) -> Array: return tirer(w, Donnees.TROCS, 3, int(w.t / Donnees.JOUR), 500)
+## Ce qu'un étal de village échange aujourd'hui : les spécialités de son biome passent devant
+static func etal(w: Monde, i: int, genre: String) -> Array:
+	var b: int = w.villages[i].biome; var L: Array = Donnees.ETALS[genre].trocs.filter(func(o): return o.get("b", b) == b); var q := int(w.t / Donnees.JOUR)
+	var I := range(L.size()); I.sort_custom(func(x, y): return Monde.h(q, 700 + i * 40 + x, w.graine) - int(L[x].has("b")) < Monde.h(q, 700 + i * 40 + y, w.graine) - int(L[y].has("b"))); return I.slice(0, 4).map(func(x): return L[x])
 ## Là où s'arrête le visiteur : près du premier tableau d'annonces, sinon au village. null s'il n'y a pas de place
 static func halte(w: Monde):
 	var T := w.tableaux.keys(); T.sort(); var o: Vector2 = Monde.centre(T[0]) if T else w.depart

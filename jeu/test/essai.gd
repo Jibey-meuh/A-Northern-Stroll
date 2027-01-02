@@ -71,13 +71,73 @@ func solo() -> void:
 	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
-	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), textes_passants(), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
+	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), textes_passants(), textes_villages(), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
 	for f in ["jeu", "interface", "reseau", "carte"]:
 		for l in FileAccess.get_file_as_string("res://code/%s.gd" % f).split("\n"):
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+func textes_villages() -> Array:
+	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
+	for D in Donnees.ETALS.values(): for x in D.get("dit", []): L.append(x[1])
+	for D in Donnees.PAROLES.values(): for x in D.dit: if x is Array: for y in x: L.append(y[1])
+	return L
+## Cases où l'on peut aller à pied depuis c, dans un rayon de r cases
+func a_pied(m: Monde, c: Vector2i, r: int) -> Dictionary:
+	var vu := {c: true}; var f := [c]
+	while f: var q: Vector2i = f.pop_back(); for v in Monde.COTES: var x: Vector2i = q + v; if not vu.has(x) and maxi(absi(x.x - c.x), absi(x.y - c.y)) <= r and not (m.cloison(q, v) and m.brut(Monde.arete(q, v)) != "porte") and not m.solide(Monde.centre(x)): vu[x] = true; f.append(x)
+	return vu
+func villages() -> void:
+	if not J.actif: J.entrer("Essai")
+	var t0 := w(); var inv: Dictionary = J.P.inv.duplicate(); var n0: Dictionary = J.P.n.duplicate(true); J.ui.panneau.visible = false; J.betes.clear(); J.moi.ko = 0.0; J.moi.forme = ""; J.moi.inv = 999.0
+	var g0 := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
+	for g in range(g0, g0 + 3):
+		var m := Monde.new(g * 7919 + 1); var bio := m.villages.map(func(v): return v.biome); var faux := []
+		for v in m.villages:
+			var c: Vector2i = v.c; var P := a_pied(m, c + Vector2i(0, 2), 30); var bout: Vector2 = m.ruelles[m.villages.find(v)][-1]
+			if not P.has(c + v.porte * 14): faux.append([v.nom, "entrée fermée"])
+			if not range(-1, 2).any(func(x): return range(-1, 2).any(func(y): return P.has(Vector2i(bout.round()) + Vector2i(x, y)))): faux.append([v.nom, "grand chemin"])
+			if v.maisons < 6 or v.maisons > 10: faux.append([v.nom, v.maisons])
+			var lits := 0; var malles := 0; var portes := 0
+			for y in range(-12, 13): for x in range(-12, 13):
+				var q := c + Vector2i(x, y); var o := m.brut(q); portes += int(m.brut(q + Monde.BORD_H) == "porte") + int(m.brut(q + Monde.BORD_V) == "porte")
+				if o in ["lit", "malle"]: lits += int(o == "lit"); malles += int(o == "malle"); if not Monde.COTES.any(func(k): return P.has(q + k)): faux.append([v.nom, o, x, y])
+				if m.plancher(m.sol(q)) != (m.brut(q + Monde.DESSUS) == "toit"): faux.append([v.nom, "toit", x, y])
+				if m.sol(q) in [1, 7]: faux.append([v.nom, "eau", x, y])
+			if lits != v.maisons or portes != v.maisons or malles == 0: faux.append([v.nom, "maisons", lits, portes, malles])
+			for a in v.gens: if not m.libre(a[1], .25): faux.append([v.nom, a[0], "coincé"])
+			var b := a_pied(m, c + v.porte * 15, 24); for q in b.keys(): if m.solide(Monde.centre(q), true): b.erase(q)
+			var bete: Vector2 = Monde.centre(c + v.porte * 15); for i in 200: bete = m.bouger(bete, -Vector2(v.porte) * .1, .25, true)[0]
+			if m.village(bete) >= 0 and maxf(absf(bete.x - c.x), absf(bete.y - c.y)) < 11: faux.append([v.nom, "un monstre entre"])
+		ok("graine %d : villages %s, %s %s" % [m.graine, bio, m.villages.map(func(v): return [v.nom, v.maisons]), faux], bio == [0, 0, 1, 2, 3] and faux.is_empty())
+	# sauvegarde, ancien monde avec une ferme à l'endroit prévu
+	J.w = Monde.new(4242); var V := J.w.villages[0]; var h := J.w.exporter(); var r := Monde.importer(bytes_to_var(var_to_bytes(h))); ok("villages relus au même endroit", r.villages.map(func(v): return v.c) == J.w.villages.map(func(v): return v.c) and r.brut(V.c) == "feu" and not h.modifs)
+	var vieux := h.duplicate(true); vieux.erase("hameaux"); vieux.modifs = {V.c + Vector2i(3, 3): [0, "lit", 0.0], J.w.villages[1].c + Vector2i(1, 5): [0, "souche", 0.0]}; r = Monde.importer(vieux)
+	ok("ancien monde : la ferme reste, le village va ailleurs", r.villages.size() == 5 and r.brut(V.c + Vector2i(3, 3)) == "lit" and r.villages.all(func(v): return Vector2(v.c - V.c).length() > 34) and r.brut(V.c) != "feu"); ok("souche effacée", r.modifs.size() == 1 and r.villages[1].c == J.w.villages[1].c)
+	h.hameaux = [Vector2i(3, 3), "x"]; ok("liste abîmée refusée", Monde.importer(h).villages.size() == 5)
+	# y vivre
+	J.P.n = {}; J._ouvrir(); J._spawn = 999; V = J.w.villages[1]; var ce := Monde.centre(V.c); J.moi.p = ce + Vector2(0, 2); J.ui.f_dire.visible = false; J._veille = 0; await att(.3)
+	ok("accueil au village", J.gens.size() == V.gens.size() and J.ui.l_dire.text.contains(V.nom) and w().lieu(J.moi.p) == V.nom); outil("mur"); J.P.inv = {"bois": 99, "pierre": 99}; J.batir_en(J.moi.p + Vector2(0, 1)); outil("marteau"); J.construire(V.c + Vector2i(-3, 4)); ok("on n'y construit ni ne démonte rien", J.P.inv.bois == 99 and w().modifs.is_empty())
+	outil("epee"); var nain: Dictionary = J.gens.filter(func(g): return g.role == "bazar")[0]; J.moi.p = nain.p + Vector2(0, 1.2); J.moi.a = PI; await frapper(1); ok("le nain salue", J.ui.panneau.visible and bouton("suite") != null)
+	for i in 3: bouton("suite").pressed.emit(); await process_frame
+	var o: Dictionary = Evenements.etal(w(), 1, "bazar")[0]; J.P.inv = o.cost.duplicate(); J.ui.ouvrir_troc("bazar", 1); J.troquer(o, "bazar", 1); ok("échange", J.P.inv.get(o.donne[0], 0) >= o.donne[1] and J.P.n.village == 1 and J.objectif_atteint(30)); J.troquer(o, "bazar", 1); ok("pas à crédit", J.P.n.village == 1); J.ui.panneau.visible = false
+	for g in J.gens.duplicate(): for i in 5: J._bavarder(g); J.ui.panneau.visible = false
+	var ma := V.c; for y in range(-12, 13): for x in range(-12, 13): if w().brut(V.c + Vector2i(x, y)) == "malle": ma = V.c + Vector2i(x, y)
+	J.P.inv = {}; var q0 := Monde.quart(w().date(ma)); J._utiliser(ma); ok("coffre fouillé", J.P.inv.size() >= 2 and w().objet(ma) == "malle_ouverte" and Monde.quart(w().date(ma)) == q0); var I: Dictionary = J.P.inv.duplicate(); J._utiliser(ma); ok("une seule fois", J.P.inv == I); w().t += 1000; ok("rempli plus tard", w().objet(ma) == "malle"); w().t -= 1000
+	J.P.inv = {}; J.moi.p = ce + Vector2(V.porte) * 6; var k := Betes.nouvelle("korrigan", ce + Vector2(V.porte) * 17); J.betes.append(k); await att(4); ok("les gardes chassent, sans butin", not k in J.betes and J.P.inv.is_empty()); k = Betes.nouvelle("follet", ce + Vector2(3, 3)); k.chasse = true; J.betes.append(k); await att(6); ok("ils attrapent ce qui vole ; butin si on a aidé", not k in J.betes and J.P.inv.has("poudre"))
+	await att(5); ok("les gardes reprennent leur place", J.gens.filter(func(g): return g.role == "garde").all(func(g): return g.p.distance_to(g.poste) < .3))
+	J.moi.p = ce; for i in 400: Betes.apparaitre(w(), J.betes, [J.moi.p] as Array[Vector2])
+	ok("rien n'apparaît dedans", J.betes.all(func(m): return w().village(m.p) < 0))
+	J.betes.clear(); J.w = t0; J._ouvrir(); J.P.inv = inv; J.P.n = n0; J._spawn = 0; J.moi.inv = 0.0; J.moi.pv = 10; J.moi.p = w().depart; J.gens = []; J.ui.panneau.visible = false; J.ui.rafraichir(); await process_frame
+func photos_villages() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 24, "pierre": 14, "navet": 5}; Ciel.forcee = 0; Evenements.force = ""; J.changer_langue(); J._ici = 0; J.ui._msg = 0; J.ui.f_dire.visible = false
+	for i in w().villages.size():
+		var V := w().villages[i]; w().t = 60 if i != 1 else 250; J._ici = i; J.moi.p = Monde.centre(V.c) + Vector2(0, 2.4); J.moi.a = .8; await photo("z_%d" % i)
+	var V := w().villages[0]; w().t = 60; J.moi.p = Monde.centre(V.c) + Vector2(V.porte) * 14; await photo("z_entree"); J.rendu.horizon = true; await photo("z_horizon"); J.rendu.horizon = false
+	V = w().villages[1]; J.moi.p = Monde.centre(V.c) + Vector2(-1.9, -1.9); J._veille = 0; await photo("z_nain"); var n: Dictionary = J.gens.filter(func(g): return g.role == "bazar")[0]; J.ui.ouvrir_dialogue("Nain", Donnees.ETALS.bazar.dit, J.ui.ouvrir_troc.bind("bazar", 1), 3); await photo("z_dit"); J.ui.ouvrir_troc("bazar", 1); await photo("z_troc"); J.ui.panneau.visible = false
+	for y in range(-12, 13): for x in range(-12, 13): if w().brut(V.c + Vector2i(x, y)) == "malle": for k in Monde.COTES: if w().couvert(Monde.centre(V.c + Vector2i(x, y) + k)) and w().libre(Monde.centre(V.c + Vector2i(x, y) + k), .25): J.moi.p = Monde.centre(V.c + Vector2i(x, y) + k)
+	await photo("z_dedans"); J.ui.ouvrir_carte(); await photo("z_carte")
 ## Événements du code du monde, semis, butin, visiteur, tableau d'annonces
 func evenements() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -807,7 +867,7 @@ func icone() -> void:
 ## Une seule scène : mesures prairie (ou maison, animaux, recolte, foret, marais, monts, horizon, donjon, boss, marche)
 func mesures() -> void:
 	J.entrer("Stroller"); J.ui.f_dire.visible = false; J.P.q = 28; w().boss1 = true; w().vaincus = {"krampus": true, "roi": true, "vodianoi": true, "yaga": true}; w().t = 60; Ciel.forcee = 0; var d0 := w().depart; var H := Monde.DESSUS
-	var lieux := {"prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
+	var lieux := {"village": Monde.centre(w().villages[1].c) + Vector2(0, 2), "prairie": d0, "maison": d0, "animaux": d0, "recolte": d0 + Vector2(60, 60), "foret": Monde.centre(w().rune) + Vector2(0, 14), "marais": Monde.centre(w().isba) + Vector2(3, 9), "monts": Monde.centre(w().quais[1]) + Vector2(0, -12), "horizon": Monde.centre(w().rune) + Vector2(0, 14), "donjon": w().plan(4).depart, "boss": Monde.centre(w().ygg) + Vector2(1, 5), "marche": Monde.centre(w().rune) + Vector2(0, 14)}
 	var A := OS.get_cmdline_user_args(); for n in lieux:
 		if lieux.keys().any(func(l): return l in A) and not n in A: continue
 		J.betes.clear(); w().animaux.clear(); J.moi.p = lieux[n]; J.rendu.horizon = n == "horizon"; J._spawn = 1e9; J.set_process(true)
@@ -889,6 +949,8 @@ func histoire() -> void:
 				for a in Evenements.annonces(w()):
 					if a.has("bat"): J.carnet_annonces().n[a.id] = 9
 					J.rendre_annonce(a)
+			30:
+				var o: Dictionary = Evenements.etal(w(), 0, "vivres")[0]; J.P.inv.merge(o.cost, true); J.troquer(o, "vivres", 0)
 				J.ui.panneau.visible = false
 		match garde:
 			12: await fouille.call(0, 4, "")
