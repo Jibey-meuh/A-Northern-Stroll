@@ -627,7 +627,7 @@ func icones(noms: Dictionary) -> Dictionary:
 		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(nc[0], "#" + nc[1] if nc.size() > 1 else ""); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
 		if noms[id] == "i_sanglier": o.rotation = Vector3(.35, .35, 0); z *= 1.15
 		if noms[id] in Donnees.LAMES: o.rotation = Vector3(-1, .2, .9); z *= 1.5
-		if id.begins_with("hache") or id.begins_with("pioche") or id == "marteau":   # le fer vu de côté : manche en diagonale, tête face à nous
+		if id.begins_with("hache") or id.begins_with("pioche") or id in ["marteau", "gourdin"]:   # le fer vu de côté : manche en diagonale, tête face à nous
 			var k: Basis = v.get_child(0).basis; var haut := (k.x * .55 + k.y * .8 + k.z * .25).normalized(); var x := (k.z * .95 + k.x * .25).slide(haut).normalized(); o.basis = Basis(x, haut.cross(x), haut); z = 1.15 / b.get_longest_axis_size()
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
 	return out

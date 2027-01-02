@@ -89,7 +89,7 @@ func decaler(h: float) -> void:
 func rafraichir() -> void:
 	var P: Dictionary = jeu.P
 	for i in outils.size():
-		var id: String = P.piece if P.barre[i] == "batir" and P.piece else P.barre[i]; var o := Donnees.outil(id); var b := outils[i]; b.choisi = id == Donnees.TOOLS[jeu.outil].id and not jeu.moi.forme; b.texte = Donnees.outil(P.barre[i]).n; b.tex = icone_outil(id); b.points = jeu.possede(id) if Donnees.MAINS.has(id) else 0
+		var id: String = P.piece if P.barre[i] == "batir" and P.piece else P.barre[i]; var o := Donnees.outil(id); var b := outils[i]; b.choisi = id == Donnees.TOOLS[jeu.outil].id and not jeu.moi.forme; b.texte = Donnees.outil(P.barre[i]).n; b.tex = icone_outil(id); b.points = maxi(0, jeu.possede(id)) if Donnees.MAINS.has(id) else 0
 		var c := Donnees.prix(id, jeu.teinte_de(id)); b.pastille = Color(Donnees.TEINTES[o.teintes][jeu.teinte_de(id)].c[0]) if o.has("teintes") else Color.TRANSPARENT
 		b.grise = not jeu.peut(c); b.coin = "x%d" % P.inv.get("graine", 0) if id in ["graine", "houe"] else "+".join(c.values().map(func(a): return str(a))); b.queue_redraw()
 	b_agir.tex = img[jeu.moi.forme] if jeu.moi.forme else icone_outil(Donnees.TOOLS[jeu.outil].id); b_agir.queue_redraw(); b_pouvoir.visible = P.pouvoir in P.pouvoirs; b_pouvoir.tex = img.get(P.pouvoir); b_pouvoir.choisi = jeu.moi.forme != ""; b_pouvoir.queue_redraw(); b_manger.visible = P.inv.get("navet", 0) > 0; b_manger.coin = str(P.inv.get("navet", 0)); b_manger.queue_redraw(); res.queue_redraw()
@@ -231,9 +231,11 @@ func ouvrir_sac(garder := false, page := "") -> void:
 func _inventaire(v: Control) -> void:
 	var inv: Dictionary = jeu.P.inv; _texte(v, "Outils et armes", 20); var g := _grille(v, 93)
 	for f in Donnees.CASES:
-		if not Donnees.MAINS.has(f) or (Donnees.MAINS[f].n == "" and jeu.possede(f) == 0): continue
+		if not Donnees.MAINS.has(f) or (Donnees.MAINS[f].n == "" and jeu.possede(f) == 0) or jeu.possede(f) < 0: continue
 		var b := _bouton_image(g, nom_outil(f), icone_outil(f), ouvrir_fiche.bind(f), false, true); b.name = "f_" + f; b.add_theme_constant_override("icon_max_width", 52); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 96)
 	_texte(v, "Touche un outil pour voir comment il évolue.", 13, Color(1, 1, 1, .7)); var vide := true
+	var neufs := Donnees.RECETTES.filter(func(r): return r.chez == "main" and jeu.possede(r.f) < 0)
+	if neufs: _texte(v, "À fabriquer à la main", 20); var m := _grille(v, 290, 9); for r in neufs: _recette(m, r)
 	for R in [["À utiliser", func(k): return k in Donnees.USAGES], ["Matières", func(k): return not k in Donnees.USAGES and not k in TRESORS], ["Trésors", func(k): return k in TRESORS]]:
 		var L := Donnees.ITEMS.keys().filter(func(k): return inv.get(k, 0) > 0 and R[1].call(k)); if L.is_empty(): continue
 		vide = false; _texte(v, R[0], 20); var q := _grille(v, 93); for k in L: _objet(q, k, inv[k])
@@ -267,8 +269,8 @@ func icone_outil(id: String) -> Texture2D: return img[Donnees.MAINS[id].img[clam
 func ouvrir_outils(i: int) -> void:
 	var v := _panneau("outils"); _texte(v, "Changer d’outil", 20); _texte(v, "Il prendra la place de celui que tu as touché.", 13, Color(1, 1, 1, .7)); var g := _grille(v, 142, 8)
 	for id in Donnees.CASES:
-		var o := Donnees.outil(id); var a_moi: bool = not o.has("si") or jeu.possede(o.si) > 0
-		var b := _bouton_image(g, nom_outil(id) + "\n" + tr(o.d if a_moi else "À fabriquer à la table de magie"), icone_outil(id), jeu.ranger_outil.bind(i, id), id == jeu.P.barre[i], a_moi); b.name = "c_" + id; b.disabled = not a_moi
+		var o := Donnees.outil(id); var a_moi: bool = jeu.possede(o.si) > 0 if o.has("si") else jeu.possede(id) >= 0
+		var b := _bouton_image(g, nom_outil(id) + "\n" + tr(o.d if a_moi else "À fabriquer à la table de magie" if o.has("si") else "À fabriquer dans ton sac"), icone_outil(id), jeu.ranger_outil.bind(i, id), id == jeu.P.barre[i], a_moi); b.name = "c_" + id; b.disabled = not a_moi
 		b.add_theme_constant_override("icon_max_width", 64); b.custom_minimum_size = Vector2(142, 132); b.add_theme_font_size_override("font_size", 13)
 	_bouton(v, "Fermer", func(): panneau.visible = false)
 ## Les niveaux d'un outil, du bois au givre : ce qu'on a, et ce qu'il faut pour la suite
@@ -280,7 +282,7 @@ func ouvrir_fiche(f: String) -> void:
 		c.name = "n_%d" % i; c.add_theme_stylebox_override("panel", s); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); c.add_child(h)
 		_vignette(h, img[M.img[i]], Vector2(58, 58)).modulate.a = 1.0 if i <= nv + 1 else .5; var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.add_theme_constant_override("separation", 1); h.add_child(q)
 		_texte(q, tr(r.n) + (" ✓" if i <= nv else ""), 15); _texte(q, r.d, 13, Color(1, 1, 1, .8)); if i > nv: _texte(q, _compte(r.cost), 13, OR)
-	if nv < 3: _texte(v, "Le niveau suivant se fabrique à la table de magie (menu Bâtir)." if f == "baton" else "Le niveau suivant se fabrique à la forge (menu Bâtir).", 13, Color(1, 1, 1, .7))
+	if nv < M.img.size() - 1: _texte(v, "Le niveau suivant se fabrique à la table de magie (menu Bâtir)." if f == "baton" else "Le niveau suivant se fabrique à la forge (menu Bâtir).", 13, Color(1, 1, 1, .7))
 	_bouton(v, "Retour", ouvrir_sac.bind(true), true); _bouton(v, "Fermer", func(): panneau.visible = false)
 func _compte(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), c[a], tr(Donnees.ITEMS[a]).to_lower()]))
 
@@ -303,11 +305,14 @@ func ouvrir_etabli(k: String) -> void:
 	for r in Donnees.RECETTES:
 		if r.chez != k: continue
 		if r.has("f") and jeu.possede(r.f) >= r.niv: if jeu.possede(r.f) == r.niv: faits.append(tr(r.n))
-		if r.has("f") and jeu.possede(r.f) != r.niv - 1: continue
-		var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), tr(r.d), ", ".join(r.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), r.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
+		if r.has("f") and not jeu.a_faire(r): continue
+		_recette(g, r)
 	if faits: _texte(v, tr("Déjà à toi : ") + ", ".join(faits), 13, Color(1, 1, 1, .7))
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
+## Bouton d'une recette : image, effet, prix
+func _recette(g: Control, r: Dictionary) -> void:
+	var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), tr(r.d), ", ".join(r.cost.keys().map(func(a): return "%d/%d %s" % [jeu.P.inv.get(a, 0), r.cost[a], tr(Donnees.ITEMS[a]).to_lower()]))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = not jeu.peut(r.cost); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 ## Tableau d'annonces : l'événement en cours, le prochain, et trois demandes
 func ouvrir_annonces() -> void:
 	var w: Monde = jeu.w; var v := _panneau("annonces"); var gris := Color(1, 1, 1, .7); _texte(v, "Tableau d’annonces", 20); var E := Evenements.fiche(w); if E: _texte(v, "%s. %s" % [tr(E.n), tr(E.d)], 14, OR)

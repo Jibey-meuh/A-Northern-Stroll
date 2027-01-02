@@ -5,7 +5,7 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
+	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
 	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
@@ -718,14 +718,14 @@ func photos_habits() -> void:
 ## Barre de cinq cases, appui long, inventaire, et outils qui évoluent
 func outils() -> void:
 	if not J.actif: J.entrer("Essai")
-	J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; var eq: Dictionary = J.P.equip; var ep: int = J.P.epee; var inv: Dictionary = J.P.inv; var xp: Dictionary = J.P.xp; var t0: float = w().t; J.P.equip = {}; J.P.epee = 0; J.P.inv = {"graine": 30}; J.P.barre = Donnees.BARRE.duplicate(); J.P.piece = ""; outil("epee"); J.ui.rafraichir()
+	J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; var eq: Dictionary = J.P.equip; var ep: int = J.P.epee; var inv: Dictionary = J.P.inv; var xp: Dictionary = J.P.xp; var t0: float = w().t; J.P.equip = {}; J.P.epee = 0; J.P.inv = {"graine": 30}; J.P.barre = Donnees.BARRE_OUTILLEE.duplicate(); J.P.piece = ""; outil("epee"); J.ui.rafraichir()
 	var C := func(i: int) -> Vector2: return J.ui.outils[i].get_global_rect().get_center()
 	var id := func() -> String: return Donnees.TOOLS[J.outil].id
 	ok("cinq cases", J.ui.outils.size() == 5); doigt(0, C.call(0), true); doigt(0, C.call(0), false); ok("appui court : hache en main", id.call() == "hache"); await att(.1); ok("hache de bois visible", Donnees.LAMES[J.moi.epee] == "hache0")
 	doigt(0, C.call(1), true); glisse(0, C.call(1) + Vector2(60, 0), Vector2(60, 0)); await att(.6); doigt(0, C.call(1) + Vector2(60, 0), false); ok("doigt parti : rien", id.call() == "hache" and not J.ui.panneau.visible)
 	doigt(0, C.call(1), true); await att(.25); ok("pas encore long", not J.ui.panneau.visible); await att(.35); ok("appui long : choix d'outil", J.ui.panneau.visible and bouton("c_graine") != null and bouton("c_baton").disabled and J._barre < 0); doigt(0, C.call(1), false); await process_frame
 	bouton("c_graine").pressed.emit(); ok("outil rangé et pris", J.P.barre[1] == "graine" and id.call() == "graine" and not J.ui.panneau.visible); J.ranger_outil(0, "graine"); ok("échange de cases", J.P.barre[0] == "graine" and J.P.barre[1] == "hache" and J.P.barre.size() == 5)
-	J.P.piece = "mur"; J.sauver(); J.P.barre = []; J.P.piece = ""; J._lire(); ok("barre sauvée", J.P.barre[0] == "graine" and J.P.piece == "mur"); J.P.barre = ["epee", "epee", 3, "x", "houe"]; J.P.piece = "x"; J.sauver(); J._lire(); ok("barre abîmée : remise à neuf", J.P.barre == Donnees.BARRE and J.P.piece == ""); J._ouvrir(); J.betes.clear()
+	J.P.piece = "mur"; J.sauver(); J.P.barre = []; J.P.piece = ""; J._lire(); ok("barre sauvée", J.P.barre[0] == "graine" and J.P.piece == "mur"); J.P.barre = ["epee", "epee", 3, "x", "houe"]; J.P.piece = "x"; J.sauver(); J._lire(); ok("barre abîmée : remise à neuf", J.P.barre == Donnees.BARRE_OUTILLEE and J.P.piece == ""); J._ouvrir(); J.betes.clear()
 	# case Bâtir
 	J.toucher_case(4); ok("Bâtir : le menu", J.ui.panneau.visible and bouton("b_lit") != null); J.choisir_piece("table"); ok("pièce en main", id.call() == "table"); J.toucher_case(0); J.toucher_case(4); ok("Bâtir reprend la pièce", id.call() == "table" and not J.ui.panneau.visible); J.toucher_case(4); ok("retoucher : le menu", J.ui.panneau.visible); await process_frame; bouton("demonter").pressed.emit(); ok("démonter", id.call() == "marteau"); J.choisir_piece("mur"); J.toucher_case(4); ok("retoucher : couleurs", J.ui.panneau.visible and J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false
 	# bon outil, niveaux
@@ -747,12 +747,32 @@ func outils() -> void:
 	# combat : la hache frappe aussi fort, moins vite ; bâton de givre
 	J.P.equip = {"hache": 2, "baton": 3}; outil("hache"); m = Betes.nouvelle("kobold", J.devant(.7)); J.betes.append(m); J.P.xp = {}; await frapper(1); ok("hache contre monstre", m.hp == m.maxi - 3 and J._recharge > .4); J.betes.clear(); J.rendu.charger(w())
 	outil("baton"); J.moi.p = w().depart; J.moi.a = 0.0; J.moi.souffle = 100.0; m = Betes.nouvelle("kobold", J.moi.p + Vector2(0, 3)); J.betes.append(m); J._sort = 0; await frapper(1); await att(.5); ok("bâton de givre : 5 dégâts", m.hp == m.maxi - 5); J.betes.clear()
+	await gourdin()
 	# fiches et modèles
-	for f in Donnees.MAINS: J.ui.ouvrir_fiche(f); var M: Dictionary = Donnees.MAINS[f]; ok("fiche, modèles, recettes : " + f, M.img.size() == 4 and M.img.all(func(x): return x == "" or (x in Donnees.LAMES and J.ui.img.has(x))) and [1, 2, 3].all(func(n): return Donnees.recette(f, n).img == M.img[n]))
+	for f in Donnees.MAINS: J.ui.ouvrir_fiche(f); var M: Dictionary = Donnees.MAINS[f]; ok("fiche, modèles, recettes : " + f, M.img.size() == (1 if f == "gourdin" else 4) and M.img.all(func(x): return x == "" or (x in Donnees.LAMES and J.ui.img.has(x))) and (f == "gourdin" or [1, 2, 3].all(func(n): return Donnees.recette(f, n).img == M.img[n])))
 	J.P.inv = {"bois": 3, "potion": 1, "cloche": 1}; J.ui.panneau.visible = false; J.ui.ouvrir_sac(); ok("inventaire à part", bouton("f_hache") != null and J.ui.panneau.find_child("vol_bruits", true, false) == null); bouton("p_partie").pressed.emit(); await process_frame; ok("page des réglages", J.ui.panneau.find_child("vol_bruits", true, false) != null); J.ui.ouvrir_sac(true, "heros"); await process_frame; ok("page du héros", bouton("vestiaire") != null); J.ui.panneau.visible = false
 	w().modifs = avant; w()._blocs.clear(); J.rendu.charger(w()); J.P.equip = eq; J.P.epee = ep; J.P.inv = inv; J.P.xp = xp; w().t = t0; J.P.piece = ""; J._spawn = 0; outil("epee"); J.ui.rafraichir()
+## Nouveau joueur : le gourdin fait tout, puis les outils de bois se fabriquent dans le sac
+func gourdin() -> void:
+	var P0: Dictionary = J.P.duplicate(true); var id := func() -> String: return Donnees.TOOLS[J.outil].id
+	J.P.bois = []; J.P.epee = 0; J.P.equip = {}; J.P.inv = {"graine": 5}; J.P.barre = Donnees.BARRE.duplicate(); J.P.q = 0; J.P.xp = {}; J.outil = 0; J.entrer("Essai"); J._spawn = 999; ok("départ gourdin en main, sans hache, pioche ni épée", id.call() == "gourdin" and Donnees.A_MAIN.all(func(f): return J.possede(f) < 0))
+	J.P.q = 2; J.ui.rafraichir(); await att(.1); ok("gourdin visible", Donnees.LAMES[J.moi.epee] == "gourdin" and J.ui.img.has("gourdin"))
+	for k in [["arbre", "souche", "bois"], ["rocher", "gravats", "pierre"]]:
+		var a := trouver(k[0]); pres(a); J._coups.clear(); var hp: int = Donnees.OBJ[k[0]].hp; await frapper(hp - 1); var tient: bool = w().objet(a) == k[0] and J._recharge > .6; await frapper(1); ok("gourdin : %s en %d coups lents" % [k[0], hp], tient and w().objet(a) == k[1] and J.P.inv.get(k[2], 0) >= 2)
+	J.moi.p = w().depart; var m := Betes.nouvelle("korrigan", J.devant(.7)); J.betes.append(m); await frapper(1); ok("gourdin contre monstre : 1 dégât, lent", m.hp == m.maxi - 1 and J._recharge > .6); J.betes.clear()
+	J.ui.ouvrir_outils(0); ok("outils pas encore faits : grisés", bouton("c_hache").disabled and bouton("c_epee").disabled and not bouton("c_gourdin").disabled and not bouton("c_houe").disabled)
+	J.P.inv = {"bois": 13, "pierre": 20}; J.ui.panneau.visible = false; J.ui.ouvrir_sac(false, "objets"); ok("pas de hache dans le sac", bouton("f_hache") == null and bouton("f_gourdin") != null)
+	for r in ["hache0", "pioche0", "epee0"]: bouton("r_" + r).pressed.emit(); await process_frame; await process_frame
+	ok("trois outils faits à la main", Donnees.A_MAIN.all(func(f): return J.possede(f) == 0) and J.P.inv.bois == 0 and bouton("r_hache0") == null and bouton("f_hache") != null); ok("rangés en bas, sans trou", J.P.barre == ["epee", "houe", "pioche", "hache", "batir"] and id.call() == "epee")
+	J.sauver(); J.P.bois = []; J._lire(); ok("outils de bois sauvés", J.P.bois.size() == 3); J._ouvrir(); J.betes.clear(); J.ui.panneau.visible = false
+	var x := FileAccess.open(Jeu.FICHIER, FileAccess.READ); var d: Dictionary = x.get_var(); x.close(); d.joueur.erase("bois"); d.joueur.erase("barre"); d.joueur.equip = {"hache": 2}; x = FileAccess.open(Jeu.FICHIER, FileAccess.WRITE); x.store_var(d); x.close(); J.P.bois = []; J.P.barre = Donnees.BARRE.duplicate(); J._lire()
+	ok("partie d'avant la 0.19 : outils et barre gardés", J.possede("hache") == 2 and J.possede("pioche") == 0 and J.possede("epee") == 0 and J.P.barre == Donnees.BARRE_OUTILLEE); J._ouvrir(); J.betes.clear(); J.P.equip = {}
+	J.P.bois = []; J.P.inv = {"bois": 9, "pierre": 20}; J.fabriquer(Donnees.recette("epee", 1)); ok("épée de pierre sans passer par le bois", J.possede("epee") == 1); J.P.barre = Donnees.BARRE_OUTILLEE.duplicate()
+	var r := trouver("arbre"); pres(r); outil("epee"); J.ui._msg = 0; J.ui.f_dire.visible = false; await frapper(1); ok("sans hache : le jeu parle du gourdin et du sac", J.ui.l_dire.text == J.tr("Prends ton gourdin, ou fabrique le bon outil dans ton sac.")); J.fabriquer(Donnees.recette("epee", 0)); ok("pas de retour au bois", J.possede("epee") == 1)
+	J.P = P0; J._coups.clear(); J.ui.rafraichir()
 ## Images de la barre, du sac, des outils et de leurs niveaux
 func photos_outils() -> void:
+	J.P.bois = []; J.P.barre = Donnees.BARRE.duplicate(); J.P.inv = {"bois": 9, "graine": 5}; J.changer_langue(); J.entrer("Stroller"); J._spawn = 999; Ciel.forcee = 0; w().t = 60; J.moi.p = w().depart + Vector2(0, 2); J.moi.a = .8; J.ui.f_dire.visible = false; J.ui._msg = 0; J.rendu.horizon = true; await att(2); await photo("g_jeu"); J.rendu.horizon = false; J.ui.ouvrir_sac(false, "objets"); await photo("g_sac"); J.ui.ouvrir_outils(1); await photo("g_choix"); J.ui.panneau.visible = false; J.changer_langue(); J.P.bois = Donnees.A_MAIN.duplicate(); J.P.barre = Donnees.BARRE_OUTILLEE.duplicate()
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4, "potion": 2, "soupe": 1, "aulne": 3, "cloche": 1, "etoile": 2}; w().t = 60; Ciel.forcee = 0; J.changer_langue(); J.P.epee = 1; J.P.equip = {"hache": 2, "pioche": 1, "houe": 3}; J.P.piece = "mur"; outil("hache"); J.ui.rafraichir()
 	J.moi.p = w().depart + Vector2(0, 2); J.moi.a = .8; J.ui.f_dire.visible = false; J.ui._msg = 0; await att(1); await photo("o_jeu"); J.ui.ouvrir_outils(1); await photo("o_choix"); J.ui.ouvrir_sac(true, "objets"); await photo("o_sac"); J.ui.ouvrir_sac(true, "heros"); await photo("o_heros"); J.ui.ouvrir_sac(true, "partie"); await photo("o_partie"); J.ui.ouvrir_batir(); await att(1); await photo("o_batir")
 	for f in Donnees.MAINS: J.ui.ouvrir_fiche(f); await photo("o_" + f)
@@ -1036,7 +1056,7 @@ func detail() -> void:
 	var L := D.keys(); L.sort_custom(func(x, y): return D[x][0] * D[x][1] > D[y][0] * D[y][1]); print("   ", ", ".join(L.slice(0, 9).map(func(k): return "%s %d x %d" % [k, D[k][0], D[k][1]])))
 ## Toute l'histoire, du premier arbre à Nidhogg, par les vraies actions du jeu ; la partie est sauvée puis relue à chaque étape
 func progression() -> void:
-	J.entrer("Essai"); J._spawn = 1e9; await histoire()
+	J.P.bois = []; J.P.barre = Donnees.BARRE.duplicate(); J.entrer("Essai"); J._spawn = 1e9; await histoire()
 func histoire() -> void:
 	var riche := func(): for k in Donnees.ITEMS: J.P.inv[k] = maxi(J.P.inv.get(k, 0), 300)
 	var tape := func(k: String, compte: String, n: int): for i in 40:

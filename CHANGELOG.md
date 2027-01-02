@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.19.0 (2027-01-02)
+
+- New players start with a wooden club. It fells trees, breaks rocks and fights monsters, about half as fast as the real tools. / Les nouveaux joueurs commencent avec un gourdin en bois. Il abat les arbres, casse les rochers et combat les monstres, environ deux fois moins vite que les vrais outils.
+- Wooden hatchet, pickaxe and sword are now made by hand, in the bag, with a little wood. Each one settles at the bottom of the screen by itself. Stone, fairy and frost ones still come from the forge. / La hachette, la pioche et l'épée de bois se fabriquent maintenant à la main, dans le sac, avec un peu de bois. Chacune se range toute seule en bas de l'écran. Celles de pierre, féériques et de givre viennent toujours de la forge.
+- Games already started keep all their tools, and can use the club too: press and hold a tool to pick it. / Les parties commencées gardent tous leurs outils, et peuvent aussi prendre le gourdin : appuie longtemps sur un outil pour le choisir.
+
 ## 0.18.0 (2027-01-02)
 
 - Timber-framed walls now have crossed beams, under the windows too, in your houses and in the villages. / Les murs à colombages ont maintenant des poutres croisées, sous les fenêtres aussi, chez toi comme dans les villages.

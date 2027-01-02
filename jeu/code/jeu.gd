@@ -6,7 +6,7 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 ## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}   ## vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
 var _ecran := 0   ## sens de l'écran déjà demandé au téléphone
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
@@ -14,7 +14,8 @@ var _recharge := 0.0; var _sort := 0.0; var _son_pose := 0.0; var _garde := 0.0;
 var _mes_t := 0.0; var _mes_n := 0; var _lent := 0; var _t := 0.0; var _spawn := 0.0; var _envoi := 0.0; var _sauve := 0.0; var _mien: Dictionary; var _attend := false; var _frole := Vector2i.ZERO; var _repos := 0.0; var _renverses := {}; var _repete := false; var _troupeau := 0.0; var _cri := 5.0; var _regal := 0.0
 
 func _ready() -> void:
-	get_tree().set_auto_accept_quit(false); _lire(); Langue.choisir(P.fr); add_child(rendu); add_child(son); reseau.name = "Reseau"; add_child(reseau); add_child(ui); ui.preparer(self); _reglages(); ui.rafraichir()
+	get_tree().set_auto_accept_quit(false); _lire(); if possede("epee") < 0: outil = Donnees.TOOLS.find(Donnees.outil("gourdin"))
+	Langue.choisir(P.fr); add_child(rendu); add_child(son); reseau.name = "Reseau"; add_child(reseau); add_child(ui); ui.preparer(self); _reglages(); ui.rafraichir()
 	_ouvrir(); rendu.ramasse.connect(func(_k): son.jouer("ploc")); rendu.pas.connect(_pas); rendu.bulle.connect(func(p): son.jouer("glouglou", 1, moi.p.distance_to(p)))
 	reseau.recu.connect(_recu); reseau.parti.connect(func(i): if autres.has(i): ui.dire(tr("%s est rentré à la maison.") % autres[i].nom, 2); autres.erase(i)); reseau.coupe.connect(_coupe); reseau.trouve.connect(func(_a): ui.etat("Village trouvé, on arrive…"))
 
@@ -22,10 +23,11 @@ func _ready() -> void:
 func _lire() -> void:
 	var d = null; for f in [FICHIER, FICHIER + ".avant"]: if d == null and FileAccess.file_exists(f): var x := FileAccess.open(f, FileAccess.READ); d = x.get_var() if x else null; if not d is Dictionary: d = null
 	if d: for k in P: if d.get("joueur", {}).has(k) and (P[k] == null or typeof(d.joueur[k]) == typeof(P[k])): P[k] = d.joueur[k]
+	if d and d.get("joueur") is Dictionary and not d.joueur.has("bois"): P.bois = Donnees.A_MAIN.duplicate(); if not d.joueur.has("barre"): P.barre = Donnees.BARRE_OUTILLEE.duplicate()   # avant la 0.19, ces outils étaient offerts
 	for f in Donnees.FORMES: if P.inv.get(Donnees.FORMES[f].preuve, 0) > 0 and not f in P.pouvoirs: P.pouvoirs.append(f); P.pouvoir = f   # boss vaincu avant la 0.4
 	P.recents = P.recents.filter(func(i): return i is String and Donnees.outil(i).has("cat"))
 	var vus := {}; for i in P.barre: if i is String and i in Donnees.CASES: vus[i] = true
-	if P.barre.size() != Donnees.BARRE.size() or vus.size() != P.barre.size(): P.barre = Donnees.BARRE.duplicate()
+	if P.barre.size() != Donnees.BARRE.size() or vus.size() != P.barre.size(): P.barre = (Donnees.BARRE_OUTILLEE if P.bois.size() >= Donnees.A_MAIN.size() else Donnees.BARRE).duplicate()
 	if P.piece != "marteau" and not Donnees.outil(P.piece).has("cat"): P.piece = ""
 	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(P[g]): P[g] = GARDE_ROBE[g].keys()[0]
 	w = Monde.importer(d.get("monde")) if d else null
@@ -126,8 +128,10 @@ func choisir_piece(id: String, te := -1) -> void:
 	P.piece = id; if Donnees.outil(id).has("cat"): P.recents.erase(id); P.recents.push_front(id); P.recents = P.recents.slice(0, 6)
 	if moi.forme != "": transformer(); if moi.forme != "": ui.panneau.visible = false; return
 	outil = Donnees.TOOLS.find(Donnees.outil(id)); ui.panneau.visible = false; ui.rafraichir(); if Donnees.TOOLS[outil].has("d"): ui.dire(Donnees.TOOLS[outil].d, 2.5)
-## Niveau possédé d'un équipement : 0 = pas encore fabriqué
-func possede(f: String) -> int: return P.epee if f == "epee" else int(P.equip.get(f, 0))
+## Niveau possédé d'un équipement : 0 = pas encore fabriqué. Hache, pioche, épée : 0 = en bois, -1 = pas encore
+func possede(f: String) -> int: var n: int = P.epee if f == "epee" else int(P.equip.get(f, 0)); return -1 if n == 0 and f in Donnees.A_MAIN and not f in P.bois else n
+## Prochain niveau à fabriquer ? L'outil de pierre peut se faire sans passer par celui de bois
+func a_faire(r: Dictionary) -> bool: var n := possede(r.f); return r.niv == n + 1 or (n < 0 and r.niv == 1)
 ## Ce que l'équipement porté ajoute : "pare" ou "vite"
 func bonus(cle: String) -> float:
 	var s := 0.0; for r in Donnees.RECETTES: if r.has(cle) and possede(r.f) == r.niv: s += r[cle]
@@ -160,13 +164,21 @@ func teindre(genre: String, k: String, n: int) -> void:
 func _tisser() -> void: for i in 4: get_tree().create_timer(i * .11).timeout.connect(son.jouer.bind("tisse", 1.0 if i % 2 else 1.25))
 func changer_armure_vue() -> void: P.armure_vue = not P.armure_vue; ui.rafraichir()
 func fabriquer(r: Dictionary) -> void:
-	if moi.ko or not peut(r.cost) or (r.has("f") and possede(r.f) != r.niv - 1): return
-	payer(r.cost); son.jouer({"forge": "enclume", "armurerie": "pose", "magie": "sort", "cuisine": "mijote"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
+	if moi.ko or not peut(r.cost) or (r.has("f") and not a_faire(r)): return
+	var neuf: bool = r.get("f", "") in Donnees.A_MAIN and possede(r.f) < 0; payer(r.cost); son.jouer({"main": "pose", "forge": "enclume", "armurerie": "pose", "magie": "sort", "cuisine": "mijote"}[r.chez]); son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1)
 	if r.chez == "cuisine": compter("plat")
 	if r.has("donne"): P.inv[r.donne[0]] = P.inv.get(r.donne[0], 0) + r.donne[1]
 	elif r.f == "epee": P.epee = r.niv
-	else: P.equip[r.f] = r.niv
+	elif r.niv: P.equip[r.f] = r.niv
+	if neuf: P.bois.append(r.f); _ranger_neuf(r.f)
 	ui.dire(tr("%s : c’est fabriqué !") % tr(r.n) + (" " + tr("Appuie longtemps sur un outil, en bas, pour le prendre.") if r.get("f", "") in Donnees.MAINS and not r.f in P.barre else ""), 2); ui.rafraichir(); sauver()
+## Un premier outil se range tout seul en bas, à la place d'une case qu'on retrouve ailleurs
+func _ranger_neuf(f: String) -> void:
+	if f in P.barre: return
+	for k in Donnees.CEDENT:
+		var i: int = P.barre.find(k); if i < 0: continue
+		P.barre[i] = f; ui.outils[i].e = .6; if Donnees.TOOLS[outil].id == k: outil = Donnees.TOOLS.find(Donnees.outil(f))
+		return
 ## Potion ou pierre, depuis le sac
 func utiliser_objet(k: String) -> void:
 	if moi.ko or not peut({k: 1}): return
@@ -534,7 +546,7 @@ func agir() -> void:
 	if id == "baton": _ensorceler()
 	elif id in TRANCHANTS or (id == "houe" and betes.any(_a_portee)): _trancher(id)
 	elif id != "houe" or not _aborder(): batir_en(devant())
-const TRANCHANTS := ["epee", "hache", "pioche"]   ## frappent droit devant ; les autres outils visent une case
+const TRANCHANTS := ["gourdin", "epee", "hache", "pioche"]   ## frappent droit devant ; les autres outils visent une case
 func _a_portee(m: Betes.Bete) -> bool: return m.p.distance_to(devant(.7)) < m.def().r + .85 and not w.separe(moi.p, m.p)
 ## Valeur d'un outil à son niveau actuel (voir MAINS)
 func valeur(f: String, cle: String): var L: Array = Donnees.MAINS[f][cle]; return L[clampi(possede(f), 0, L.size() - 1)]
@@ -550,18 +562,21 @@ func _trancher(id: String) -> void:
 	for m in betes.duplicate():
 		if not _a_portee(m): continue
 		touche = true; _toucher_bete(m, fort, (m.p - moi.p).normalized(), fort > dmg)
-	if touche: son.jouer("coup", .8 if fort > dmg else 1.0); if id != "epee": _recharge = Donnees.LENTEUR
+	if touche: son.jouer("coup", .8 if fort > dmg else 1.0); if id != "epee": _recharge = Donnees.LENTEUR_GOURDIN if id == "gourdin" else Donnees.LENTEUR
 	if touche: return
 	var c = _viser(f); if c == null: son.jouer("vent"); return
 	if _utiliser(c): return
 	var besoin := Donnees.outil_pour(w.objet(c))
 	if besoin == "": _coup_decor(c, dmg)
-	elif besoin == id: _coup_decor(c, valeur(id, "force") + force, valeur(id, "plus"))
+	elif id == "gourdin" or besoin == id:
+		if id == "gourdin": _recharge = Donnees.LENTEUR_GOURDIN
+		_coup_decor(c, valeur(id, "force") + force, valeur(id, "plus"))
 	else: _mauvais_outil(c, besoin)
 ## L'arbre ou le rocher tremble sans rien céder, et le bon outil se montre dans la barre
 func _mauvais_outil(c: Vector2i, besoin: String) -> void:
 	_effet_coup(c, w.objet(c), 1.0 if Monde.centre(c).x > moi.p.x else -1.0); var i: int = P.barre.find(besoin); if i >= 0: ui.outils[i].e = .6
-	if not _repete: ui.dire(tr("Il faut ta %s : touche-la, en bas." if i >= 0 else "Il faut ta %s : appuie longtemps sur un outil, en bas, pour la choisir.") % tr(Donnees.outil(besoin).n).to_lower(), 2)
+	if not _repete and possede(besoin) < 0: ui.dire("Prends ton gourdin, ou fabrique le bon outil dans ton sac.", 2.5)
+	elif not _repete: ui.dire(tr("Il faut ta %s : touche-la, en bas." if i >= 0 else "Il faut ta %s : appuie longtemps sur un outil, en bas, pour la choisir.") % tr(Donnees.outil(besoin).n).to_lower(), 2)
 func _toucher_bete(m: Betes.Bete, dmg: int, d: Vector2, fort := false) -> void:
 	if m.brume(): return
 	m.flash = .22; ui.flotter("-%d" % dmg + (" !" if fort else ""), m.p, Color("ff9a4c") if fort else Color("ffe08a")); pratiquer("epeiste", 1.5)
@@ -1054,6 +1069,7 @@ func _toucher(e: Vector2) -> void:
 # ---------- accueil et coopération ----------
 func entrer(nom: String) -> void:
 	P.nom = nom.strip_edges().left(14) if nom.strip_edges() else tr("Promeneur"); actif = true; ui.accueil.visible = false; ui.hud.visible = true; ui.etat(""); moi.id = reseau.id(); if P.q == 0: outil = Donnees.TOOLS.find(Donnees.outil("hache"))
+	if possede(Donnees.TOOLS[outil].id) < 0: outil = Donnees.TOOLS.find(Donnees.outil("gourdin"))
 	ui.rafraichir(); sauver()
 	if P.q == 0 and not P.n.has("bois"): ui.dire("Glisse le pouce à gauche pour marcher. Le gros bouton coupe, frappe et construit.", 5)
 	elif not P.barre_vue: P.barre_vue = true; ui.dire("Nouveau : tes outils sont en bas. Appuie longtemps sur l’un d’eux pour en mettre un autre.", 5)
@@ -1207,7 +1223,8 @@ func _process(dt: float) -> void:
 	for m in betes: if m.blesse(moi.p) and not w.separe(m.p, moi.p): _blesser(m.def().dmg, m.p)
 	while actif and objectif_atteint(P.q):
 		P.q += 1; son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1.2)
-		if ui.occupee(): ui.flotter(tr("Objectif atteint !"), moi.p, ui.OR)   # ne coupe pas un message en cours
+		if P.q == 1 and possede("hache") < 0: ui.dire("Objectif atteint ! Ouvre ton sac : tu peux y fabriquer une hachette.", 5)
+		elif ui.occupee(): ui.flotter(tr("Objectif atteint !"), moi.p, ui.OR)   # ne coupe pas un message en cours
 		else: ui.dire("Objectif atteint !", 1.5)
 	_sauve += dt; if _sauve > 10: _sauve = 0; sauver()
 	var O: Dictionary = Donnees.TOOLS[outil]; var vise = _cible() if actif and not O.id in TRANCHANTS + ["baton"] and not moi.ko and not moi.forme else null; var Z := Rect2i(vise, Vector2i.ONE) if vise != null else Rect2i()
