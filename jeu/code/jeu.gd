@@ -77,7 +77,7 @@ func _lire() -> void:
 	_placer(d.get("p") if d else null); moi.pv = pv_max()
 func _ouvrir() -> void: rendu.charger(w); if w.ancien: _moderniser()
 ## Remet le joueur où il était, sinon au village
-func _placer(p) -> void: var q = _pres_de(p) if p is Vector2 and p.is_finite() else null; moi.p = q if q != null else w.depart
+func _placer(p) -> void: var q = _pres_de(p) if p is Vector2 and p.is_finite() else null; moi.p = q if q != null else w.accueil()
 ## Le point libre le plus proche de p, à 3 cases au plus et du même côté des murs, ou null
 func _pres_de(p: Vector2):
 	if w.libre(p, .25): return p
@@ -506,7 +506,7 @@ func _se_reposer(dt: float) -> void:
 	_calme += dt; if _calme < Donnees.REPOS.calme or moi.ko or moi.pv >= pv_max(): _guerit = 0.0; return
 	_guerit += dt * (Donnees.REPOS.feu if w.feu_proche(moi.p, Donnees.REPOS.pres) != null else Donnees.REPOS.seul) * w.defi("repos"); if _guerit >= 1: moi.pv += 1; _guerit -= 1
 ## Là où le joueur se réveille : son lit dans son propre monde, sinon le village
-func chez_moi() -> Vector2: return P.lit if P.lit is Vector2 else w.depart
+func chez_moi() -> Vector2: return P.lit if P.lit is Vector2 else w.accueil()
 ## Ce que mange le bouton du repas : une grillade d'abord, sinon le plat le plus simple du sac ; "" s'il n'y a rien
 func en_cas() -> String:
 	var mieux := ""; var prix := 1e9
@@ -540,7 +540,7 @@ func transformer() -> void:
 	if not actif or moi.ko or moi.roule > 0 or moi.fonce > 0 or (moi.forme == "" and not P.pouvoir in P.pouvoirs): return
 	if w.sol(Monde.case_de(moi.p)) == 1: ui.dire("Regagne d’abord la terre ferme.", 1.5); return   # une grenouille en pleine eau
 	moi.forme = P.pouvoir if moi.forme == "" else ""; _recharge = .4
-	if moi.forme == "": var q = _pres_de(moi.p); moi.p = q if q != null else _rive if _rive else w.depart   # une ombre qui était dans un arbre
+	if moi.forme == "": var q = _pres_de(moi.p); moi.p = q if q != null else _rive if _rive else w.accueil()   # une ombre qui était dans un arbre
 	if moi.forme: compter("forme")
 	_effet_forme(moi.p); ui.rafraichir()
 func choisir_pouvoir(k: String) -> void:
