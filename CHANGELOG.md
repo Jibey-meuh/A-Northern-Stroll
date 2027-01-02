@@ -3,7 +3,13 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.22.1 (2027-01-02)
+**Tools on the left in landscape / Outils à gauche en paysage**
+
+- With the phone on its side, the five tools are now in a column on the left. Nothing changes upright. / Téléphone couché, les cinq outils sont maintenant en colonne à gauche. Rien ne change quand il est debout.
+
 ## 0.22.0 (2027-01-02)
+**Choose your character / Choisir son personnage**
 
 - The game now starts by choosing a character, then a world. Each character has their own picture, bag, tools, clothes, skills and powers. / Le jeu commence maintenant par le choix du personnage, puis du monde. Chaque personnage a son image, son sac, ses outils, ses vêtements, ses compétences et ses pouvoirs.
 - Create as many characters as you like, with a name and a colour. A new one starts from scratch, with the club. / Crée autant de personnages que tu veux, avec un prénom et une couleur. Un nouveau repart de zéro, avec le gourdin.
@@ -12,11 +18,13 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Games already started: your character, bag and worlds are all there, in the list. / Parties commencées : ton personnage, ton sac et tes mondes sont tous là, dans la liste.
 
 ## 0.21.0 (2027-01-02)
+**Round mini-map / Mini-carte ronde**
 
 - A round mini-map at the top right shows what is around you: dungeons, villages, portals, friends, and the way home (gold dot). It turns with the camera. Tap it for the big map. / Une mini-carte ronde, en haut à droite, montre ce qui t'entoure : donjons, villages, portails, copains, et la direction de chez toi (point doré). Elle tourne avec la caméra. Touche-la pour ouvrir la grande carte.
 - The camera, viewpoint and bag buttons sit next to it, with a new one for the settings. / Les boutons de la caméra, du point de vue et du sac sont juste à côté, avec un nouveau bouton pour les réglages.
 
 ## 0.20.0 (2027-01-02)
+**Skies, northern lights and zoom / Ciels, aurores boréales et zoom**
 
 - Sunrise and sunset: the sky catches fire on the sun's side, thin clouds turn pink and gold, slanted rays of light cross the land and the water glitters. / Lever et coucher de soleil : le ciel s'embrase du côté du soleil, des voiles de nuages virent au rose et à l'or, des rayons obliques traversent le paysage et l'eau scintille.
 - Northern lights: new waving curtains, green, pink and violet, which reflect in the water. They appear every clear night in the Frozen Mountains, and now about one night in three elsewhere. / Aurores boréales : nouveaux rideaux ondulants, verts, roses et violets, qui se reflètent dans l'eau. Elles viennent à chaque nuit claire dans les Monts gelés, et maintenant environ une nuit sur trois ailleurs.
@@ -25,12 +33,14 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - New setting, Zoom: five levels, from very close to very far. / Nouveau réglage, Zoom : cinq niveaux, de très près à très loin.
 
 ## 0.19.0 (2027-01-02)
+**The wooden club / Le gourdin en bois**
 
 - New players start with a wooden club. It fells trees, breaks rocks and fights monsters, about half as fast as the real tools. / Les nouveaux joueurs commencent avec un gourdin en bois. Il abat les arbres, casse les rochers et combat les monstres, environ deux fois moins vite que les vrais outils.
 - Wooden hatchet, pickaxe and sword are now made by hand, in the bag, with a little wood. Each one settles at the bottom of the screen by itself. Stone, fairy and frost ones still come from the forge. / La hachette, la pioche et l'épée de bois se fabriquent maintenant à la main, dans le sac, avec un peu de bois. Chacune se range toute seule en bas de l'écran. Celles de pierre, féériques et de givre viennent toujours de la forge.
 - Games already started keep all their tools, and can use the club too: press and hold a tool to pick it. / Les parties commencées gardent tous leurs outils, et peuvent aussi prendre le gourdin : appuie longtemps sur un outil pour le choisir.
 
 ## 0.18.0 (2027-01-02)
+**Fences and length of days / Clôtures et durée des jours**
 
 - Timber-framed walls now have crossed beams, under the windows too, in your houses and in the villages. / Les murs à colombages ont maintenant des poutres croisées, sous les fenêtres aussi, chez toi comme dans les villages.
 - Fences and gates go between two tiles, like walls. They follow the slope, they can run along a house, a field or a balcony, and you can reach over them. / Les clôtures et les portillons se posent entre deux cases, comme les murs. Ils suivent la pente, peuvent longer une maison, un champ ou un balcon, et on agit par-dessus.
@@ -39,6 +49,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.17.0 (2027-01-02)
+**Tools that evolve / Des outils qui évoluent**
 
 - Five tools at the bottom of the screen, no more: axe, sword, pickaxe, hoe and Build. Press and hold one of them to put another in its place. / Cinq outils en bas de l'écran, pas plus : hache, épée, pioche, houe et Bâtir. Appuie longtemps sur l'un d'eux pour en mettre un autre à sa place.
 - Axes cut trees, pickaxes break rocks: the sword no longer does. Everyone starts with both, in wood, and the game tells you which tool you need. / Les haches coupent les arbres, les pioches cassent les rochers : l'épée ne le fait plus. Tout le monde commence avec les deux, en bois, et le jeu dit quel outil prendre.
@@ -50,12 +61,14 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.16.0 (2027-01-02)
+**Rainbows and a Build menu in pictures / Arcs-en-ciel et menu Bâtir en images**
 
 - Rainbows: by day, the sun often shines through the rain, and a rainbow comes out. It stays a little while after the rain. In the close view, look for it in the sky with the sun behind you. / Des arcs-en-ciel : le jour, le soleil perce souvent la pluie, et un arc-en-ciel apparaît. Il reste un petit moment après la pluie. En vue rapprochée, cherche-le dans le ciel, dos au soleil.
 - Build menu: every piece has a picture of the result. Walls, windows, doors, floors, storeys and roofs are shown on a piece of house, in each material, colour and shape, with the walls you picked. / Menu Bâtir : chaque pièce a l'image du résultat. Murs, fenêtres, portes, planchers, étages et toits sont montrés sur un bout de maison, dans chaque matière, couleur et forme, avec les murs que tu as choisis.
 - Worlds already started do not change: nothing you built moves. / Les mondes déjà commencés ne changent pas : tes constructions ne bougent pas.
 
 ## 0.15.0 (2027-01-02)
+**Villages and guards / Villages et gardes**
 
 - Villages: five in each world, beside the paths, two of them in the Celtic Glade and one in each other land. Six to ten furnished houses in the style of the place, a square with a fire, a notice board and a palisade. They are on the map. / Des villages : cinq par monde, au bord des chemins, dont deux dans la Clairière celte et un dans chaque autre pays. Six à dix maisons meublées dans le style du pays, une place avec un feu, un tableau d'annonces et une palissade. Ils sont sur la carte.
 - One or two stalls per village, with four trades a day and local specialities. One of the sellers is a dwarf who greets you properly. / Un ou deux étals par village, avec quatre échanges par jour et les spécialités du pays. L'un des vendeurs est un nain qui sait saluer.
@@ -65,6 +78,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.14.0 (2027-01-02)
+**Passers-by / Les passants**
 
 - Nine passers-by, each with a short conversation: about every other day or night, someone stops near the village. By day, a hooded angler, a fortune teller short of a hero, a pie seller, a korrigan at his help desk and a dungeon inspector. By night, sheep with something to decide, three long-haired draugar, a troll without a bridge, and three trolls making dinner. / Neuf passants, chacun avec son petit dialogue : environ un jour ou une nuit sur deux, quelqu'un s'arrête près du village. Le jour, un pêcheur en capuche, une voyante qui manque de héros, un marchand de tourtes, un korrigan à son guichet et un inspecteur des donjons. La nuit, des moutons qui ont une décision à prendre, trois draugar aux cheveux longs, un troll sans pont, et trois trolls qui préparent leur dîner.
 - They come in turn, so you meet them all. Touch them to talk. A message announces them, the notice board mentions them, and a "?" shows them on the map. Most have a small quest and a reward. / Ils passent chacun leur tour : tu les rencontreras donc tous. Touche-les pour leur parler. Un message les annonce, le tableau d'annonces les signale, et un « ? » les montre sur la carte. La plupart ont une petite quête et une récompense.
@@ -73,6 +87,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.13.0 (2027-01-01)
+**Events and notice board / Événements et tableau d'annonces**
 
 - Events make each world livelier. They come from the world's code, so everyone playing together sees the same ones: star showers, a red moon (more monsters, twice the loot), mushroom days, high winds that bring down branches, herd days, and a pedlar who stops by to trade. / Des événements animent chaque monde. Ils viennent du code du monde, donc tous les joueurs voient les mêmes : pluie d'étoiles, lune rousse (plus de monstres, deux fois plus de butin), jour des cèpes, grand vent qui fait tomber des branches, passage de troupeaux, et un colporteur qui vient faire des échanges.
 - Notice board (Build menu, 6 wood): three small quests at a time, things to bring or monsters to beat, renewed every three days. It also tells you the next event. / Tableau d'annonces (menu Bâtir, 6 bois) : trois petites quêtes à la fois, des objets à apporter ou des monstres à battre, renouvelées tous les trois jours. Il annonce aussi le prochain événement.
@@ -81,12 +96,14 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.12.1 (2027-01-01)
+**Smoother play / Jeu plus fluide**
 
 - Smoother play: after you cut, picked or planted something, the scenery around you was rebuilt every second, which could make the game stutter. It is now rebuilt only when something has really grown. / Jeu plus fluide : après une coupe, une cueillette ou un semis, le décor autour de toi était refait chaque seconde, ce qui pouvait faire saccader le jeu. Il n'est plus refait que quand quelque chose a vraiment poussé.
 - Lighter on old phones and batteries: 16 to 37 % fewer triangles to draw outdoors, with the same look. New areas also load in smaller steps as you walk. / Plus léger pour les téléphones anciens et la batterie : 16 à 37 % de triangles en moins à dessiner en extérieur, avec le même aspect. Les nouveaux endroits se chargent aussi par plus petites étapes quand tu marches.
 - You can play together with version 0.12.0. / On peut jouer ensemble avec la version 0.12.0.
 
 ## 0.12.0 (2027-01-01)
+**The Frozen Mountains / Les Monts gelés**
 
 - The Frozen Mountains: a whole new island beyond the northern sea. Once Baba Yaga is at peace, a longship waits on the shore north of her hut. Snow that falls and keeps your footprints, frozen lakes where you slide, snowy spruces, golden birches, and the northern lights at night. / Les Monts gelés : une île toute neuve, au-delà de la mer du nord. Une fois Baba Yaga apaisée, un drakkar attend sur le rivage, au nord de sa maison. La neige tombe et garde tes traces, les lacs gelés glissent, les épicéas sont enneigés, les bouleaux dorés, et des aurores boréales éclairent la nuit.
 - New creatures: the Draugr, the Mara on dark nights, and the big Troll, which turns to stone at sunrise (and can be mined). Snow hares run away; reindeer love cloudberries and give antlers once tamed. / Nouvelles créatures : le Draugr, la Mara les nuits sombres, et le gros Troll, qui se change en pierre au lever du jour (et se casse à la pioche). Les lièvres des neiges s'enfuient ; les rennes adorent les plaquebières et donnent leurs bois une fois apprivoisés.
@@ -97,6 +114,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.11.0 (2027-01-01)
+**The Slavic Marsh / Le Marais slave**
 
 - The Slavic Swamp opens far to the north, beyond the Black Forest, once the Erlking is at peace. Ponds with water lilies, reeds, weeping willows, golden mist, dragonflies, bubbles and frogs that answer each other. / Le Marais slave s'ouvre tout au nord, derrière la Forêt-Noire, une fois le Roi des Aulnes apaisé. Étangs à nénuphars, roseaux, saules pleureurs, brume dorée, libellules, bulles et grenouilles qui se répondent.
 - New creatures: the quick Kikimora, the Bolotnik that waits in the mud with only its eyes showing, and the Drekavac, which screams in a circle at night. Cranes love cranberries and give feathers once tamed. / Nouvelles créatures : la Kikimora, très vive, le Bolotnik, qui attend dans la boue et ne montre que ses yeux, et le Drekavac, qui crie en cercle la nuit. Les grues adorent les canneberges et donnent des plumes une fois apprivoisées.
@@ -107,12 +125,14 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.10.1 (2027-01-01)
+**Landscape mode / Mode paysage**
 
 - Landscape mode: turn your phone, or pick portrait or landscape with the new Screen button (home page and bag). Landscape works even when the phone's rotation is locked. / Mode paysage : tourne ton téléphone, ou choisis portrait ou paysage avec le nouveau bouton Écran (accueil et sac). Le paysage marche même si la rotation du téléphone est verrouillée.
 - In landscape, menus are twice as wide, and the home page fits on one screen. / En paysage, les menus sont deux fois plus larges et l'accueil tient sur un seul écran.
 - The page moves up when the keyboard would hide the box you are typing in. / La page remonte quand le clavier cacherait la case où tu écris.
 
 ## 0.10.0 (2027-01-01)
+**The Black Forest / La Forêt-Noire**
 
 - The Black Forest is complete, with its own light mist, fireflies by day, owls at night and woodpeckers. Alders give a new wood, and blueberry bushes can be picked, planted, eaten or baked into a pie. / La Forêt-Noire est complète, avec sa brume légère, ses lucioles même le jour, ses chouettes la nuit et ses pics. Les aulnes donnent un nouveau bois, et les myrtilles se cueillent, se plantent, se mangent ou se cuisent en tarte.
 - New creatures: the Schrat, a mossy forest spirit that leaps at you, and the hedgehog, which loves blueberries and brings you mushrooms once tamed. / Nouvelles créatures : le Schrat, un esprit moussu qui te saute dessus, et le hérisson, qui adore les myrtilles et rapporte des champignons une fois apprivoisé.
@@ -123,6 +143,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.9.0 (2027-01-01)
+**Clothes and hats / Vêtements et bonnets**
 
 - New loom (Build menu): sew nine outfits, from striped pyjamas to a travelling cape, and twelve hats: a nightcap, boar, bunny, bear, fox, sheep, Highland cow, hen, deer, cat, frog and owl. Tap one to try it on before sewing it. / Nouveau métier à tisser (menu Bâtir) : couds neuf tenues, du pyjama rayé à la cape de voyage, et douze bonnets : bonnet de nuit, sanglier, lapin, ours, renard, mouton, vache des Highlands, poule, cerf, chat, grenouille et hibou. Touche-les pour les essayer avant de les coudre.
 - Flowers can be picked and grow back. Their petals dye your clothes in fourteen colours. / Les fleurs se cueillent et repoussent. Leurs pétales teignent tes vêtements en quatorze couleurs.
@@ -131,11 +152,13 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.8.1 (2027-01-01)
+**Menus that scroll / Menus qui défilent**
 
 - Long menus now scroll when you swipe anywhere, even on a button: Build, colours, bag, workbenches and kitchen. / Les longs menus défilent quand tu glisses le doigt n'importe où, même sur un bouton : Bâtir, couleurs, sac, établis et cuisine.
 - Crafting, cooking or changing a setting no longer sends the menu back to the top. / Fabriquer, cuisiner ou changer un réglage ne ramène plus le menu tout en haut.
 
 ## 0.8.0 (2027-01-01)
+**Portals and cooking / Portails et cuisine**
 
 - Portals: two portals of the same colour are linked. Tap one to come out of the other, along with the animals that follow you. Six colours, shown on the map. / Portails : deux portails de la même couleur sont reliés. Touche l'un pour sortir par l'autre, avec les animaux qui te suivent. Six couleurs, visibles sur la carte.
 - Kitchen: seven meals made from game, eggs, milk, turnips, mushrooms and monster parts. Each gives hearts back, then a bonus for 5 minutes: stamina, strength, speed, protection or healing. Only one bonus at a time, shown next to your hearts. / Cuisine : sept plats à base de gibier, d'œufs, de lait, de navets, de champignons et de morceaux de monstres. Chacun rend des cœurs, puis donne un bonus pendant 5 minutes : endurance, force, vitesse, protection ou soin. Un seul bonus à la fois, affiché à côté des cœurs.
@@ -143,6 +166,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.7.0 (2027-01-01)
+**Animals / Les animaux**
 
 - Friendly animals now roam the island: hens, sheep, Highland cows and foxes. Stand still and they come closer; feed them their favourite food to tame them, then name them, pet them or ask them to follow you. / Des animaux gentils vivent maintenant sur l'île : poules, moutons, vaches des Highlands et renards. Reste immobile et ils s'approchent ; donne-leur leur nourriture préférée pour les apprivoiser, puis nomme-les, caresse-les ou demande-leur de te suivre.
 - Once fed, they give eggs, wool, milk or fairy dust. They also graze on tall grass by themselves. Two adults fed side by side have a baby. / Bien nourris, ils donnent des œufs, de la laine, du lait ou de la poudre de fée. Ils broutent aussi l'herbe tout seuls. Deux adultes nourris côte à côte ont un petit.
@@ -152,10 +176,12 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.6.1 (2027-01-01)
+**Lighter houses / Maisons plus légères**
 
 - Houses look the same but are about half as heavy to draw, to keep older phones smooth. / Les maisons gardent le même aspect mais pèsent environ deux fois moins à l'affichage, pour rester fluides sur les téléphones anciens.
 
 ## 0.6.0 (2027-01-01)
+**Houses and decoration / Maisons et décoration**
 
 - Walls, windows and doors now go between two squares, so rooms keep all their space. / Les murs, fenêtres et portes se posent maintenant entre deux cases : la pièce garde toute sa place.
 - Close the walls with a door and the house finishes itself: level ground, floor and roof, all free. / Ferme les murs avec une porte et la maison se finit toute seule : sol à niveau, plancher et toit, offerts.
@@ -168,12 +194,14 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - To play together, everyone needs 0.6.0. / Pour jouer ensemble, tout le monde doit avoir la 0.6.0.
 
 ## 0.5.1 (2027-01-01)
+**A map that zooms / Une carte qui zoome**
 
 - The map now zooms: pinch with two fingers or use + and −, and drag with one finger. / La carte zoome : pince-la à deux doigts ou utilise + et −, et déplace-la avec un doigt.
 - Two views: "My area" shows every tree, path, house and field around you, "The world" shows the whole island. / Deux vues : « Ma zone » montre chaque arbre, chemin, maison et champ autour de toi, « Le monde » montre l'île entière.
 - With the phone held sideways, the map sits beside its buttons. / Téléphone couché, la carte se place à côté de ses boutons.
 
 ## 0.5.0 (2027-01-01)
+**Forge, armoury and magic / Forge, armurerie et magie**
 
 - Three workbenches to build: the forge (weapons and tools), the armoury (armour and equipment) and the magic table. Tap one to craft. / Trois établis à construire : la forge (armes et outils), l'armurerie (armures et équipements) et la table de magie. Touche-les pour fabriquer.
 - Forge: the stone and fairy swords move here from the Bag, and an axe and a pickaxe come out by themselves on trees and rocks. / Forge : les épées de pierre et féérique quittent le Sac pour la forge ; une hache et une pioche sortent toutes seules devant les arbres et les rochers.
@@ -183,6 +211,7 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.4.0 (2027-01-01)
+**Skills and the boar form / Compétences et forme du sanglier**
 
 - Five skills grow as you practise them: woodcutter, farmer, swordfighter, builder and runner. See them in the Bag. / Cinq compétences montent quand tu les pratiques : bûcheron, fermier, épéiste, bâtisseur et coureur. Elles se voient dans le Sac.
 - Stamina, and a dodge roll that nothing can hurt. / De l'endurance, et une roulade d'esquive pendant laquelle rien ne te blesse.
@@ -191,10 +220,12 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
 
 ## 0.3.1 (2027-01-01)
+**Back button / Bouton retour**
 
 - The phone's back button now opens a menu: resume, save, or save and quit. Pressing back again saves and quits. Back also closes the Bag and the map, which it failed to do before. / Le bouton retour du téléphone ouvre maintenant un menu : reprendre, sauvegarder, ou sauvegarder et quitter. Un deuxième appui sauvegarde et quitte. Retour ferme aussi le Sac et la carte, ce qui ne marchait pas.
 
 ## 0.3.0 (2027-01-01)
+**A large island / Une grande île**
 
 - The world is now a large island, about 200 times bigger, different for each world. Your village moves there with what you built around it. / Le monde devient une grande île, environ 200 fois plus vaste, différente pour chaque monde. Ton village y déménage avec ce que tu as construit autour.
 - Each world has a three-word code to share: the same code gives the same island and dungeons. / Chaque monde a un code de trois mots à partager : le même code donne la même île et les mêmes donjons.
@@ -204,19 +235,23 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - The game remembers where you were. / Le jeu se souvient de l'endroit où tu étais.
 
 ## 0.2.3 (2027-01-01)
+**Gentler camera / Caméra plus douce**
 
 - In the close view, the camera slowly turns to stay behind your character when you walk left or right. / En vue rapprochée, la caméra tourne lentement pour rester derrière ton personnage quand il va à gauche ou à droite.
 
 ## 0.2.2 (2027-01-01)
+**Sound settings / Réglages du son**
 
 - Footsteps are much quieter. / Les bruits de pas sont bien plus discrets.
 - Two volume settings in the Bag menu: ambience (rain, thunder, birds, crickets) and sound effects. / Deux réglages de volume dans le menu Sac : l'ambiance (pluie, tonnerre, oiseaux, grillons) et les bruitages.
 
 ## 0.2.1 (2027-01-01)
+**Version number / Numéro de version**
 
 - The version number and its date now show on the title screen. / Le numéro de version et sa date s'affichent sur l'écran d'accueil.
 
 ## 0.2.0 (2027-01-01)
+**The Android app / L'application Android**
 
 - The game moves to Godot, with an installable Android app. / Le jeu passe sur Godot, avec une application Android à installer.
 - Trees shake and lose leaves when hit, and small sounds answer your actions. / Les arbres tremblent et perdent leurs feuilles, et de petits bruitages répondent à tes gestes.
@@ -225,5 +260,6 @@ Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour un
 - Co-op on the same Wi-Fi. / Jeu à plusieurs sur le même Wi-Fi.
 
 ## 0.1.0 (2027-01-01)
+**First prototype / Premier prototype**
 
 - First prototype, playable in a web browser. / Premier prototype, jouable dans un navigateur.

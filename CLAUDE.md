@@ -24,7 +24,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Zoom : `ZOOMS` dans `donnees.gd`, `Rendu.zoom`. Icône de rotation : `Interface.pencher` (accéléromètre), `Jeu.tourner_vers`. Essais : dans `tourner`, `photos_zoom` ; `mesures zoom` mesure au plus loin.
 - `carte.gd` : carte de la zone et du monde, doigts, zoom. `minicarte.gd` : mini-carte ronde (hérite de `Carte`), dans le bouton `vue_c`. `interface.gd` : boutons, menus. `reseau.gd` : jeu à plusieurs. `jeu.gd` : joueur, actions, commandes, règles.
 - Accueil (`interface.gd`, `aller()`) : pages `persos`, `heros` (créer, modifier), `monde`. Personnages dans `jeu.gd` (section « personnages ») : celui qui joue est dans la sauvegarde principale, les autres dans `user://persos/` ; ce que chacun fait dans un monde (objectifs, lit, place) est dans `Jeu._carnets`, rangé avec ce monde. Nouveau champ du joueur : dans `Jeu.neuf()` ; réglage du téléphone : aussi dans `APPAREIL`. Essais : `persos` (dans `solo`), `photos_persos`.
-- Sens de l'écran (`P.ecran`, `Jeu._tourner`) : tout menu doit tenir debout (360 de large) et couché (360 de haut). Grilles avec `_grille()`, jamais de nombre de colonnes fixe ; `placer()` et `_adapter()` replacent tout quand le téléphone tourne. Essais : `tourner` (dans `solo`), `photos_couche`, `photos_couche 720 1600`.
+- Sens de l'écran (`P.ecran`, `Jeu._tourner`) : tout menu doit tenir debout (360 de large) et couché (360 de haut). Grilles avec `_grille()`, jamais de nombre de colonnes fixe ; `placer()` et `_adapter()` replacent tout quand le téléphone tourne. Outils : en bas debout, en colonne à gauche couché. Essais : `tourner` (dans `solo`), `photos_couche`, `photos_couche 720 1600`.
 ## Règles
 - Priorité aux téléphones anciens : rendu `gl_compatibility`, MultiMesh, peu de polygones, pas d'effet plein écran. Quatre qualités d'image, baisse automatique.
 - L'hôte décide (monstres, temps) ; tout message réseau reçu est vérifié. Changer un message = changer `Reseau.VERSION`.
@@ -33,7 +33,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Un monde se refabrique à partir de sa graine : ni `sin()`, ni `cos()`, ni `randf()` dans la génération. La changer déplace le décor des mondes déjà commencés : le dire dans le journal.
 ## Versions
 - Numéro `0.x.y` dans `jeu/project.godot` (seul endroit à changer) : x + 1 pour une nouveauté (y revient à 0), y + 1 pour une correction ou un petit ajout. 1.0.0 = sortie.
-- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français), `bash outils/fabriquer.sh`, puis `bash outils/publier.sh` (page de téléchargement `outils/page/` et APK, sur la branche `apk`, servie par GitHub Pages).
+- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français, avec sous le numéro une ligne de titre courte `**English / Français**` ; `publier.sh` en remplit tout seul l'onglet « Versions » de la page), `bash outils/fabriquer.sh`, puis `bash outils/publier.sh` (page de téléchargement `outils/page/` et APK, sur la branche `apk`, servie par GitHub Pages). Images de la page : `bash outils/page/vues.sh` quand l'écran de jeu a beaucoup changé ; relire aussi le texte de présentation.
 - Humour (jeux de mots, allitérations, clins d'œil de linguiste) : à proposer à Jibey, jamais ajouté sans son accord, et drôle en anglais comme en français.
 ## Commandes
 - Installer : `bash outils/installer.sh`. Fabriquer l'application : `bash outils/fabriquer.sh` -> `export/northern-stroll.apk`.

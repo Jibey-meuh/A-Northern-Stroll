@@ -72,14 +72,17 @@ func placer() -> void:
 	var v := get_viewport().get_visible_rect().size; marge = Rect2(Vector2.ZERO, v); if jeu.actif: jeu._lacher()
 	if OS.has_feature("mobile"): var z := DisplayServer.get_display_safe_area(); _zone = z; var e := Vector2(DisplayServer.window_get_size()); marge = Rect2(Vector2(z.position) / e * v, Vector2(z.size) / e * v)   # évite l'encoche
 	var g := marge.position + Vector2(12, 10); var d := marge.end.x - 12
-	coeurs.position = g; souffle.position = g + Vector2(0, 26); l_quete.position = g + Vector2(0, 38); l_quete.size = Vector2(minf(v.x - 142, 270), 0); res.position = g + Vector2(0, 102 if v.x < 420 else 82)
+	var couche := v.y <= 500; var bord := g.x; if couche: g.x += 70   # couché : les outils sont en colonne au bord gauche, le reste se décale
+	coeurs.position = g; souffle.position = g + Vector2(0, 26); l_quete.position = g + Vector2(0, 38); l_quete.size = Vector2(minf(d - 252 - g.x if couche else v.x - 142, 270), 0); res.position = Vector2(g.x, marge.end.y - 37) if couche else g + Vector2(0, 102 if v.x < 420 else 82)
 	# mini-carte dans le coin ; les boutons dessous quand le téléphone est debout, à sa gauche quand il est couché
 	for a in ([["c", 96, 0], ["g", 96, 100], ["d", 44, 100], ["h", 96, 148], ["s", 44, 148], ["r", 44, 196]] if v.y > 500 else [["c", 96, 0], ["g", 240, 0], ["d", 192, 0], ["h", 144, 0], ["s", 192, 48], ["r", 144, 48]]): hud.get_node("vue_" + a[0]).position = Vector2(d - a[1], g.y + a[2])
 	l_temps.size = Vector2(200, 30); l_temps.position = Vector2(d - 304, g.y + 130) if v.y > 500 else Vector2(d - 200, g.y + 98); var W := minf(d - 106 - g.x, 400); var bx := minf(v.x / 2 - W / 2, d - 106 - W)
-	if v.y <= 500: W = minf(400, d - 106 - (g.x + 226)); bx = clampf(v.x / 2 - W / 2, g.x + 226, d - 106 - W)   # couché : entre les cœurs et les boutons
+	if couche: var x1 := g.x + l_quete.size.x + 8; W = minf(400, d - 106 - x1); bx = clampf(v.x / 2 - W / 2, x1, d - 106 - W)   # couché : entre les cœurs et les boutons
 	boss.position = Vector2(bx, g.y + (170 if v.y > 500 else 100)); boss.size = Vector2(W, 34)
 	f_dire.size = Vector2(minf(v.x - 40 if v.y > 500 else maxf(v.x - 324, 250), 400), 0); f_dire.position = Vector2(v.x / 2 - f_dire.size.x / 2, maxf(v.y * .3, g.y + 250) if v.y > 500 else g.y + 140)
-	barre.position.y = marge.end.y - 78; b_agir.position = Vector2(d - 94, marge.end.y - 188); b_manger.position = Vector2(d - 166, marge.end.y - 156); var x0 := marge.get_center().x - (outils.size() * 66 - 6) / 2.0; for i in outils.size(): outils[i].position = Vector2(x0 + i * 66, 0)
+	b_agir.position = Vector2(d - 94, marge.end.y - 188); b_manger.position = Vector2(d - 166, marge.end.y - 156);
+	var n := outils.size(); var h := minf(64, (marge.size.y - 20) / n - 4); barre.position = Vector2(bord, marge.get_center().y - (n * (h + 4) - 4) / 2) if couche else Vector2(marge.get_center().x - (n * 66 - 6) / 2.0, marge.end.y - 78)
+	for i in n: outils[i].size = Vector2(60, h if couche else 68.0); outils[i].position = Vector2(0, i * (h + 4)) if couche else Vector2(i * 66, 0)
 	var haut := v.y > 500   # debout : au-dessus du gros bouton ; couché : à gauche, car la carte et l'heure occupent le haut
 	b_esquive.position = Vector2(d - 140, marge.end.y - 232) if haut else Vector2(d - 232, marge.end.y - 156); b_pouvoir.position = Vector2(d - 64, marge.end.y - 260) if haut else Vector2(d - 298, marge.end.y - 156)
 	b_tourne.position = Vector2(minf(marge.get_center().x - 26, d - (230 if v.y > 500 else 358)), marge.end.y - 142)
