@@ -312,15 +312,25 @@ func plan(i: int) -> Dictionary:
 	# coffrets : au fond des culs-de-sac, ou dans une salle du milieu s'il n'y en a pas
 	feuilles.erase(loin); var culs := feuilles.keys(); if culs.is_empty(): culs = prof.keys().filter(func(k): return k != 7 and k != loin and prof[k] == prof[loin] - 2)
 	var coffrets := culs.slice(0, 2).map(func(k): return centres[k] + Vector2i(2, -2)); for c in coffrets: obj[c] = "coffret"
-	var cache := _salle_secrete(centres, prof, sol_, obj)
+	var sans := [sol_.duplicate(), obj.duplicate()]; var cache := _salle_secrete(centres, prof, sol_, obj); _parois(sol_, obj); var voile := {}
+	if cache:   # tant que le mur fissuré tient, tout ce que la salle secrète ajoute reste du vide, et ses propres murs aussi
+		_parois(sans[0], sans[1]); obj[cache[0]] = "fissure"
+		for y in DCOTE: for x in DCOTE: var c := Vector2i(x, y); if c != cache[0] and (sol_[y * DCOTE + x] != sans[0][y * DCOTE + x] or obj.get(c, "") != sans[1].get(c, "")): voile[c] = true
+	obj[centres[7]] = "sortie"; obj[centres[loin]] = "coffre"; var o := origine(i)
+	_plans[i] = {"s": sol_, "o": obj, "depart": centre(o + centres[7]) + Vector2(0, 1.4), "sortie": o + centres[7], "coffre": o + centres[loin], "coffrets": coffrets.map(func(c): return o + c), "voile": voile, "fissure": o + cache[0] if cache else Vector2i.ZERO, "secret": o + cache[1] if cache else Vector2i.ZERO}
+	return _plans[i]
+func _parois(sol_: PackedByteArray, obj: Dictionary) -> void:
 	for y in range(1, DCOTE - 1):
 		for x in range(1, DCOTE - 1):
 			if sol_[y * DCOTE + x]: continue
 			for v in range(-1, 2): for u in range(-1, 2): if sol_[(y + v) * DCOTE + x + u] == 5: obj[Vector2i(x, y)] = "paroi"
-	if cache: obj[cache[0]] = "fissure"
-	obj[centres[7]] = "sortie"; obj[centres[loin]] = "coffre"; var o := origine(i)
-	_plans[i] = {"s": sol_, "o": obj, "depart": centre(o + centres[7]) + Vector2(0, 1.4), "sortie": o + centres[7], "coffre": o + centres[loin], "coffrets": coffrets.map(func(c): return o + c), "fissure": o + cache[0] if cache else Vector2i.ZERO, "secret": o + cache[1] if cache else Vector2i.ZERO}
-	return _plans[i]
+## Vrai pour une case qui n'apparaît qu'une fois le mur fissuré cassé
+func voilee(c: Vector2i) -> bool: return sous_terre(centre(c)) and plan(num_donjon(centre(c))).voile.has(c - origine(num_donjon(centre(c))))
+func _devoiler(f: Vector2i) -> void:
+	var i := num_donjon(centre(f)); var p := plan(i); if p.fissure != f: return
+	for l in p.voile:
+		var c: Vector2i = origine(i) + l; if modifs.has(c): continue
+		var b := _bloc(bloc_de(c)); var n := (c.y & 15) * B + (c.x & 15); b.s[n] = 5 if p.s[l.y * DCOTE + l.x] else 6; b.o[n] = p.o.get(l, ""); change.emit(c)
 ## Une des deux cases vides de la grille devient une petite salle, reliée par un couloir d'une case que ferme un mur fissuré. Renvoie [fissure, coffret], ou rien si elle toucherait une autre salle
 func _salle_secrete(centres: Array, prof: Dictionary, sol_: PackedByteArray, obj: Dictionary) -> Array:
 	for k in 9:
@@ -341,8 +351,11 @@ func _salle_secrete(centres: Array, prof: Dictionary, sol_: PackedByteArray, obj
 func _bloc_donjon(k: Vector2i, b: Bloc) -> void:
 	b.s.fill(6); var i := (k.x * B - DX) / DPAS; if i >= NB_DONJONS: return
 	var l := k * B - origine(i); if l.x < 0 or l.y < 0 or l.x >= DCOTE or l.y >= DCOTE: return
-	var p := plan(i)
-	for y in B: for x in B: var c := l + Vector2i(x, y); var n := y * B + x; b.s[n] = 5 if p.s[c.y * DCOTE + c.x] else 6; b.o[n] = p.o.get(c, "")
+	var p := plan(i); var clos: bool = not modifs.has(p.fissure)
+	for y in B:
+		for x in B:
+			var c := l + Vector2i(x, y); var n := y * B + x; if clos and p.voile.has(c): continue   # du vide, comme autour
+			b.s[n] = 5 if p.s[c.y * DCOTE + c.x] else 6; b.o[n] = p.o.get(c, "")
 
 func sol(c: Vector2i) -> int: return _bloc(Vector2i(c.x >> 4, c.y >> 4)).s[(c.y & 15) * B + (c.x & 15)]
 func brut(c: Vector2i) -> String: return _bloc(Vector2i(c.x >> 4, c.y >> 4)).o[(c.y & 15) * B + (c.x & 15)]
@@ -361,10 +374,11 @@ func isba_levee() -> bool: return modifs.has(isba) and modifs[isba][1] == "isba_
 func stade(c: Vector2i) -> int: return clampi(int((t - date(c)) / Donnees.POUSSE), 0, 3)
 
 func poser(c: Vector2i, s: int, o: String, d := 0.0) -> void:
-	modifs[c] = [s, o, d]; var b := _bloc(bloc_de(c)); var i := (c.y & 15) * B + (c.x & 15)
+	var perce := brut(c) == "fissure" and o == ""; modifs[c] = [s, o, d]; var b := _bloc(bloc_de(c)); var i := (c.y & 15) * B + (c.x & 15)
 	b.s[i] = s; b.o[i] = o; b.d[i] = d
 	_noter(c, s, o, d)
 	change.emit(c)
+	if perce: _devoiler(c)
 func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	if o == "feu": feux[c] = true
 	else: feux.erase(c)

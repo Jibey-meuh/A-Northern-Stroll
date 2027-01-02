@@ -958,7 +958,7 @@ var _lueur := 0
 func _flairer() -> void:
 	_lueur += 1; if _lueur % 4 or moi.ko: return
 	if Monde.sous_terre(moi.p):
-		var f: Vector2i = w.plan(Monde.num_donjon(moi.p)).fissure; if f == Vector2i.ZERO or w.objet(f) != "fissure" or Monde.centre(f).distance_to(moi.p) > 5.5: return
+		var f: Vector2i = w.plan(Monde.num_donjon(moi.p)).fissure; if f == Vector2i.ZERO or w.objet(f) != "fissure" or Monde.centre(f).distance_to(moi.p) > 4: return
 		rendu.poussiere("poussiere", Monde.centre(f), .5); son.jouer("vent", .6, 6); _remarquer("fissure", "Un courant d’air passe par ce mur fissuré. Casse-le avec ta pioche ou ton gourdin !"); return
 	for c in w.cachettes:
 		if Monde.centre(c).distance_to(moi.p) > 9 or w.objet(c) != "coffre_mousse": continue

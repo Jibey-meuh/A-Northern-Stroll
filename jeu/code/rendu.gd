@@ -97,7 +97,7 @@ func _oublier_prets() -> void:
 	for n in _prets.values(): n.free()
 	_prets.clear()
 func _case_change(c: Vector2i) -> void:
-	var s := Monde.au_sol_c(c); _sales[Monde.bloc_de(s)] = true
+	var s := Monde.au_sol_c(c); _sales[Monde.bloc_de(s)] = true; if w.voilee(s): _reliefs[Monde.bloc_de(s)] = true   # la salle secrète apparaît, son sol aussi
 	if c.x >= Monde.SOCLE.x or Monde.est_arete(c):   # un mur touche aussi les cases voisines ; un sol aplani change le relief autour
 		for y in range(-1, 2): for x in range(-1, 2): var k := Monde.bloc_de(s + Vector2i(x, y)); _sales[k] = true; if c.x >= Monde.SOCLE.x: _hauteurs.erase(k); _reliefs[k] = true
 	elif c != s: for x in [-3, 3]: for y in [-3, 3]: _sales[Monde.bloc_de(s + Vector2i(x, y))] = true   # un toit change la pente de ses voisins
