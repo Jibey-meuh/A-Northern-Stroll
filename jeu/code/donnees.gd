@@ -198,6 +198,7 @@ const FORMES_TOIT := ["Quatre pans", "Deux pans", "Deux pans, tourné", "Toit pl
 ## cat = rangé dans le menu Bâtir (la barre ne montre que les derniers choisis), teintes = choix de matière, d = aide
 const TOOLS := [
 	{"id": "epee", "n": "Épée", "d": "La meilleure contre les monstres"},
+	{"id": "gourdin", "n": "Gourdin", "d": "Arbres, rochers, monstres : il fait tout, mais lentement"},
 	{"id": "hache", "n": "Hache", "d": "Coupe les arbres, et se défend bien"},
 	{"id": "pioche", "n": "Pioche", "d": "Casse les rochers et les cristaux"},
 	{"id": "houe", "n": "Houe", "d": "Laboure, puis sème, puis récolte"},
@@ -248,9 +249,10 @@ static func modele(o: String, teinte: int) -> String:
 	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
 const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
 
-## Outils et armes tenus en main. Une valeur par niveau : le premier est offert (sauf le bâton), les suivants sont dans RECETTES (même f, niv 1 à 3).
+## Outils et armes tenus en main. Une valeur par niveau. Le gourdin et la houe de bois sont offerts ; le reste est dans RECETTES (même f, niv 0 à 3).
 ## n et d = nom et effet du premier niveau, img = modèles, dmg = dégâts aux monstres, coupe = décors qu'il abat, force = coups donnés au décor, plus = butin en plus, large = cases travaillées, portee = distance des sorts
 const MAINS := {
+	"gourdin": {"n": "Gourdin de bois", "d": "Deux fois plus lent que les vrais outils", "img": ["gourdin"], "dmg": [1], "force": [1], "plus": [0]},
 	"epee": {"n": "Épée de bois", "d": "1 dégât par coup", "img": ["epee0", "epee1", "epee2", "epee3"], "dmg": [1, 2, 3, 4]},
 	"hache": {"n": "Hachette de bois", "d": "Coupe un arbre en 3 ou 4 coups", "img": ["hache0", "hache", "hache2", "hache3"], "dmg": [1, 2, 3, 4], "coupe": ["arbre", "sapin", "aulne", "saule", "epicea", "bouleau"], "force": [1, 2, 3, 4], "plus": [0, 1, 2, 3]},
 	"pioche": {"n": "Pioche de bois", "d": "Casse un rocher en 4 coups", "img": ["pioche0", "pioche", "pioche2", "pioche3"], "dmg": [1, 1, 2, 3], "coupe": ["rocher", "cristal", "troll_pierre"], "force": [1, 2, 3, 4], "plus": [0, 1, 2, 3]},
@@ -258,8 +260,11 @@ const MAINS := {
 	"baton": {"n": "", "d": "", "img": ["", "baton", "baton2", "baton3"], "dmg": [0, 3, 4, 5], "portee": [0.0, 7.0, 8.0, 9.0]},
 }
 ## Ce qu'on peut mettre dans la barre du bas, et la barre du début
-const CASES := ["hache", "epee", "pioche", "houe", "baton", "graine", "batir", "marteau"]
-const BARRE := ["hache", "epee", "pioche", "houe", "batir"]
+const CASES := ["gourdin", "hache", "epee", "pioche", "houe", "baton", "graine", "batir", "marteau"]
+const BARRE := ["gourdin", "houe", "graine", "marteau", "batir"]
+const BARRE_OUTILLEE := ["hache", "epee", "pioche", "houe", "batir"]   ## la même, pour qui a déjà ces outils
+const A_MAIN := ["hache", "pioche", "epee"]   ## outils à fabriquer d'abord à la main, en bois (niv 0), depuis le sac
+const CEDENT := ["marteau", "graine", "gourdin"]   ## cases qu'un premier outil fabriqué peut prendre tout seul, dans cet ordre
 static func recette(f: String, niv: int) -> Dictionary:
 	for r in RECETTES: if r.get("f", "") == f and r.niv == niv: return r
 	return {}
@@ -267,6 +272,7 @@ static func recette(f: String, niv: int) -> Dictionary:
 static func outil_pour(decor: String) -> String:
 	for f in MAINS: if decor in MAINS[f].get("coupe", []): return f
 	return ""
+const LENTEUR_GOURDIN := .75   ## secondes entre deux coups de gourdin, sur un monstre, un arbre ou un rocher
 const LENTEUR := .54   ## secondes entre deux coups donnés aux monstres avec autre chose que l'épée (.36)
 const SORT := {"recharge": 1.1, "cout": 15.0, "v": 14.0}   ## bâton : secondes entre deux sorts, endurance, vitesse du trait
 
@@ -278,9 +284,12 @@ const ETABLIS := {
 	"metier": {"n": "Métier à tisser", "d": "Vêtements et teintures"},
 	"cuisine": {"n": "Cuisine", "d": "De bons plats, aux effets qui durent 5 minutes"},
 }
-## Recettes. chez = établi, img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
+## Recettes. chez = établi (ou « main » : dans le sac, sans établi), img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
 ## Effet de l'équipement : pare = part des dégâts évités, vite = vitesse en plus. Pour les outils et les armes, les chiffres sont dans MAINS
 const RECETTES := [
+	{"chez": "main", "f": "hache", "niv": 0, "n": "Hachette de bois", "d": "Coupe un arbre en 3 ou 4 coups", "img": "hache0", "cost": {"bois": 4}},
+	{"chez": "main", "f": "pioche", "niv": 0, "n": "Pioche de bois", "d": "Casse un rocher en 4 coups", "img": "pioche0", "cost": {"bois": 4}},
+	{"chez": "main", "f": "epee", "niv": 0, "n": "Épée de bois", "d": "1 dégât par coup", "img": "epee0", "cost": {"bois": 5}},
 	{"chez": "forge", "f": "epee", "niv": 1, "n": "Épée de pierre", "d": "2 dégâts par coup", "img": "epee1", "cost": {"bois": 5, "pierre": 8}},
 	{"chez": "forge", "f": "epee", "niv": 2, "n": "Épée féérique", "d": "3 dégâts par coup", "img": "epee2", "cost": {"pierre": 10, "poudre": 6}},
 	{"chez": "forge", "f": "epee", "niv": 3, "n": "Lame de givre", "d": "4 dégâts par coup", "img": "epee3", "cost": {"givre": 8, "pierre": 10, "poudre": 6}},
@@ -356,7 +365,7 @@ const PRIX_TEINTURE := {"petale": 2}
 ## Couleur d'un vêtement : teinture, sinon couleur d'origine, sinon celle du joueur
 static func couleur_habit(v: Dictionary, teinte: int, joueur: String) -> String: return TEINTURES[teinte - 1] if teinte > 0 and teinte <= TEINTURES.size() else v.c if v.c else joueur
 ## Modèle tenu en main, dans l'ordre envoyé aux copains (ajouter à la fin)
-const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton", "epee3", "hache0", "hache2", "hache3", "pioche0", "pioche2", "pioche3", "houe0", "houe1", "houe2", "houe3", "baton2", "baton3", "marteau"]
+const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton", "epee3", "hache0", "hache2", "hache3", "pioche0", "pioche2", "pioche3", "houe0", "houe1", "houe2", "houe3", "baton2", "baton3", "marteau", "gourdin"]
 
 ## bond = portée d'une attaque en sautant, onde = rayon du cercle où le boss frappe, appelle = renforts quand il faiblit, fin = phrase de victoire
 ## saute = le boss bondit 4 cases devant lui, suite = qui prend sa place une fois battu, cache = attend dans la boue, invisible de loin
@@ -436,7 +445,7 @@ const MALLES := [[["graine", 2, 5], ["navet", 1, 2], ["bois", 3, 6], ["petale", 
 
 ## Objectifs guidés : la condition de chacun est dans Jeu.objectif_atteint()
 const QUETES := [
-	"Coupe des arbres avec ta hache : 8 bois",
+	"Tape des arbres avec ton gourdin : 8 bois",
 	"Laboure la terre avec la houe",
 	"Sème 3 graines de navet",
 	"Construis 4 murs pour ta maison",
