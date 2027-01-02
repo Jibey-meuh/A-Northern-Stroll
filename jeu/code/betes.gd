@@ -7,9 +7,9 @@ class_name Betes
 
 const CIBLE := 4.0   ## distance des bonds et des fioles
 class Bete:
-	var id := 0; var k := ""; var p := Vector2.ZERO; var hp := 1; var maxi := 1
+	var id := 0; var k := ""; var mod := ""; var p := Vector2.ZERO; var hp := 1; var maxi := 1
 	var s := 0; var c := 1.0; var d := Vector2.ZERO; var rec := Vector2.ZERO
-	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0; var n := 0   ## n = bonds ou fioles encore à suivre (hôte) ; vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau
+	var a := 0.0; var flash := 0.0; var but := Vector2.ZERO; var vs := 0; var n := 0   ## n = bonds ou fioles encore à suivre (hôte) ; vs = dernier état vu ; orientation, éclair de dégât, position reçue du réseau ; mod = autre modèle que celui du monstre
 	func def() -> Dictionary: return Donnees.MOBS[k]
 	func brume() -> bool: return s == 5 and k == "roi"   ## caché dans la brume, rien ne le touche
 	## Vrai si cette bête blesse en ce moment quelqu'un qui est à ce point

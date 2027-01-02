@@ -71,13 +71,13 @@ func solo() -> void:
 	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
-	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
+	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), textes_passants(), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
 	for f in ["jeu", "interface", "reseau", "carte"]:
 		for l in FileAccess.get_file_as_string("res://code/%s.gd" % f).split("\n"):
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 ## Événements du code du monde, semis, butin, visiteur, tableau d'annonces
 func evenements() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -106,6 +106,65 @@ func evenements() -> void:
 	Evenements.force = "colporteur"; w().t = 1230; J._veille = 0; await att(.2); ok("colporteur près du tableau", not J.visiteur.is_empty() and J.visiteur.p.distance_to(Monde.centre(c)) < 5); J.moi.p = J.visiteur.p + Vector2(0, .8); J.moi.a = PI; J._recharge = 0; J.agir(); ok("il propose 3 échanges", J.ui.panneau.find_children("t_*", "Button", true, false).filter(func(x): return not x.is_queued_for_deletion()).size() == 3)
 	var o: Dictionary = Evenements.trocs(w())[0]; J.P.inv = o.cost.duplicate(); J.troquer(o); ok("échange fait", J.P.inv[o.donne[0]] == o.donne[1] and not J.peut(o.cost)); J.troquer(o); ok("pas de crédit", J.P.inv[o.donne[0]] == o.donne[1]); J.ui.panneau.visible = false; Evenements.force = ""; J._veille = 0; await att(.2); ok("il repart", J.visiteur.is_empty())
 	Evenements.force = null; w().animaux.clear(); w().modifs = avant; w().tableaux.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.n = n0; w().t = t0; J._spawn = 0; J.moi.p = w().depart; J.ui.rafraichir()
+func textes_passants() -> Array:
+	var T := Donnees.PLATS.values().filter(func(x): return x.has("d")).map(func(x): return x.d)
+	for D in Donnees.PASSANTS.values(): T += [D.n, D.d, D.demande] + D.dit.map(func(x): return x[1]) + D.get("dispute", []); for c in ["bouton", "merci"]: if D.has(c): T.append(D[c])
+	return T
+func bouton(n: String) -> Button:
+	for b in J.ui.panneau.find_children(n, "Button", true, false): if not b.is_queued_for_deletion() and not J.ui.panneau.get_children().any(func(c): return c.is_queued_for_deletion() and c.is_ancestor_of(b)): return b
+	return null
+## Fait venir un passant et va le voir
+func venir(k: String) -> void:
+	Evenements.force_passant = k; J.passant = {}; J._veille = 0; J.moi.p = w().depart; await att(.1)
+	if J.passant.has("p"): J.moi.p = J.passant.p + Vector2(.4, 1.9 if Donnees.PASSANTS[k].has("centre") else .9); J._veille = 0; await att(.1)
+## Écoute tout le dialogue, au bouton
+func ecouter() -> int:
+	J.ui.panneau.visible = false; J._recharge = 0; J._parler("passant"); var n := 1; while bouton("suite") and n < 9: bouton("suite").pressed.emit(); n += 1; await process_frame
+	return n
+## Les passants et leurs dialogues : tirage, place, quêtes, récompenses
+func passants() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; outil("epee"); var t0: float = w().t; var inv: Dictionary = J.P.inv.duplicate(); var n0: Dictionary = J.P.n.duplicate(true); var avant: Dictionary = w().modifs.duplicate(true)
+	var bon := true; var nb := 0; for g in 20: for s in 2:
+		var V: Array = range(s, 120, 2).map(func(n): return Evenements.passant_prevu(g, n)).filter(func(k): return k != ""); nb += V.size(); var l := 4 if s else 5
+		for i in V.size() / l:
+			var U := {}; for k in V.slice(i * l, i * l + l): U[k] = Donnees.PASSANTS[k].has("nuit")
+			if U.size() != l or U.keys().any(func(k): return Donnees.PASSANTS[k].has("nuit") != (s == 1)): bon = false
+	ok("chacun son tour, jour et nuit (%d passants en 2400 tranches)" % nb, bon and nb > 1000 and nb < 1400)
+	var rate := []; for g in 6:
+		var m := Monde.new(1000 + g * 77); for k in Donnees.PASSANTS: var D: Dictionary = Donnees.PASSANTS[k]; var r: float = 1.7 if D.has("ronde") else 1.2 if D.get("betes", []).size() > 1 else 0.0; var q = Evenements.coin(m, D.get("lieu", ""), r); if q == null or not m.libre(q[0], .3): rate.append([g, k])
+	ok("de la place dans 6 mondes %s" % [rate], rate.is_empty()); Evenements.force = ""
+	for k in Donnees.PASSANTS:
+		var D: Dictionary = Donnees.PASSANTS[k]; w().t = 1100.0 if D.has("nuit") else 920.0; J.P.n.erase("passants"); J.P.inv = {}; await venir(k); ok(k + " est là", J.passant.has("p")); if not J.passant.has("p"): continue
+		J.moi.a = atan2(J.passant.ou[0].x - J.moi.p.x, J.passant.ou[0].y - J.moi.p.y); ok("  on lui parle en entier", await ecouter() == D.dit.size() and J.carnet_passant(k).lu and bouton("aider") != null)
+		var b := bouton("aider"); if D.has("apporte") or D.has("cost") or D.has("lampes"): ok("  rien sans payer", b.disabled); J.aider_passant(k); ok("  refusé", J.P.inv.is_empty() and J.carnet_passant(k).e == 0)
+		J.P.inv = (D.get("apporte", D.get("cost", {})) as Dictionary).duplicate(); if D.has("lampes"): var L := []; for i in 300: var c := Monde.case_de(Monde.centre(w().entrees[0]) + Vector2.from_angle(i * 2.4) * (2 + i * .02)); if L.size() < 3 and not c in L and w().sol(c) in [0, 3] and w().brut(c) in ["", "herbe", "fleur"]: L.append(c); w().poser(c, w().sol(c), "lanterne")
+		J.ui.ouvrir_passant(); bouton("aider").pressed.emit(); await process_frame
+		if D.has("bat"):
+			ok("  prophétie acceptée", J.carnet_passant(k).e == 1); J._butin("lievre", J.moi.p) if Donnees.MOBS.has("lievre") else null; J.sauver(); J._lire(); J.rendu.charger(w()); Evenements.force_passant = ""; w().t += 600; J._veille = 0; await att(.1); for i in 3: J._butin("korrigan", J.moi.p)
+		elif D.has("dispute"):
+			J.aider_passant(k); ok("  il faut attendre", J.carnet_passant(k).n == 1); for i in 2: w().t += 12.1; J.aider_passant(k)
+			ok("  dispute lancée", J.carnet_passant(k).n == 3); var ou: Array = J.carnet_passant(k).ou; J.ui.ouvrir_passant(); ok("  plus rien à demander", bouton("aider") == null); J.ui.panneau.visible = false; J._matin(); Evenements.force_passant = ""; J._veille = 0; await att(.1); ok("  changés en pierre", ou.all(func(q): return w().objet(Monde.case_de(q)) == "troll_pierre"))
+		if D.has("vend"): ok("  tourte achetée", J.P.inv.get("tourte", 0) == 1 and J.P.inv.navet == 0); continue
+		ok("  récompense", D.gain.keys().all(func(g): return J.P.inv.get(g, 0) >= D.gain[g]) and J.P.n.passants[k].e == 2); var I: Dictionary = J.P.inv.duplicate(); J.aider_passant(k); ok("  une seule fois", J.P.inv == I)
+		if k == "troll_pont":
+			var P: Array = w().modifs.keys().filter(func(c): return w().objet(c) == "pont"); ok("  pont posé, on passe dessus", P.size() == 1 and w().libre(Monde.centre(P[0]), .25)); J.P.inv.pierre = 1; J.ui.ouvrir_passant(); bouton("peage").pressed.emit(); ok("  péage", J.P.inv.pierre == 0); w().t += 1000; ok("  le pont s'en va", w().objet(P[0]) == ""); w().t -= 1000
+		if k == "draugar": J._veille = 0; await att(.1); ok("  tambour", J.passant.decor.size() == 1)
+		if k == "pecheur": var q: Vector2 = J.passant.p + Vector2.from_angle(PI / 2 - J.passant.decor[0][2]) * 1.3; ok("  face à l'eau", w().sol(Monde.case_de(q)) == 1)
+	# tourtes : tous les effets, jamais assommé
+	J.P.plat = ""; J.moi.pv = 1; J._deguster("tourte_sabot"); ok("mauvaise tourte : jamais assommé", J.moi.pv == 1 and J.bonus("souffle") == -30); J.moi.pv = 10; J._deguster("tourte_lourde"); ok("lourde : plus lent", J.bonus("vite") < 0)
+	J.P.inv = {"tourte": 1}; J.utiliser_objet("tourte"); ok("mangée même en pleine forme", J.P.inv.tourte == 0 and J.P.plat.begins_with("tourte_")); J.P.plat = ""; await process_frame
+	var cle := 0; Evenements.force_passant = null; Evenements.force = null; for m in 400: if Evenements.passant_prevu(w().graine, m) != "": cle = m; break
+	w().t = cle / 2 * 300.0 + (200 if cle % 2 else 0) + 5; var j := Monde.new(w().graine); j.t = w().t; ok("même code, même passant", Evenements.passant(w()) == Evenements.passant(j) and Evenements.passant(j) != "")
+	J.passant = {}; J.ui.panneau.visible = false; w().modifs = avant; w().lampes.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.n = n0; w().t = t0; J._spawn = 0; J.moi.pv = 10; J.moi.p = w().depart; J.ui.rafraichir()
+func photos_passants() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; J._ev = "x"; Evenements.force = ""; J.P.inv = {"navet": 3, "champignon": 2, "bois": 20, "pierre": 9}; Ciel.forcee = 0; J.ui.f_dire.visible = false
+	for k in Donnees.PASSANTS:
+		J._pa = ""; w().t = 1100.0 + 4 if Donnees.PASSANTS[k].has("nuit") else 1060.0; await venir(k); J.ui.f_dire.visible = false; J.ui._msg = 0; J.betes.clear(); w().animaux.clear(); J.moi.p = J.passant.p + Vector2(1.6, 2.4)
+		if k == "draugar": J.carnet_passant(k).e = 2
+		if k == "troll_pont": J._ponter()
+		J._veille = 0; J._pa = J.passant.cle; await photo("y_" + k)
+	await venir("pecheur"); await ecouter(); await photo("y_menu1"); await venir("trolls"); J.ui.ouvrir_passant(3); await photo("y_menu2"); J.changer_langue(); J.carnet_passant("trolls").lu = true; J.ui.ouvrir_passant(); await photo("y_menu3")
 func photos_evenements() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; J.changer_langue(); J._ev = "x"; w().t = 250; Evenements.force = "etoiles"; J._veille = 999
 	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
@@ -572,7 +631,7 @@ func cuisine() -> void:
 	var c := o + Vector2i(2, 2); pres(c); outil("cuisine"); J.construire(c); ok("cuisine posée", w().objet(c) == "cuisine"); outil("epee"); J._recharge = 0; J.agir(); ok("cuisine ouverte", J.ui.panneau.visible and J.ui.panneau.get_meta("etabli") == "cuisine")
 	J.P.inv.merge({"navet": 9, "lait": 5, "oeuf": 5, "champignon": 5, "gibier": 2, "graine": 5, "oreille": 2, "queue": 1, "aile": 1, "flamme": 1, "myrtille": 4, "canneberge": 4, "plaquebiere": 4}, true); J.ui.ouvrir_etabli("cuisine"); await process_frame
 	for p in Donnees.PLATS:
-		if p == "philtre": continue   # il se prépare à la table de magie
+		if p == "philtre" or p.begins_with("tourte_"): continue   # il se prépare à la table de magie
 		var b: Button = null; for x in J.ui.panneau.find_children("r_i_" + p, "Button", true, false): if not x.is_queued_for_deletion(): b = x
 		if b: b.pressed.emit()
 		await process_frame; ok("cuisiné : " + p, J.P.inv.get(p, 0) == 1)
@@ -590,7 +649,7 @@ func photos_cuisine() -> void:
 	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
 	for i in 6: w().poser(V(-4 + i * 2, -3), 0, "passage", i)
 	w().poser(V(-1, 0), 0, "cuisine"); J.P.plat = "ragout"; J.P.plat_t = 200; J.moi.p = Monde.centre(V(0, 1)); var m := Animaux.nouvel("vache", J.moi.p + Vector2(1.3, .3)); m.prive = 3; m.suit = 1; m.nom = "Bruna"; m.repas = w().t; w().animaux.append(m); J.ui.rafraichir(); await photo("k_jour"); w().t = 245; await photo("k_nuit")
-	J.changer_langue(); J.ui.ouvrir_etabli("cuisine"); await photo("k_menu"); for p in Donnees.PLATS: J.P.inv[p] = 1
+	J.changer_langue(); J.ui.ouvrir_etabli("cuisine"); await photo("k_menu"); for p in Donnees.PLATS: if not p.begins_with("tourte_"): J.P.inv[p] = 1
 	J.ui.ouvrir_sac(true); await photo("k_sac")
 ## Images et coût d'affichage d'un troupeau
 func photos_animaux() -> void:

@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.14.0 (2027-01-02)
+
+- Nine passers-by, each with a short conversation: about every other day or night, someone stops near the village. By day, a hooded angler, a fortune teller short of a hero, a pie seller, a korrigan at his help desk and a dungeon inspector. By night, sheep with something to decide, three long-haired draugar, a troll without a bridge, and three trolls making dinner. / Neuf passants, chacun avec son petit dialogue : environ un jour ou une nuit sur deux, quelqu'un s'arrête près du village. Le jour, un pêcheur en capuche, une voyante qui manque de héros, un marchand de tourtes, un korrigan à son guichet et un inspecteur des donjons. La nuit, des moutons qui ont une décision à prendre, trois draugar aux cheveux longs, un troll sans pont, et trois trolls qui préparent leur dîner.
+- They come in turn, so you meet them all. Touch them to talk. A message announces them, the notice board mentions them, and a "?" shows them on the map. Most have a small quest and a reward. / Ils passent chacun leur tour : tu les rencontreras donc tous. Touche-les pour leur parler. Un message les annonce, le tableau d'annonces les signale, et un « ? » les montre sur la carte. La plupart ont une petite quête et une récompense.
+- Swift game pie: nobody knows what it does, good or bad, before eating it. / Tourte au gibier rapide : personne ne sait ce qu'elle fait, en bien ou en mal, avant de l'avoir mangée.
+- Worlds already started do not change: nothing you built moves. / Les mondes déjà commencés ne changent pas : tes constructions ne bougent pas.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.13.0 (2027-01-01)
 
 - Events make each world livelier. They come from the world's code, so everyone playing together sees the same ones: star showers, a red moon (more monsters, twice the loot), mushroom days, high winds that bring down branches, herd days, and a pedlar who stops by to trade. / Des événements animent chaque monde. Ils viennent du code du monde, donc tous les joueurs voient les mêmes : pluie d'étoiles, lune rousse (plus de monstres, deux fois plus de butin), jour des cèpes, grand vent qui fait tomber des branches, passage de troupeaux, et un colporteur qui vient faire des échanges.

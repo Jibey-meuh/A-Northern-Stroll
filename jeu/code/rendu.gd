@@ -405,7 +405,7 @@ static func mailles_habit(eq: int, col: String) -> Array:
 func _bete(m: Betes.Bete, dt: float) -> void:
 	var M := m.def(); var boss := M.has("boss"); var P = _betes.get(m.id)
 	if not P:
-		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 1; mt.specular_mode = 2; mt.emission_enabled = true; mt.emission = Color("5fe0ff") if m.k == "follet" else Color.WHITE; _maille(m.k, b, Vector3.ZERO, "", mt)
+		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 1; mt.specular_mode = 2; mt.emission_enabled = true; mt.emission = Color("5fe0ff") if m.k == "follet" else Color.WHITE; _maille(m.mod if m.mod else m.k, b, Vector3.ZERO, "", mt)
 		P = {"g": g, "b": b, "m": mt, "ailes": [], "rond": null, "s": 0, "ts": t}
 		if M.has("onde"): P.rond = _maille_ronde(Color(1, .23, .32, .45) if m.k != "drekavac" else Color(.62, .5, 1, .5)); P.rond.scale = Vector3(M.onde, 1, M.onde); g.add_child(P.rond)
 		if M.has("souffle"): P.cone = _maille_cone(Color(1, .23, .32, .45)); P.cone.scale = Vector3(M.souffle, 1, M.souffle); P.cone.position.y = .15; g.add_child(P.cone)
@@ -447,9 +447,15 @@ func _lot_animaux(k: String) -> Array:
 		var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Modeles.maillage("a_" + k + ["", "_tete", "_patte"][i]); mm.instance_count = MAX_LOT * (4 if i == 2 else 1); mm.visible_instance_count = 0
 		mi.multimesh = mm; mi.material_override = _mat_sol; mi.cast_shadow = 1 if i == 0 else 0; add_child(mi); L.append(mm)
 	_lots[k] = L; return L
+var ronde := []; var decor := []; var _figures := {}   ## passants : animaux en plus, et modèles posés [modèle, position, orientation]
+func _figurer() -> void:
+	for d in decor:
+		if not _figures.has(d[0]): _figures[d[0]] = _maille(d[0], self, Vector3.ZERO, "", _mat_sol)
+		var n: Node3D = _figures[d[0]]; n.position = pos3(d[1]); n.rotation.y = d[2]; n.scale.y = 1 + sin(t * 1.6) * .012
+	for k in _figures.keys(): if not decor.any(func(d): return d[0] == k): _figures[k].queue_free(); _figures.erase(k)
 func _troupeau(p: Vector2, pas: float) -> void:
 	var dt := pas
-	var nb := {}; var vus := {}; _tour += 1; var L0 := w.animaux.filter(func(m): return Monde.au_sol(m.p).distance_to(p) < 27 and not _invisible(m.p)); var rang := L0.map(func(m): return m.id); var tout: bool = rang != _rang; _rang = rang
+	var nb := {}; var vus := {}; _tour += 1; var L0 := (w.animaux + ronde if ronde else w.animaux).filter(func(m): return Monde.au_sol(m.p).distance_to(p) < 27 and not _invisible(m.p)); var rang := L0.map(func(m): return m.id); var tout: bool = rang != _rang; _rang = rang
 	for m: Animaux.Animal in L0:
 		if nb.get(m.k, 0) >= MAX_LOT: continue
 		var i: int = nb.get(m.k, 0); nb[m.k] = i + 1; vus[m.id] = true; var n: int = 1 if m.suit or m.saut > 0 else 2 if m.s == 1 else 4; if not tout and (_tour + i) % n: continue   # tranquille, il est redessiné une image sur deux, au repos une sur quatre
@@ -546,7 +552,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	_joueur(moi, dt); for j in autres: if Monde.au_sol(j.p).distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
-	_troupeau(p, dt); _feux(p, c, ici); _bestioles(p, c, dt)
+	_troupeau(p, dt); _figurer(); _feux(p, c, ici); _bestioles(p, c, dt)
 	return c
 func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	var loin := func(f: Vector2i) -> float: return Monde.centre(Monde.au_sol_c(f)).distance_to(p)

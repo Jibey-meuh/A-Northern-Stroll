@@ -15,6 +15,19 @@ static func actuel(w: Monde) -> String:
 	if force != null: return force
 	var v := Vector2i(w.graine, tranche(w.t)); if v != _vu: _vu = v; _k = prevu(v.x, v.y)
 	return _k
+static var force_passant = null   ## pour les essais : clé d'un passant, ou "" pour aucun
+static var _vu2 := Vector2i(-1, -1); static var _k2 := ""
+static func _passe(graine: int, n: int) -> bool: return n > 3 and (n < 6 or Monde.h(n, 93, graine) < .5)
+## Passant d'une tranche, ou "". Chacun son tour, dans un ordre différent à chaque fois : on les voit donc tous
+static func passant_prevu(graine: int, n: int) -> String:
+	if not _passe(graine, n): return ""
+	var L := Donnees.PASSANTS.keys().filter(func(k): return Donnees.PASSANTS[k].has("nuit") == (n % 2 == 1)); var rang := 0; for i in range(n % 2, n, 2): if _passe(graine, i): rang += 1
+	var tour := rang / L.size(); var I := range(L.size()); I.sort_custom(func(a, b): return Monde.h(tour * 2 + n % 2, 600 + a, graine) < Monde.h(tour * 2 + n % 2, 600 + b, graine)); return L[I[rang % L.size()]]
+static func passant(w: Monde) -> String:
+	if force_passant != null: return force_passant
+	if force != null: return ""
+	var v := Vector2i(w.graine, tranche(w.t)); if v != _vu2: _vu2 = v; _k2 = passant_prevu(v.x, v.y)
+	return _k2
 static func fiche(w: Monde) -> Dictionary: return Donnees.EVENEMENTS.get(actuel(w), {})
 ## Le prochain événement : [clé, dans combien de jours, la nuit ?], ou [] si rien n'est prévu bientôt
 static func prochain(w: Monde) -> Array:
@@ -31,6 +44,24 @@ static func trocs(w: Monde) -> Array: return tirer(w, Donnees.TROCS, 3, int(w.t 
 static func halte(w: Monde):
 	var T := w.tableaux.keys(); T.sort(); var o: Vector2 = Monde.centre(T[0]) if T else w.depart
 	for i in range(3, 60): var q := o + Vector2.from_angle(i * 2.4) * (1.2 + i * .08); if w.sol(Monde.case_de(q)) in [0, 3] and w.libre(q, .3) and not w.couvert(q): return q
+	return null
+## Là où l'on attend un passant : l'entrée du premier donjon, l'étang du village, le tableau d'annonces ou le village
+static func origine(w: Monde, lieu: String) -> Vector2:
+	if lieu == "donjon": return Monde.centre(w.entrees[0]) + Vector2(0, 2)
+	var T := w.tableaux.keys(); T.sort(); return Monde.centre(T[0]) if T and lieu == "" else w.depart
+## Endroit exact, avec de la place autour (r), ou null. Le pêcheur se met face à l'eau : [endroit, orientation]
+static func coin(w: Monde, lieu: String, r: float):
+	var o := origine(w, lieu)
+	if lieu == "eau":
+		var best = null; var bd := 30.0; var c0 := Monde.case_de(o)
+		for y in range(-20, 21):
+			for x in range(-20, 21):
+				var c := c0 + Vector2i(x, y); var d := Vector2(x, y).length(); if d >= bd or d < 4 or w.sol(c) != 0 or not w.brut(c) in ["", "herbe", "fleur", "tonte"]: continue
+				for v in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]: if w.sol(c + v) == 1 and w.sol(c + v * 2) == 1: bd = d; best = [Monde.centre(c) + Vector2(v) * .1, atan2(v.x, v.y)]; break
+		if best: return best
+	for i in 90:
+		var q := o + Vector2.from_angle(i * 2.4 + 1) * ((1.6 if lieu == "donjon" else 4.4 + r) + i * .1); if not w.sol(Monde.case_de(q)) in [0, 3] or not w.libre(q, .3) or w.couvert(q): continue
+		if r == 0 or range(8).all(func(j): var z := q + Vector2.from_angle(j * PI / 4) * r; return w.sol(Monde.case_de(z)) in [0, 3] and w.libre(z, .3) and not w.couvert(z)): return [q, .8]
 	return null
 ## Une case d'herbe libre, à quelques pas de p, ou null
 static func place(w: Monde, p: Vector2):

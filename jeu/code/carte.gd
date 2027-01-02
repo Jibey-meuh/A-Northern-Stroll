@@ -110,5 +110,6 @@ func _draw() -> void:
 	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8); _point(f, T * w.depart, "", Interface.OR, 7)
 	for c in w.passages: _point(f, T * ou(Monde.centre(c)), "", Color(Donnees.TEINTES.passages[w.passages[c]].c[0]), 5)
 	if k >= DETAIL: for m in w.animaux: if m.ami(): _point(f, T * ou(m.p), "", Color.WHITE, 2)
+	if jeu.passant.has("o"): _point(f, T * (jeu.passant.p if jeu.passant.has("p") else jeu.passant.o), "?", Interface.OR, 8)
 	for j in jeu.autres.values() + [jeu.moi]: var p := T * ou(j.p); _point(f, p, "", Color(Modeles.COULEURS[clampi(j.c, 0, 5)]), 4); draw_arc(p, 7, 0, TAU, 20, Color.WHITE, 2, true)
 func _point(f: Font, p: Vector2, s: String, c: Color, r: float) -> void: draw_circle(p, r + 2, Interface.PRUNE); draw_circle(p, r, c); if s: draw_string(f, p + Vector2(-10, 4.5), s, HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Interface.PRUNE)
