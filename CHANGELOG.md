@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.35.1 (2027-01-02)
+**Where is my bed? / Où est mon lit ?**
+
+- The yellow dot on the mini-map and on the map now shows your bed, the one where you wake up. To change it, touch another bed. Without a bed, it shows where you started. / Le point jaune de la mini-carte et de la carte montre maintenant ton lit, celui où tu te réveilles. Pour en changer, touche un autre lit. Sans lit, il montre ton point de départ.
+
 ## 0.35.0 (2027-01-02)
 **Start in a village / Commencer dans un village**
 

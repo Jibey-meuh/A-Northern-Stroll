@@ -110,8 +110,9 @@ func _draw() -> void:
 	if w.marais_ouvert(): _point(f, T * Monde.centre(w.isba), "!", Color("ffa25c"), 8)
 	if monts: _point(f, T * Monde.centre(w.ygg), "!", Color("7fe0c0"), 8)
 	if monts: for c in w.quais: _point(f, T * Monde.centre(c), "", Color("d8735f"), 6)
-	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8); _point(f, T * w.depart, "", Interface.OR, 7)
+	_point(f, T * Monde.centre(w.autel), "!", Interface.ROSE, 8);
 	for v in w.villages: if monts or v.biome < 3: _point(f, T * Monde.centre(v.c), "", Color("f6efe6") if v.ville() else Color("dcae78"), 9 if v.ville() else 7)
+	_point(f, T * ou(jeu.chez_moi()), "", Interface.OR, 7)   # après les villages : on peut y avoir son lit
 	for c in w.passages: _point(f, T * ou(Monde.centre(c)), "", Color(Donnees.TEINTES.passages[w.passages[c]].c[0]), 5)
 	if k >= DETAIL: for m in w.animaux: if m.ami(): _point(f, T * ou(m.p), "", Color.WHITE, 2)
 	if jeu.passant.has("o"): _point(f, T * (jeu.passant.p if jeu.passant.has("p") else jeu.passant.o), "?", Interface.OR, 8)
