@@ -3,7 +3,7 @@ class_name Rendu extends Node3D
 
 const B := Monde.B
 const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "girolle", "luisant"]
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "girolle", "luisant", "fissure", "tessons"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -185,7 +185,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if d.has("regrow"): b.echeance = minf(b.echeance, w.date(c) + d.regrow[1])
 			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
-			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
+			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "coffret", "coffret_ouvert", "fissure", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if o == "porte" and _debout(c): r = PI / 2
 			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "mousse2": "tonte", "mousse3": "tonte", "mousse4": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)

@@ -54,6 +54,7 @@ var depart := Vector2.ZERO  ## centre du village
 var autel := Vector2i.ZERO
 var entrees: Array[Vector2i] = []   ## entrées des donjons, dans l'ordre de leurs numéros
 var routes: Array[PackedVector2Array] = []
+var cachettes: Array[Vector2i] = []   ## coffres moussus cachés dans les bois, CACHETTES par biome
 var clairs := []            ## lieux dégagés et plats : [centre, rayon dégagé, rayon toujours hors de l'eau]
 var _blocs := {}
 var _imposes := {}          ## chemins, menhirs, cercles de champignons : [sol, objet], sol -1 = « pas d'eau ici »
@@ -102,7 +103,28 @@ func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() pl
 	for e in entrees: _imposes[e] = [0, "entree"]
 	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
 	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
-	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, []))
+	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, [])); _cacher()
+## Coffres moussus : chacun au milieu d'une toute petite clairière, à l'écart d'un chemin. Ils dépendent des villages, donc de « hameaux »
+func _cacher() -> void:
+	for b in 4: for i in Donnees.CACHETTES:
+		var c := recoin(100000 + (b * 100 + i) * 2000, b); if c == Vector2i.ZERO: continue
+		cachettes.append(c); for y in range(-1, 2): for x in range(-1, 2): _imposes[c + Vector2i(x, y)] = [0, "" if x or y else "coffre_mousse"]
+## Un endroit discret du biome b, qu'on atteint à pied sec depuis un chemin, loin de tout lieu connu ; à moins de l cases de pres si l est donné. ZERO s'il n'y en a pas
+func recoin(n: int, b: int, pres := Vector2.ZERO, l := 0.0) -> Vector2i:
+	for essai in 480:
+		var m := n + essai * 4; var L := routes[_de(m, route_nord, routes.size() - 1) if b == 3 else _de(m, 0, route_nord - 1)]; var k := _de(m + 1, 1, L.size() - 2); var a := L[k]
+		if (l and a.distance_to(pres) > l) or biome(a) != b: continue
+		var u := (L[k + 1] - L[k - 1]).orthogonal().normalized() * (1 if _de(m + 3, 0, 1) else -1); var d := _de(m + 2, 9, 20); var p := centre(Vector2i((a + u * d).round())); var c := case_de(p)
+		if biome(p) != b or biome(p + Vector2(0, 4)) != b or biome(p - Vector2(0, 4)) != b or clairs.any(func(z): return z[0].distance_to(p) < z[2] + 6) or cachettes.any(func(z): return Vector2(z - c).length() < (50 if essai < 320 else 30)): continue
+		if range(-1, 2).any(func(y): return range(-1, 2).any(func(x): return _imposes.has(c + Vector2i(x, y)) or not _sec(c + Vector2i(x, y), b))): continue
+		if essai < 320 and b != 2 and bruit(c.x / 32.0, c.y / 32.0, graine + 14) < .5: continue   # de préférence là où les arbres sont serrés
+		if range(3, d).all(func(i): return _sec(Vector2i((a + u * i).round()), b)): return c
+	return Vector2i.ZERO
+## Ni eau, ni étang, ni glace, ni pics, sans fabriquer le bloc
+func _sec(c: Vector2i, b: int) -> bool:
+	if not terre(c): return false
+	if b == 2: return bruit(c.x / 8.0, c.y / 8.0, graine + 7) + (bruit(c.x / 16.0, c.y / 16.0, graine + 12) - .5) * .3 > .35
+	var g := bruit(c.x / 32.0, c.y / 32.0, graine + 13) if b == 3 else .5; return g > .31 and g < .67
 ## Les Monts gelés sont une autre île, au nord de la mer (y négatif) : rien ne change donc sur la grande île, sauf le chemin du drakkar
 func _tracer_monts() -> void:
 	var a := Vector2i(isba.x, isba.y - 12); while a.y > 5 and not _au_large(a): a.y -= 1
@@ -269,12 +291,12 @@ func plan(i: int) -> Dictionary:
 	if _plans.has(i): return _plans[i]
 	var s := graine + 1000 * (i + 1); var centres := []; var tailles := []; var sol_ := PackedByteArray(); sol_.resize(DCOTE * DCOTE); var obj := {}
 	for k in 9: centres.append(Vector2i(12 + k % 3 * 20 + int(h(k, 1, s) * 5) - 2, 12 + k / 3 * 20 + int(h(k, 2, s) * 5) - 2)); tailles.append(Vector2i(3 + int(h(k, 3, s) * 3), 3 + int(h(k, 4, s) * 3)))
-	var prof := {7: 0}; var pile := [7]; var loin := 7; var n := 0
+	var feuilles := {}; var prof := {7: 0}; var pile := [7]; var loin := 7; var n := 0
 	while pile and prof.size() < 7:
 		var k: int = pile[-1]; var suite := []; n += 1
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = Vector2i(k % 3, k / 3) + d; if q.x >= 0 and q.x < 3 and q.y >= 0 and q.y < 3 and not prof.has(q.y * 3 + q.x): suite.append(q.y * 3 + q.x)
 		if suite.is_empty(): pile.pop_back(); continue
-		var m: int = suite[int(h(n, 5, s) * suite.size())]; prof[m] = prof[k] + 1; pile.append(m); if prof[m] > prof[loin]: loin = m
+		var m: int = suite[int(h(n, 5, s) * suite.size())]; prof[m] = prof[k] + 1; feuilles[m] = true; feuilles.erase(k); pile.append(m); if prof[m] > prof[loin]: loin = m
 		var a: Vector2i = centres[k]; var b: Vector2i = centres[m]
 		for x in range(mini(a.x, b.x) - 1, maxi(a.x, b.x) + 2): for y in range(-1, 2): sol_[(a.y + y) * DCOTE + x] = 5
 		for y in range(mini(a.y, b.y) - 1, maxi(a.y, b.y) + 2): for x in range(-1, 2): sol_[y * DCOTE + b.x + x] = 5
@@ -286,13 +308,36 @@ func plan(i: int) -> Dictionary:
 				if maxi(absi(x), absi(y)) < 3: continue
 				if r > .9: obj[q] = champi
 				elif r < .04: obj[q] = "rocher"
+				elif r < .075: obj[q] = "jarre"
+	# coffrets : au fond des culs-de-sac, ou dans une salle du milieu s'il n'y en a pas
+	feuilles.erase(loin); var culs := feuilles.keys(); if culs.is_empty(): culs = prof.keys().filter(func(k): return k != 7 and k != loin and prof[k] == prof[loin] - 2)
+	var coffrets := culs.slice(0, 2).map(func(k): return centres[k] + Vector2i(2, -2)); for c in coffrets: obj[c] = "coffret"
+	var cache := _salle_secrete(centres, prof, sol_, obj)
 	for y in range(1, DCOTE - 1):
 		for x in range(1, DCOTE - 1):
 			if sol_[y * DCOTE + x]: continue
 			for v in range(-1, 2): for u in range(-1, 2): if sol_[(y + v) * DCOTE + x + u] == 5: obj[Vector2i(x, y)] = "paroi"
+	if cache: obj[cache[0]] = "fissure"
 	obj[centres[7]] = "sortie"; obj[centres[loin]] = "coffre"; var o := origine(i)
-	_plans[i] = {"s": sol_, "o": obj, "depart": centre(o + centres[7]) + Vector2(0, 1.4), "sortie": o + centres[7], "coffre": o + centres[loin]}
+	_plans[i] = {"s": sol_, "o": obj, "depart": centre(o + centres[7]) + Vector2(0, 1.4), "sortie": o + centres[7], "coffre": o + centres[loin], "coffrets": coffrets.map(func(c): return o + c), "fissure": o + cache[0] if cache else Vector2i.ZERO, "secret": o + cache[1] if cache else Vector2i.ZERO}
 	return _plans[i]
+## Une des deux cases vides de la grille devient une petite salle, reliée par un couloir d'une case que ferme un mur fissuré. Renvoie [fissure, coffret], ou rien si elle toucherait une autre salle
+func _salle_secrete(centres: Array, prof: Dictionary, sol_: PackedByteArray, obj: Dictionary) -> Array:
+	for k in 9:
+		if prof.has(k): continue
+		for d: Vector2i in COTES:
+			var v := Vector2i(k % 3, k / 3) + d; if v.x < 0 or v.x > 2 or v.y < 0 or v.y > 2 or not prof.has(v.y * 3 + v.x): continue
+			var a: Vector2i = centres[v.y * 3 + v.x]; var b: Vector2i = centres[k]; var L: Array[Vector2i] = [a]
+			while L[-1] != b: var q := L[-1]; L.append(q + Vector2i(signi(b.x - q.x), 0) if (q.x != b.x if d.x else q.y == b.y) else q + Vector2i(0, signi(b.y - q.y)))
+			var n := 0; for i in L.size(): if sol_[L[i].y * DCOTE + L[i].x]: n = i + 1
+			var neuf := {}; for i in range(n + 1, L.size()): neuf[L[i]] = true
+			for y in range(-2, 3): for x in range(-2, 3): neuf[b + Vector2i(x, y)] = true
+			if n >= L.size() - 3 or neuf.keys().any(func(c): return range(-1, 2).any(func(y): return range(-1, 2).any(func(x): return sol_[(c.y + y) * DCOTE + c.x + x] == 5))): continue
+			for c in neuf: sol_[c.y * DCOTE + c.x] = 5
+			sol_[L[n].y * DCOTE + L[n].x] = 5; obj[b] = "coffret"; for c in [Vector2i(-2, -2), Vector2i(2, 2)]: obj[b + c] = "jarre"
+			for c in [Vector2i(2, -2), Vector2i(-2, 2)]: obj[b + c] = "luisant"
+			return [L[n], b]
+	return []
 func _bloc_donjon(k: Vector2i, b: Bloc) -> void:
 	b.s.fill(6); var i := (k.x * B - DX) / DPAS; if i >= NB_DONJONS: return
 	var l := k * B - origine(i); if l.x < 0 or l.y < 0 or l.x >= DCOTE or l.y >= DCOTE: return
@@ -534,7 +579,7 @@ static func importer(s) -> Monde:
 	if S == null:   # monde d'avant les villages : ils s'installent loin de tout ce qui est bâti, et les souches de l'endroit disparaissent
 		var bati := w.modifs.keys().filter(func(c): var m: Array = w.modifs[c]; return c.x < SOCLE.x and (plancher(m[0]) or m[0] == 2 or (m[1] != "" and (Donnees.OBJ[m[1]].has("built") or Donnees.OBJ[m[1]].has("crop"))))).map(au_sol_c); S = Villages.choisir(w, bati)
 		for c in w.modifs.keys(): if S.any(func(v): return maxi(absi(c.x - v.x), absi(c.y - v.y)) <= Villages.DEMI): w.modifs.erase(c)
-	Villages.fonder(w, S); w._blocs.clear(); w._amincir()
+	Villages.fonder(w, S); w._cacher(); w._blocs.clear(); w._amincir()
 	return w
 ## Ajoute des boss vaincus reçus ou relus. Vrai s'il y a du nouveau
 func noter_vaincus(L) -> bool:
@@ -543,5 +588,6 @@ func noter_vaincus(L) -> bool:
 	return vaincus.size() > n
 ## Numéro du donjon dont c'est le coffre, ou -1
 func donjon_du_coffre(c: Vector2i) -> int: var i := num_donjon(centre(c)); return i if sous_terre(centre(c)) and plan(i).coffre == c else -1
+func est_secret(c: Vector2i) -> bool: return sous_terre(centre(c)) and plan(num_donjon(centre(c))).secret == c
 const VIEUX_DEPART := Vector2i(36, 50)
 static func modif_valide(v) -> bool: return v is Array and v.size() == 3 and v[0] is int and ((v[0] >= 0 and v[0] <= 7) or (v[0] >= 16 and v[0] < 44)) and v[1] is String and (v[1] == "" or Donnees.OBJ.has(v[1])) and (v[2] is float or v[2] is int) and is_finite(v[2])

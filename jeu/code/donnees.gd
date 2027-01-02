@@ -63,13 +63,18 @@ const ITEMS := {
 	"veloute": "Velouté de cèpes",
 	"brochette": "Brochette aux girolles",
 	"luisante": "Soupe luisante",
+	"carte": "Carte au trésor",
+	"torque": "Torque d’or",
+	"coucou": "Coucou sculpté",
+	"matriochka": "Matriochka",
+	"corne_boire": "Corne à boire",
 }
 ## Modèle d'un objet quand il ne s'appelle pas « i_… »
-const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant"}
+const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant", "torque": "torque", "coucou": "coucou", "matriochka": "matriochka", "corne_boire": "corne_boire"}
 ## Champignons qui poussent : [objet cueilli, ce qui reste après la cueillette]. Ils se posent aussi devant chez soi (TOOLS) ; le marteau les enlève pour de bon
 const CHAMPIS := {"champi": ["champignon", "mousse"], "girolle": ["girolle", "mousse2"], "bolet": ["cepe", "mousse3"], "luisant": ["luisant", "mousse4"]}
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte", "champignon", "girolle", "cepe", "luisant", "poelee", "veloute", "brochette", "luisante"]
+const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte", "champignon", "girolle", "cepe", "luisant", "poelee", "veloute", "brochette", "luisante", "carte"]
 ## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus, lueur = le joueur éclaire plus loin la nuit et sous terre
 const PLATS := {
 	"soupe": {"coeurs": 6, "t": 300.0, "souffle": 40}, "ragout": {"coeurs": 8, "t": 300.0, "force": 1}, "omelette": {"coeurs": 6, "t": 300.0, "vite": .15}, "crepes": {"coeurs": 4, "t": 300.0, "vie": 12.0},
@@ -141,6 +146,19 @@ const OBJ := {
 	"malle": {"solid": 1, "tourne": 1},
 	"malle_ouverte": {"solid": 1, "tourne": 1, "regrow": ["malle", 900]},
 	"coffre_ouvert": {"solid": 1, "regrow": ["coffre", 900]},
+	"coffret": {"solid": 1},
+	"coffret_ouvert": {"solid": 1, "regrow": ["coffret", 900]},
+	"coffre_mousse": {"solid": 1},
+	"coffre_mousse_ouvert": {"solid": 1, "regrow": ["", 150]},
+	"coffre_terre": {"solid": 1},
+	"coffre_terre_ouvert": {"solid": 1, "regrow": ["", 150]},
+	"jarre": {"solid": 1, "hp": 1, "drop": [["poudre", 0, 1], ["pierre", 0, 2], ["graine", 0, 2]], "next": "tessons"},
+	"tessons": {"regrow": ["jarre", 900]},
+	"fissure": {"solid": 1, "hp": 6, "drop": [["pierre", 2, 4]], "next": ""},
+	"torque": {"solid": 1, "built": "torque"},
+	"coucou": {"solid": 1, "built": "coucou", "tourne": 1},
+	"matriochka": {"solid": 1, "built": "matriochka", "tourne": 1},
+	"corne_boire": {"solid": 1, "built": "corne_boire", "tourne": 1},
 	"fleur": {"hp": 1, "drop": [["petale", 1, 2]], "next": "tige"},
 	"tige": {"regrow": ["fleur", 240]},
 	"champi": {"hp": 1, "drop": [["champignon", 1, 1]], "next": "mousse"},
@@ -252,6 +270,10 @@ const TOOLS := [
 	{"id": "luisant", "n": "Luisants", "cat": "deco", "cost": {"luisant": 2}, "put": "luisant", "d": "Ils brillent la nuit. On en trouve dans le marais et sous terre."},
 	{"id": "banniere", "n": "Bannière", "cat": "deco", "cost": {"bois": 2, "graine": 2}, "put": "banniere", "teintes": "tissus"},
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
+	{"id": "torque", "n": "Torque d’or", "cat": "deco", "cost": {"torque": 1}, "put": "torque", "d": "Un trésor de la Clairière celte. Une carte au trésor y mène ; on en trouve dans les donjons."},
+	{"id": "coucou", "n": "Coucou sculpté", "cat": "deco", "cost": {"coucou": 1}, "put": "coucou", "d": "Un trésor de la Forêt-Noire. Une carte au trésor y mène ; on en trouve dans les donjons."},
+	{"id": "matriochka", "n": "Matriochka", "cat": "deco", "cost": {"matriochka": 1}, "put": "matriochka", "d": "Un trésor du Marais slave. Une carte au trésor y mène ; on en trouve dans les donjons."},
+	{"id": "corne_boire", "n": "Corne à boire", "cat": "deco", "cost": {"corne_boire": 1}, "put": "corne_boire", "d": "Un trésor des Monts gelés. Une carte au trésor y mène ; on en trouve dans les donjons."},
 	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
 	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
 	{"id": "cloture", "n": "Clôture", "cat": "atelier", "cost": {"bois": 1}, "put": "cloture", "d": "Elle se pose entre deux cases, comme les murs."},
@@ -274,6 +296,7 @@ static func prix(id: String, teinte := 0) -> Dictionary:
 	var o := outil(id); var T: Array = TEINTES.get(o.get("teintes", ""), []); return T[teinte].get("cost", o.get("cost", {})) if teinte < T.size() else o.get("cost", {})
 ## Modèle d'un objet posé : « mur:2 » pour un mur de la teinte 2
 static func modele(o: String, teinte: int) -> String:
+	if o.begins_with("coffre_terre"): return o.replace("terre", "mousse") + ">butte"
 	if o == "bolet": return "cepe"   # le cèpe du jour des cèpes, mais qui repousse
 	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
 const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "tabouret": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
@@ -284,7 +307,7 @@ const MAINS := {
 	"gourdin": {"n": "Gourdin de bois", "d": "Deux fois plus lent que les vrais outils", "img": ["gourdin"], "dmg": [1], "force": [1], "plus": [0]},
 	"epee": {"n": "Épée de bois", "d": "1 dégât par coup", "img": ["epee0", "epee1", "epee2", "epee3"], "dmg": [1, 2, 3, 4]},
 	"hache": {"n": "Hachette de bois", "d": "Coupe un arbre en 3 ou 4 coups", "img": ["hache0", "hache", "hache2", "hache3"], "dmg": [1, 2, 3, 4], "coupe": ["arbre", "sapin", "aulne", "saule", "epicea", "bouleau"], "force": [1, 2, 3, 4], "plus": [0, 1, 2, 3]},
-	"pioche": {"n": "Pioche de bois", "d": "Casse un rocher en 4 coups", "img": ["pioche0", "pioche", "pioche2", "pioche3"], "dmg": [1, 1, 2, 3], "coupe": ["rocher", "cristal", "troll_pierre"], "force": [1, 2, 3, 4], "plus": [0, 1, 2, 3]},
+	"pioche": {"n": "Pioche de bois", "d": "Casse un rocher en 4 coups", "img": ["pioche0", "pioche", "pioche2", "pioche3"], "dmg": [1, 1, 2, 3], "coupe": ["rocher", "cristal", "troll_pierre", "fissure"], "force": [1, 2, 3, 4], "plus": [0, 1, 2, 3]},
 	"houe": {"n": "Houe de bois", "d": "Travaille une case à la fois", "img": ["houe0", "houe1", "houe2", "houe3"], "dmg": [1, 1, 1, 1], "large": [1, 3, 6, 9]},
 	"baton": {"n": "", "d": "", "img": ["", "baton", "baton2", "baton3"], "dmg": [0, 3, 4, 5], "portee": [0.0, 7.0, 8.0, 9.0]},
 }
@@ -473,6 +496,13 @@ const BIOMES := ["La Clairière celte", "La Forêt-Noire", "Le Marais slave", "L
 const DONJONS := ["Tumulus des korrigans", "Mine des kobolds", "Kourgane englouti", "Tertre des draugar"]
 const COFFRES := [[["poudre", 4, 6], ["graine", 4, 6], ["pierre", 5, 8]], [["poudre", 6, 9], ["corne", 2, 3], ["pierre", 8, 12]], [["poudre", 8, 12], ["plume", 2, 3], ["roseau", 5, 8], ["pierre", 8, 12]], [["poudre", 10, 14], ["givre", 4, 6], ["ramure", 1, 2], ["pierre", 10, 14]]]
 
+## Trésors. ECRINS = coffres fermés -> ouverts : coffret (salles des donjons), coffre moussu (caché dans les bois, une seule fois), coffre enterré (au bout d'une carte au trésor)
+const ECRINS := {"coffret": "coffret_ouvert", "coffre_mousse": "coffre_mousse_ouvert", "coffre_terre": "coffre_terre_ouvert"}
+## Ce qu'on y trouve, par biome : deux lignes au hasard (trois dans une salle secrète ou sous terre), en plus de ce qu'ajoute Jeu._contenu()
+const TRESORS := [[["poudre", 2, 4], ["pierre", 4, 7], ["graine", 4, 6], ["champignon", 2, 3], ["laine", 1, 2]], [["poudre", 3, 5], ["corne", 1, 2], ["pierre", 5, 8], ["girolle", 2, 4], ["aulne", 2, 3]], [["poudre", 4, 6], ["plume", 1, 2], ["roseau", 4, 6], ["luisant", 2, 4], ["canneberge", 3, 5]], [["poudre", 5, 7], ["givre", 2, 4], ["ramure", 1, 1], ["plaquebiere", 3, 5], ["pierre", 6, 9]]]
+const RELIQUES := ["torque", "coucou", "matriochka", "corne_boire"]   ## une par biome, à poser chez soi
+const CACHETTES := 6   ## coffres moussus par biome. En changer le nombre les déplace tous
+
 ## Coffres des maisons de village : deux lignes au hasard, et parfois un éclat d'étoile. Un genre par biome
 const MALLES := [[["graine", 2, 5], ["navet", 1, 2], ["bois", 3, 6], ["petale", 1, 3], ["laine", 1, 1], ["oeuf", 1, 2]], [["myrtille", 2, 4], ["champignon", 1, 3], ["pierre", 3, 6], ["aulne", 1, 2], ["poudre", 1, 1]], [["canneberge", 2, 4], ["roseau", 2, 4], ["champignon", 1, 3], ["plume", 1, 1], ["poudre", 1, 2]], [["plaquebiere", 2, 4], ["givre", 1, 1], ["laine", 1, 2], ["pierre", 3, 6], ["poudre", 1, 2]]]
 
@@ -509,6 +539,7 @@ const QUETES := [
 	"Réveille Nidhogg au pied d’Yggdrasil, et bats-le",
 	"Pose un tableau d’annonces et réponds à une annonce",
 	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange",
+	"Trouve un coffre moussu caché dans les bois, ou suis une carte au trésor",
 	"Prototype terminé. Ton village t’attend !",
 ]
 
