@@ -261,13 +261,17 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 	var e: Dictionary = b.etages[n]; if e.toit: e.toit.queue_free(); e.toit = null
 	if toits: e.toit = _toiture(k, toits); e.n.add_child(e.toit)
 ## Toit à pentes : chaque point monte avec sa distance au bord, donc toutes les formes de maison se couvrent toutes seules
-func _toiture(k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
-	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var tuiles := {}
+func _toiture(_k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
+	var tuiles := {}
 	var a_toit := func(c: Vector2i) -> bool:
 		if not tuiles.has(c): tuiles[c] = w.brut(c) == "toit"
 		return tuiles[c]
+	var i := MeshInstance3D.new(); i.mesh = _maille_toit(L, a_toit, func(c: Vector2i) -> Array: return [mini(Monde.teinte(w.date(c)), Donnees.TEINTES.toits.size() - 1), Monde.quart(w.date(c)), _base(Monde.centre(c)) - .04]); i.material_override = _mat_sol; return i
+## fiche(case) = [matière, forme, hauteur du bas du toit]
+static func _maille_toit(L: Array[Vector2i], a_toit: Callable, fiche: Callable) -> ArrayMesh:
+	var P := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray()
 	for c in L:
-		var teinte: int = mini(Monde.teinte(w.date(c)), Donnees.TEINTES.toits.size() - 1); var coul := Color(Donnees.TEINTES.toits[teinte].c[0]); var forme := Monde.quart(w.date(c)); var base := _base(Monde.centre(c)) - .04; var pts := []
+		var F: Array = fiche.call(c); var coul := Color(Donnees.TEINTES.toits[F[0]].c[0]); var forme: int = F[1]; var base: float = F[2]; var pts := []
 		for j in 3:
 			for i in 3:   # neuf points par case, espacés d'une demi-case
 				var d := 2.5; var q := Vector2(i, j) * .5
@@ -291,8 +295,7 @@ func _toiture(k: Vector2i, L: Array[Vector2i]) -> MeshInstance3D:
 				if maxf(p.y, q.y) < base + .05 or forme == 3: continue
 				var r := Vector3(Monde.COTES[f].x, 0, Monde.COTES[f].y) * -.16; var p0 := Vector3(p.x, base - .05, p.z) + r; var q0 := Vector3(q.x, base - .05, q.z) + r
 				tri.call(p + r, p0, q + r, Color("f3e6cf")); tri.call(q + r, p0, q0, Color("e9d9bd"))
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = _mat_sol; return i
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 ## À l'intérieur, on ne voit ni le toit ni les étages du dessus, autour du joueur
 func _cacher_etages(cb: Vector2i) -> void:
 	for k in _blocs:
@@ -555,7 +558,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	lacet = lerp_angle(lacet, quart * PI / 2 + PI / 4 + suivi, minf(1, dt * 7)); incl = lerpf(incl, 1.0 if horizon else 0.0, minf(1, dt * 5))
 	var taille := get_viewport().get_visible_rect().size; var pitch := .62 - incl * .54; var D := (34.0 if taille.x < taille.y else 27.0) * (1 - incl * .68); var vise := ici.y + .6 + incl * 2.6; cam.fov = 24 + incl * 24
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
-	var c := ciel.maj(w, t, dt, ici, incl, abri); var tc := fmod(t, 3600)
+	var c := ciel.maj(w, t, dt, ici, incl, abri, lacet); var tc := fmod(t, 3600)
 	rafale *= exp(-1.6 * dt); var vent: float = c.vent + rafale; _phase = fmod(_phase + (1.6 + vent * 9) * dt, TAU)
 	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", vent); _mat.set_shader_parameter("phase", _phase); _mat.set_shader_parameter("horizon", incl); var dedans := 1.0 if Monde.plancher(w.sol(Monde.case_de(moi.p))) else 0.0
 	for m in [_mat, _mat_maison]: m.set_shader_parameter("joueur", ici); m.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); m.set_shader_parameter("dedans", dedans); m.set_shader_parameter("nuit", c.nuit)
@@ -617,3 +620,49 @@ func icones(noms: Dictionary) -> Dictionary:
 		if noms[id] in Donnees.LAMES: o.rotation = Vector3(-1, .2, .9); z *= 1.5
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
 	return out
+## Images du menu Bâtir : la pièce telle qu'elle sera une fois posée, dans la matière choisie (un bout de maison pour les murs, portes et toits).
+## Un seul studio les photographie l'une après l'autre, une par image affichée, puis s'en va : rien ne reste en mémoire que les petites images
+const APERCU := Vector2i(192, 144)
+var _apercus := {}; var _a_photographier := []
+func apercu(id: String, te := 0, forme := 0, mur := 0) -> ImageTexture:
+	var cle := "%s:%d:%d:%d" % [id, te, forme if id == "toit" else 0, mur if id in ["toit", "porte", "etage"] else 0]
+	if not _apercus.has(cle):
+		_apercus[cle] = ImageTexture.create_from_image(Image.create_empty(APERCU.x, APERCU.y, false, Image.FORMAT_RGBA8)); _a_photographier.append([cle, id, te, forme, mur]); if _a_photographier.size() == 1: _photographier.call_deferred()
+	return _apercus[cle]
+func _photographier() -> void:
+	if DisplayServer.get_name() == "headless": _a_photographier.clear(); return   # rien à voir pendant les essais sans écran
+	var v := _studio(APERCU, 1, Vector3(3.6, 3.4, 5), SubViewport.UPDATE_DISABLED); var k: Camera3D = v.get_child(0); var g := Node3D.new(); v.add_child(g)
+	while _a_photographier:
+		var A: Array = _a_photographier[0]; for o in g.get_children(): g.remove_child(o); o.queue_free()
+		var x0 := Vector2(1e9, 1e9); var x1 := -x0
+		for x in maquette(A[1], A[2], A[3], A[4]):
+			var o := MeshInstance3D.new(); o.mesh = x[0]; o.transform = x[1]; o.material_override = _mat_sol; g.add_child(o); var b: AABB = x[0].get_aabb()
+			for i in 8: var p: Vector3 = (x[1] * b.get_endpoint(i)) * k.basis; x0 = x0.min(Vector2(p.x, p.y)); x1 = x1.max(Vector2(p.x, p.y))   # cadre au plus juste
+		var c := (x0 + x1) / 2; k.size = maxf(x1.y - x0.y, (x1.x - x0.x) * APERCU.y / APERCU.x) * 1.04; k.position = k.basis * Vector3(c.x, c.y, 20)
+		v.render_target_update_mode = SubViewport.UPDATE_ONCE; await RenderingServer.frame_post_draw
+		var im := v.get_texture().get_image(); if im: im.convert(Image.FORMAT_RGBA8); _apercus[A[0]].update(im)
+		_a_photographier.pop_front()
+	v.queue_free()
+## Modèles et places d'une pièce en situation : [[maillage, position], ...]
+static func maquette(id: String, te: int, forme := 0, mur := 0) -> Array:
+	var R := []; var pose := func(n: String, p: Vector3, r := 0.0): R.append([Modeles.maillage(n), Transform3D(Basis(Vector3.UP, r), p)])
+	# une pièce de l x h cases ; face = devant, cote = à droite, noms des panneaux de gauche à droite ; fond = derrière et à gauche
+	var piece := func(l: int, h: int, y: float, m: int, face: Array, cote: Array, fond: bool, p := 0):
+		for i in face.size(): pose.call(Donnees.modele("pan_" + face[i], p if face[i] == "porte" else m), Vector3(i + .5, y, h))
+		for i in cote.size(): pose.call(Donnees.modele("pan_" + cote[i], m), Vector3(l, y, h - i - .5), PI / 2)
+		if fond: for i in l: pose.call("pan_mur:%d" % m, Vector3(i + .5, y, 0))
+		if fond: for i in h: pose.call("pan_mur:%d" % m, Vector3(0, y, i + .5), PI / 2)
+		for c in [[0, h, face or fond], [l, h, face or cote], [l, 0, cote or fond], [0, 0, fond]]: if c[2]: pose.call("poteau:%d" % m, Vector3(c[0], y, c[1]))
+	match id:
+		"mur": piece.call(2, 2, 0, te, ["mur", "mur"], ["mur", "mur"], false)
+		"fenetre": piece.call(2, 2, 0, te, ["fenetre", "mur"], ["mur", "fenetre"], false)
+		"porte": piece.call(2, 1, 0, mur, ["porte", "mur"], ["mur"], false, te)
+		"toit":
+			piece.call(3, 2, 0, mur, ["fenetre", "porte", "fenetre"], ["mur", "fenetre"], true); var L: Array[Vector2i] = []; for x in 3: for y in 2: L.append(Vector2i(x, y))
+			if forme < Donnees.FORMES_TOIT.size() - 1: R.append([_maille_toit(L, L.has, func(_c): return [te, forme, ETAGE - .04]), Transform3D.IDENTITY])
+		"etage":
+			piece.call(2, 2, 0, mur, ["porte", "fenetre"], ["mur", "fenetre"], false); for x in 2: for y in 2: pose.call("sol:%d" % te, Vector3(x + .5, ETAGE - .06, y + .5))
+			piece.call(2, 2, ETAGE, mur, [], [], true)
+		"sol": for x in 2: for y in 2: pose.call("sol:%d" % te, Vector3(x + .5, 0, y + .5))
+		_: var m: String = Donnees.outil(id).get("put", id); pose.call(Donnees.modele(m, te) if Modeles.LISTE.has(Donnees.modele(m, te).get_slice(":", 0)) else "i_" + id, Vector3.ZERO)
+	return R

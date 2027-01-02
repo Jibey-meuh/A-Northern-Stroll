@@ -142,7 +142,7 @@ func maj(dt: float) -> void:
 	if jeu.moi.souffle != _souffle:
 		_souffle = jeu.moi.souffle; souffle.queue_redraw(); var g: bool = _souffle < Donnees.ESQUIVE.cout; if b_esquive.grise != g: b_esquive.grise = g; b_esquive.queue_redraw()
 	var w: Monde = jeu.w; var s := fmod(w.t, Donnees.JOUR); var h := fmod(6 + (s / 206 * 15 if s < 206 else 15 + (s - 206) / 94 * 9), 24); var n: int = jeu.autres.size()
-	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Evenements.fiche(w).get("n", Ciel.NOMS[Ciel.meteo(w)])), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
+	l_quete.text = Donnees.QUETES[jeu.P.q]; l_quete.size.y = 0; l_temps.text = "%d h %02d · %s\n%s%s" % [int(h), int(h * 4) % 4 * 15, tr(Evenements.fiche(w).get("n", Ciel.nom(w))), tr(w.lieu(jeu.moi.p)), tr(" · %d joueurs") % (n + 1) if n else ""]
 	var b = null; for m in jeu.betes: if m.def().has("boss"): b = m
 	var v: float = b.hp / float(b.maxi) if b else -1.0; var nom: String = tr(b.def().n) if b else ""; if v != _boss_v or nom != _boss_nom: _boss_v = v; _boss_nom = nom; boss.queue_redraw()
 	var vh: Touche = hud.get_node("vue_h"); if vh.choisi != jeu.rendu.horizon: vh.choisi = jeu.rendu.horizon; vh.queue_redraw()
@@ -380,25 +380,31 @@ func ouvrir_batir() -> void:
 		_texte(v, Donnees.RAYONS[r], 16, OR); var g := _grille(v, 93)
 		for o in Donnees.TOOLS:
 			if o.get("cat") != r: continue
-			var b := _bouton(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), true); b.name = "b_" + o.id; b.icon = img[o.id]; b.expand_icon = false; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.add_theme_constant_override("icon_max_width", 48); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 104)
+			var b := _bouton(g, "%s\n%s" % [tr(o.n), _prix_de(o.id, jeu.teinte_de(o.id))], func(): ouvrir_teintes(o.id) if o.has("teintes") else jeu.choisir_piece(o.id), true); b.name = "b_" + o.id; b.icon = _apercu(o.id, jeu.teinte_de(o.id)); b.expand_icon = false; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_theme_constant_override("icon_max_width", 80); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 118)
 			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _boite(Color(1, 1, 1, .12 if jeu.peut(Donnees.prix(o.id, jeu.teinte_de(o.id))) else .05), 14, 4))
 			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
 	_bouton(v, "Fermer", func(): panneau.visible = false)
 func _prix(c: Dictionary) -> String: return ", ".join(c.keys().map(func(a): return "%d %s" % [c[a], tr(Donnees.ITEMS[a]).to_lower()]))
 func _prix_de(id: String, te: int) -> String: return tr("prix de ses murs") if id == "etage" else _prix(Donnees.prix(id, te)) + (tr(" par case") if id == "toit" else "")
+func _apercu(id: String, te: int, forme := -1) -> Texture2D: return jeu.rendu.apercu(id, te, jeu.forme_toit() if forme < 0 else forme, jeu.teinte_de("mur"))
+## Bouton à image : la pièce posée, puis son nom et son prix ; entouré s'il est choisi
+func _bouton_image(g: Control, s: String, im: Texture2D, a: Callable, choisi: bool, peut: bool) -> Button:
+	var b := _bouton(g, s.replace("\n", " ✓\n") if choisi and "\n" in s else s + (" ✓" if choisi else ""), a); b.icon = im; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 128); b.add_theme_font_size_override("font_size", 14); b.custom_minimum_size = Vector2(142, 146)
+	for k in ["normal", "hover", "pressed"]:
+		var x := _boite(Color(1, 1, 1, .14 if peut else .06), 14, 5); if choisi: x.border_color = OR; x.set_border_width_all(3)
+		b.add_theme_stylebox_override(k, x)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE)
+	return b
 ## Matières ou couleurs d'une pièce
 func ouvrir_teintes(id: String) -> void:
 	var o := Donnees.outil(id); var v := _panneau("batir"); _texte(v, o.n, 20); if o.has("d"): _texte(v, o.d, 13, Color(1, 1, 1, .7))
 	var T: Array = Donnees.TEINTES[o.teintes]; var g := _grille(v, 142, 8)
-	for i in T.size():
-		var b := _bouton(g, "%s%s\n%s" % [tr(T[i].n), " ✓" if i == jeu.teinte_de(id) else "", _prix_de(id, i)], jeu.choisir_piece.bind(id, i)); b.name = "t_%d" % i; b.custom_minimum_size = Vector2(142, 62); b.add_theme_font_size_override("font_size", 14); var c: Array = T[i].c
-		for k in ["normal", "hover", "pressed"]: var s := _boite(Color(c[0]), 14); s.border_color = Color(c[-1]) if c.size() > 1 else Color.WHITE; s.set_border_width_all(4); b.add_theme_stylebox_override(k, s)
-		var clair := Color(c[0]).get_luminance() > .5
-		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, PRUNE if clair else Color.WHITE)
+	for i in T.size(): _bouton_image(g, "%s\n%s" % [tr(T[i].n), _prix_de(id, i)], _apercu(id, i), jeu.choisir_piece.bind(id, i), i == jeu.teinte_de(id), jeu.peut(Donnees.prix(id, i))).name = "t_%d" % i
 	if id == "toit":   # la forme vaut pour toute la maison visée
 		_texte(v, "Forme", 16, OR); var q := _grille(v, 142, 8)
-		for i in Donnees.FORMES_TOIT.size(): var b := _bouton(q, tr(Donnees.FORMES_TOIT[i]) + (" ✓" if i == jeu.forme_toit() else ""), func(): jeu.P.teintes.forme = i; jeu.choisir_piece("toit"), true); b.name = "f_%d" % i; b.custom_minimum_size = Vector2(142, 48); b.add_theme_font_size_override("font_size", 14)
+		for i in Donnees.FORMES_TOIT.size(): var b := _bouton_image(q, tr(Donnees.FORMES_TOIT[i]), _apercu(id, jeu.teinte_de(id), i), func(): jeu.P.teintes.forme = i; jeu.choisir_piece("toit"), i == jeu.forme_toit(), true); b.name = "f_%d" % i; b.custom_minimum_size.y = 128
 	_bouton(v, "Toutes les pièces", ouvrir_batir, true); _bouton(v, "Fermer", func(): panneau.visible = false)
 ## Fait défiler la barre pour montrer l'outil
 func montrer_outil(i: int) -> void:
