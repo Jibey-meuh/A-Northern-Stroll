@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.28.0 (2027-01-02)
+**Hit points and proper cooking / Des points de vie et de la vraie cuisine**
+
+- Raw ingredients can no longer be eaten: they have to be cooked. Tap a fire to grill turnips, mushrooms or game; the kitchen makes proper meals with lasting effects. The meal button eats grilled food first, then your simplest meal. / Les ingrédients crus ne se mangent plus : il faut les cuisiner. Touche un feu pour griller navets, champignons ou gibier ; la cuisine prépare de vrais plats aux effets durables. Le bouton du repas mange d'abord les grillades, puis le plat le plus simple.
+- Hit points replace hearts: you start with 100. Every new meal you taste adds 3 for good, and so does every skill level, by 1. A proper meal raises your maximum by 20 to 40 while its effect lasts. The Hero page of the bag shows the details. / Des points de vie remplacent les cœurs : tu pars avec 100. Chaque nouveau plat goûté en ajoute 3 pour toujours, et chaque niveau de compétence 1. Un vrai plat augmente ton maximum de 20 à 40 tant que son effet dure. La page Héros du sac montre le détail.
+- You now heal on your own, slowly, once nothing has hurt you for 8 seconds, and six times faster next to a fire. / Tu guéris maintenant tout seul, doucement, quand rien ne t'a blessé depuis 8 secondes, et six fois plus vite à côté d'un feu.
+- The inventory has tabs: Tools, Meals, Ingredients, Materials, Magic and Treasures. / L'inventaire a des onglets : Outils, Plats, Ingrédients, Matières, Magie et Trésors.
+- Armour now softens every blow instead of blocking one from time to time. Monsters hit as hard as before: one heart is now 20 hit points. / L'armure adoucit maintenant chaque coup, au lieu d'en bloquer un de temps en temps. Les monstres frappent aussi fort qu'avant : un cœur vaut maintenant 20 points de vie.
+- Characters and worlds already started are kept. / Les personnages et les mondes déjà commencés sont gardés.
+
 ## 0.27.0 (2027-01-02)
 **Flowers everywhere / Des fleurs partout**
 

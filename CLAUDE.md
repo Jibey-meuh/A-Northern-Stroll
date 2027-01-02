@@ -2,6 +2,7 @@
 Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouvrir que le fichier utile.
 ## Où modifier quoi (`jeu/code/`)
 - `donnees.gd` : monstres, objets, cultures, outils, objectifs, compétences, transformations (`FORMES`), établis et recettes (`ETABLIS`, `RECETTES`), plats et leurs bonus (`PLATS`, lus par `Jeu.bonus()`), matières et couleurs (`TEINTES` : ajouter à la fin, le numéro est sauvé). Ajouter du contenu = ajouter une ligne ici.
+- Vie et repas : `VIE`, `REPOS`, `PLATS` (`pv`, `max` ; sans `t` = simple grillade), recettes `chez: feu` ou `cuisine` dans `donnees.gd` ; `Jeu.pv_max()`, `_deguster`, `_se_reposer`, `P.gouts` (plats goûtés) ; l'effet d'un plat s'écrit tout seul (`effet_plat`). Un ingrédient ne se mange jamais cru. Dégâts des monstres en points de vie (100 au départ) ; la vie des monstres est restée petite. Onglets de l'inventaire : `Interface.POCHES`, `poche()`. Essais : `repas` (dans `solo`), `photos_repas`.
 - `langue.gd` : anglais (par défaut) ; le texte français du code est la clé. Tout nouveau texte y a sa ligne.
 - `modeles.gd` : modèles 3D faits de formes simples. `son.gd` : bruitages fabriqués par le code.
 - `monde.gd` : cases, génération par blocs de 16 (île de 1024 x 1024, donjons rangés au-delà de x = 1280), collisions, sauvegarde. `codes.gd` : codes des mondes, trois mots. `betes.gd` : comportement des monstres et du gibier (`fuit`). `animaux.gd` : animaux à apprivoiser (`ANIMAUX` dans `donnees.gd`), sauvés dans `Monde.animaux` ; affichage en lots dans `rendu.gd` (`_troupeau`, `ALLURES`).
