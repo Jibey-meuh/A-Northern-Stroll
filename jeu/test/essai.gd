@@ -1073,6 +1073,13 @@ func invite() -> void:
 func photo(n: String) -> void:
 	RenderingServer.render_loop_enabled = false; await att(.8); RenderingServer.render_loop_enabled = true; for i in 3: await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
+## Images de la page de téléchargement, dans les deux langues (`outils/page/vues.sh`) : gourdin, village, aurore
+func photos_page() -> void:
+	J.P.bois = []; J.P.barre = Donnees.BARRE.duplicate(); J.P.inv = {"bois": 6, "graine": 5}; J.entrer("Stroller"); J._spawn = 999; J._ici = 0; J._ev = "x"; J._veille = 9999; Evenements.force = ""; Evenements.force_passant = ""; Ciel.forcee = 0
+	var j := Donnees.JOUR; var eau = Evenements.coin(w(), "eau", 0); var vil := w().villages[0]
+	for k in [["gourdin", 60.0, w().depart + Vector2(0, 2), .8, true, 0.0], ["village", j + 60.0, Monde.centre(vil.c) + Vector2(0, 2.4), .8, false, 0.0], ["aurore", j * 2 + 250, eau[0] if eau else w().depart, PI, true, -PI / 4]]:
+		w().t = k[1]; J.moi.p = k[2]; J.moi.a = k[3]; J.rendu.horizon = k[4]; J.rendu.suivi = k[5]; J.P.q = 0 if k[0] == "gourdin" else 30; J.ui.rafraichir(); RenderingServer.render_loop_enabled = false; await att(3)   # photo() dessine de nouveau
+		for l in ["en", "fr"]: J.ui.f_dire.visible = false; J.ui._msg = 0; J.betes.clear(); await photo("page_%s_%s" % [k[0], l]); J.changer_langue()
 ## Accueil debout puis couché : personnages, création, mondes
 func photos_persos() -> void:
 	J.persos(); J.P.merge({"id": 1, "nom": "Jibey", "c": 1, "q": 12, "epee": 1, "fr": true, "muet": true}, true); J.P.equip = {"plastron": 2, "casque": 1, "sabots": 1}; J._reglages(); w().poser(V(1, 3), 0, "feu", 0); w().t = 60; J._mien = J._carnet(); J.creer_perso("Maïa", 5); J.P.merge({"q": 3, "habit": "robe", "bonnet": "lapin", "vetements": {"robe": 4, "lapin": 2}}, true); J.changer_monde(77); J.P.q = 1; J.creer_perso("Olaf", 3)

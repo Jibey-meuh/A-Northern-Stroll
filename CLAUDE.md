@@ -33,7 +33,7 @@ Jeu coopératif 3D isométrique mignon pour Android. Lire ce fichier, puis n'ouv
 - Un monde se refabrique à partir de sa graine : ni `sin()`, ni `cos()`, ni `randf()` dans la génération. La changer déplace le décor des mondes déjà commencés : le dire dans le journal.
 ## Versions
 - Numéro `0.x.y` dans `jeu/project.godot` (seul endroit à changer) : x + 1 pour une nouveauté (y revient à 0), y + 1 pour une correction ou un petit ajout. 1.0.0 = sortie.
-- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français), `bash outils/fabriquer.sh`, puis `bash outils/publier.sh` (page de téléchargement `outils/page/` et APK, sur la branche `apk`, servie par GitHub Pages).
+- À chaque version : une entrée dans `CHANGELOG.md` (anglais puis français, avec sous le numéro une ligne de titre courte `**English / Français**` ; `publier.sh` en remplit tout seul l'onglet « Versions » de la page), `bash outils/fabriquer.sh`, puis `bash outils/publier.sh` (page de téléchargement `outils/page/` et APK, sur la branche `apk`, servie par GitHub Pages). Images de la page : `bash outils/page/vues.sh` quand l'écran de jeu a beaucoup changé ; relire aussi le texte de présentation.
 - Humour (jeux de mots, allitérations, clins d'œil de linguiste) : à proposer à Jibey, jamais ajouté sans son accord, et drôle en anglais comme en français.
 ## Commandes
 - Installer : `bash outils/installer.sh`. Fabriquer l'application : `bash outils/fabriquer.sh` -> `export/northern-stroll.apk`.
