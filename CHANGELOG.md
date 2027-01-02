@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.16.0 (2027-01-02)
+
+- Rainbows: by day, the sun often shines through the rain, and a rainbow comes out. It stays a little while after the rain. In the close view, look for it in the sky with the sun behind you. / Des arcs-en-ciel : le jour, le soleil perce souvent la pluie, et un arc-en-ciel apparaît. Il reste un petit moment après la pluie. En vue rapprochée, cherche-le dans le ciel, dos au soleil.
+- Build menu: every piece has a picture of the result. Walls, windows, doors, floors, storeys and roofs are shown on a piece of house, in each material, colour and shape, with the walls you picked. / Menu Bâtir : chaque pièce a l'image du résultat. Murs, fenêtres, portes, planchers, étages et toits sont montrés sur un bout de maison, dans chaque matière, couleur et forme, avec les murs que tu as choisis.
+- Worlds already started do not change: nothing you built moves. / Les mondes déjà commencés ne changent pas : tes constructions ne bougent pas.
+
 ## 0.15.0 (2027-01-02)
 
 - Villages: five in each world, beside the paths, two of them in the Celtic Glade and one in each other land. Six to ten furnished houses in the style of the place, a square with a fire, a notice board and a palisade. They are on the map. / Des villages : cinq par monde, au bord des chemins, dont deux dans la Clairière celte et un dans chaque autre pays. Six à dix maisons meublées dans le style du pays, une place avec un feu, un tableau d'annonces et une palissade. Ils sont sur la carte.

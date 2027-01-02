@@ -56,6 +56,7 @@ func solo() -> void:
 	ok("volumes séparés", J.son.vol_ambiance == 0 and is_equal_approx(J.son.vol_bruits, .6) and not J.son.muet and vb.get_child(1).text == "Sound effects: 60%"); var nv: int = J.son._n; J.son.jouer("oiseau"); ok("ambiance coupée seule", J.son._n == nv); J.son.jouer("pas"); ok("bruitage au bon volume", J.son._n != nv and is_equal_approx(J.son._voix[nv].volume_db, linear_to_db(.6)))
 	J.sauver(); J.P.ambiance = 5; J.P.bruits = 5; J._lire(); ok("volumes gardés", J.P.ambiance == 0 and J.P.bruits == 3); J.ui.panneau.visible = false; J.P.muet = true; J._reglages()
 	J.sauver(); var m2 := w().exporter(); J._lire(); ok("sauvegarde relue", J.w.exporter().hash() == m2.hash())
+	await arcs()
 	await heros()
 	# donjon : entrer, ouvrir le coffre, ressortir
 	J.betes.clear(); var e0 := w().entrees[0]; var q := w().plan(0); J._utiliser(e0); ok("descente au donjon", Monde.sous_terre(J.moi.p) and w().libre(J.moi.p, .25) and w().lieu(J.moi.p) == Donnees.DONJONS[0])
@@ -284,6 +285,37 @@ func batir() -> void:
 	J.ui.panneau.find_child("b_banniere", true, false).pressed.emit(); await process_frame; await process_frame; J.ui.panneau.find_child("t_4", true, false).pressed.emit(); ok("pièce et couleur choisies", Donnees.TOOLS[J.outil].id == "banniere" and J.teinte_de("banniere") == 4 and not J.ui.panneau.visible and J.ui.outils[J.outil].visible and J.P.recents.size() == 5); var x: float = J.ui.outils[J.outil].position.x; ok("barre : pièce visible", x >= 0 and x < 360)
 	J.choisir(J.outil); ok("retoucher : couleurs", J.ui.panneau.visible); J.ui.panneau.visible = false; J.P.recents = ["mur", "sol", "porte", "toit"]
 	w().modifs = avant; w().hauts.clear(); w().aretes.clear(); w().socles.clear(); w().feux.clear(); w().lampes.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J.P.n.erase("toit"); J.P.n.erase("escalier"); J._spawn = 0; outil("epee"); J.ui.rafraichir(); J.moi.pv = 10
+## Arc-en-ciel : pluie et soleil ensemble, de jour seulement ; images du menu Bâtir
+func _eclaircie() -> void:
+	Ciel.forcee = 2; for i in 60: w().t = 60 + i * Ciel.TRANCHE; if Ciel.eclaircie(w()): return
+func arcs() -> void:
+	if not J.actif: J.entrer("Essai")
+	var t0 := w().t; var f0 := Ciel.forcee; J.moi.p = w().depart; _eclaircie(); var C := J.rendu.ciel; var P3 := Vector3(w().depart.x, 1, w().depart.y)
+	ok("soleil et pluie, nom traduit", Ciel.eclaircie(w()) and Ciel.nom(w()) == "Éclaircie" and Langue.EN.has("Éclaircie"))
+	for i in 200: C.maj(w(), 1, .1, P3, 0)
+	ok("arc-en-ciel visible", C._arc.visible and C.arc == 1 and C._pluie.visible); C.maj(w(), 1, .1, P3, 0, true); ok("caché sous un toit", not C._arc.visible)
+	Ciel.forcee = 0; C.maj(w(), 1, .1, P3, 0); ok("il s'attarde après la pluie", C._arc.visible)
+	for i in 200: C.maj(w(), 1, .1, P3, 0)
+	ok("puis il s'en va", not C._arc.visible); Ciel.forcee = 3
+	for i in 200: C.maj(w(), 1, .1, P3, 0)
+	ok("pas pendant l'orage", not C._arc.visible); Ciel.forcee = 2; w().t = floorf(w().t / Donnees.JOUR) * Donnees.JOUR + 240; ok("pas la nuit", not Ciel.eclaircie(w()))
+	Ciel.forcee = -1; var n := 0; for i in 2000: w().t = i * 35.0; if Ciel.eclaircie(w()): n += 1
+	ok("ni rare ni banal (%.1f %% du temps)" % (n / 20.0), n > 60 and n < 300); Ciel.forcee = f0; w().t = t0
+	var vides := []
+	for o in Donnees.TOOLS:
+		if not o.has("cat"): continue
+		for te in (Donnees.TEINTES[o.teintes].size() if o.has("teintes") else 1): if Rendu.maquette(o.id, te, 0, 0).is_empty(): vides.append([o.id, te])
+	ok("chaque pièce a son image %s" % [vides], vides.is_empty()); J.ui.ouvrir_teintes("porte"); ok("portes : une image par couleur", J.ui.panneau.find_child("t_5", true, false).icon is ImageTexture and J.ui.panneau.find_child("t_5", true, false).icon != J.ui.panneau.find_child("t_0", true, false).icon); J.ui.panneau.visible = false
+func photos_arcs() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; J.ui.f_dire.visible = false; J.changer_langue(); J._ici = 0; J.ui._msg = 0; _eclaircie(); J.moi.p = w().depart + Vector2(0, 1); await att(4); J.ui.f_dire.visible = false; await photo("a_loin")
+	J.rendu.horizon = true; J.moi.a = 0; J.rendu.quart = 2; J.rendu.suivi = -.45; await att(2.5); await photo("a_pres"); J.rendu.horizon = false
+## Images du menu Bâtir
+func photos_images() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.P.inv = {"bois": 84, "pierre": 40, "graine": 20, "poudre": 9, "navet": 4}; J.changer_langue()
+	var pret := func(): while J.rendu._a_photographier: await process_frame
+	J.ui.ouvrir_batir(); await pret.call(); J.ui.f_dire.visible = false; await photo("a_batir")
+	for k in ["mur", "porte", "fenetre", "toit", "etage"]: J.ui.ouvrir_teintes(k); await pret.call(); await photo("a_" + k)
+	J.ui.panneau.visible = false
 ## Un petit village pour les captures
 func photos_batir() -> void:
 	var dessin := func(n: String): print("  ", n, " : triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
