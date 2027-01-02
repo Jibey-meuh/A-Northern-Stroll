@@ -20,6 +20,7 @@ A cute co-op game for Android, somewhere between Animal Crossing, Stardew Valley
 - Explore a large island made from a three-word code: share the code and a friend gets the same world, dungeons included.
 - Go down into eight small dungeons, find the chest, and check the map to find your way.
 - Play with friends on the same Wi-Fi: one hosts a village, the others join by its name.
+- Or keep a world open day and night on a small Linux server: `curl -fsSL https://raw.githubusercontent.com/Jibey-meuh/A-Northern-Stroll/main/outils/serveur.sh | sudo bash`, then open UDP port 24680.
 - Play in English or French.
 
 The game targets older phones too: low-poly 3D, a light renderer, and image quality that drops by itself when the phone struggles.

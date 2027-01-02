@@ -328,7 +328,7 @@ func _choix_serveur(d: Control) -> void:
 	var L: Array = jeu.P.serveurs; _texte(d, "Serveurs toujours ouverts", 14, OR)
 	for i in L.size():
 		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); d.add_child(r); var b := _bouton(r, L[i].nom, jeu.rejoindre_serveur.bind(i)); b.name = "s_%d" % i; b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.clip_text = true
-		var f := _bouton(r, "Modifier", _ouvrir_serveur.bind(i), true); f.name = "sm_%d" % i; f.add_theme_font_size_override("font_size", 14)
+		var f := _bouton(r, "Modifier", _ouvrir_serveur.bind(i), true); f.name = "sm_%d" % i; f.custom_minimum_size.x = 96; f.add_theme_font_size_override("font_size", 14)
 	if _srv != L.size(): _bouton(d, "Ajouter un serveur", _ouvrir_serveur.bind(L.size()), true).name = "s_ajouter"
 	if _srv < 0 or _srv > L.size(): return
 	var S: Dictionary = L[_srv] if _srv < L.size() else {"nom": "", "adresse": "", "mot": ""}; var C := {}
