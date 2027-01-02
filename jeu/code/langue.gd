@@ -74,7 +74,7 @@ const EN := {
 	"Le niveau suivant se fabrique à la table de magie (menu Bâtir).": "The next level is crafted at the magic table (Build menu).",
 	"Le niveau suivant se fabrique à la forge (menu Bâtir).": "The next level is crafted at the forge (Build menu).",
 	"Choisis une pièce : elle se range dans la case Bâtir, en bas. Retouche-la pour changer sa couleur.": "Pick a piece: it goes to the Build slot at the bottom. Tap it again there to change its colour.",
-	"Dernières pièces": "Latest pieces",
+	"Récents": "Recent", "Les pièces que tu choisis se rangent ici.": "The pieces you pick are kept here.", "Meubles": "Furniture", "Déco": "Decor", "Jardin": "Garden", "Ateliers": "Workshops",
 	"Réglages": "Settings",
 	# Villages
 	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange": "Find a village beside a path (see the map) and make a trade",
@@ -169,7 +169,7 @@ const EN := {
 	"Épée de bois": "Wooden sword", "Épée de pierre": "Stone sword", "Épée féérique": "Fairy sword",
 	# bâtir
 	"Bâtir": "Build", "Fenêtre": "Window", "Escalier": "Stairs", "Étage": "Upper floor", "Toit": "Roof", "Tapis": "Rug", "Table": "Table", "Chaise": "Chair", "Étagère": "Shelf", "Plante": "Plant", "Lanterne": "Lantern", "Bannière": "Banner", "Trophée": "Trophy",
-	"Maison": "House", "Décoration": "Decoration", "Ateliers et jardin": "Workshops and garden", "Toutes les pièces": "All pieces",
+	"Maison": "House", "Toutes les pièces": "All pieces",
 	"Colombage": "Timber frame", "Rouge": "Red", "Bleu": "Blue", "Vert": "Green", "Jaune": "Yellow", "Violet": "Purple", "Turquoise": "Turquoise", "Crème": "Cream", "Bois sombre": "Dark wood", "Bois clair": "Light wood", "Chaume": "Thatch", "Gazon": "Turf", "Tuile": "Tile", "Ardoise": "Slate", "Sanglier": "Boar",
 	"Il monte droit devant toi, vers l’étage.": "They climb straight ahead of you, to the upper floor.", "Se pose sur un plancher, même sous un meuble.": "Goes on a floor, even under furniture.",
 	"Il se pose entre deux cases. Ferme les murs avec une porte : la maison se finit toute seule.": "It goes between two squares. Close the walls with a door: the house finishes itself.", "Elle se pose entre deux cases, ou à la place d’un mur.": "It goes between two squares, or in place of a wall.",
