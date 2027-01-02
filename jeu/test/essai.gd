@@ -397,6 +397,27 @@ func photos_pose() -> void:
 	J.ui.panneau.visible = false; await att(1); var n0: int = traits.call()
 	for k in ["bois", "pierre", "navet", "soupe", "gland", "potion", "oeuf", "hache1:30", "epee1:50", "casque1:0", "pioche1:0"]: J.poser_objet(k, 1)
 	J.moi.p += Vector2(0, 2.6); await att(2); J.ui.f_dire.visible = false; print("appels de dessin : %d, puis %d avec onze tas différents" % [n0, traits.call()]); await photo("o_sol"); J.P.usure = {"hache1": 30, "epee1": 50}; await _maison(o); w().poser(o + Vector2i(2, 1), w().sol(o), "bahut"); J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.ui.ouvrir_coffre(o + Vector2i(2, 1), "s_"); await photo("o_coffre")
+## Un doigt posé au milieu d'un bouton pendant t secondes
+func _appui(b: Control, t: float, glisser := 0.0) -> void:
+	var p := b.get_global_rect().get_center(); doigt(0, p, true); await process_frame
+	for i in 6 if glisser else 0: p.y -= glisser / 6; glisse(0, p, Vector2(0, -glisser / 6)); await process_frame
+	await att(t); doigt(0, p, false); await process_frame; await process_frame
+## Coffre : appui long pour n'en passer qu'une partie, dans les deux sens
+func partage() -> void:
+	if not J.actif: J.entrer("Essai")
+	var eu := J.sans_fond; J.sans_fond = false; J._spawn = 999; J.betes.clear(); var avant: Dictionary = w().modifs.duplicate(true); var inv: Dictionary = J.P.inv; var o := V(-3, -3); await _maison(o); var c := o + Vector2i(2, 1); w().poser(c, w().sol(c), "bahut"); J.moi.p = Monde.centre(o + Vector2i(1, 2))
+	J.P.inv = {"bois": 40, "navet": 1}; w().mettre(c, "pierre", 300); w().mettre(c, "oeuf", 7); J.ui.ouvrir_coffre(c, "s_"); await att(.2); await _appui(bouton("s_bois"), .6); ok("appui long : combien ?", bouton("n_1") != null and bouton("n_20") != null and bouton("n_40") != null and J.P.inv.bois == 40)
+	bouton("n_1").pressed.emit(); await att(.1); ok("un seul rangé, le coffre se rouvre", J.P.inv.bois == 39 and w().reserves[c].bois == 1 and bouton("s_bois") != null); await _appui(bouton("s_bois"), .6); bouton("n_19").pressed.emit(); await att(.1); ok("la moitié rangée", J.P.inv.bois == 20 and w().reserves[c].bois == 20)
+	await _appui(bouton("s_bois"), .15); ok("appui court : tout", J.P.inv.bois == 0 and w().reserves[c].bois == 40); await _appui(bouton("s_navet"), .6); ok("un seul objet : pas de question", J.P.inv.navet == 0 and w().reserves[c].navet == 1)
+	J.ui.ouvrir_coffre(c, "k_"); await att(.2); await _appui(bouton("k_pierre"), .6); ok("300 pierres : pas plus que le sac n'en porte", bouton("n_1") != null and bouton("n_50") != null and bouton("n_150") == null); bouton("n_50").pressed.emit(); await att(.1); ok("pris", J.P.inv.pierre == 50 and w().reserves[c].pierre == 250)
+	J.ui.partager(c, "k_", "oeuf"); ok("sept œufs : 1, 3 ou 7", bouton("n_3") != null and bouton("n_7") != null); bouton("n_3").pressed.emit(); await att(.1); ok("trois œufs pris", J.P.inv.oeuf == 3 and w().reserves[c].oeuf == 4)
+	for k in Donnees.ITEMS.keys().slice(0, 30): w().mettre(c, k, 5)
+	J.ui.ouvrir_coffre(c, "k_"); await att(.2); await _appui(bouton("k_bois"), .6, 60.0); ok("faire défiler n'est pas un appui long", bouton("n_1") == null and J.P.inv.bois == 0 and bouton("k_bois") != null)
+	w().modifs = avant; for D in [w().hauts, w().aretes, w().socles, w().bahuts, w().reserves, w()._blocs]: D.clear()
+	J.rendu.charger(w()); J.P.inv = inv; J.sans_fond = eu; J._spawn = 0; J.ui.panneau.visible = false; J.ui.rafraichir(); J.moi.p = w().depart
+func photos_partage() -> void:
+	J.changer_monde(77); w().poser(V(0, 3), 0, "feu"); J.changer_monde(4242); J.P.nom = "Jibey"; J.P.fr = true; J._reglages(); J.ui.aller("monde"); J.ui._sup = 77; J.ui.aller("monde"); await att(1); await photo("q_monde")
+	J.sans_fond = false; J.entrer("Stroller"); J._spawn = 999; var o := V(-3, -3); await _maison(o); var c := o + Vector2i(2, 1); w().poser(c, w().sol(c), "bahut"); w().mettre(c, "bois", 300); w().mettre(c, "oeuf", 7); J.P.inv = {"bois": 20}; J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.ui.ouvrir_coffre(c, "k_"); await photo("q_coffre"); J.ui.partager(c, "k_", "bois"); await photo("q_combien"); root.size = Vector2i(1600, 720); J.ui.ouvrir_coffre(c, "k_"); await att(.5); await photo("q_couche")
 ## Ateliers dans une maison finie, feu et cuisine dehors, cheminée
 func ateliers() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -840,6 +861,14 @@ func persos() -> void:
 	J.rejoindre("Bois", "nulle part"); J.ui.reculer(); ok("revenir arrête la recherche", not J._attend and J.reseau._ecoute == null)
 	J.ui.aller("monde"); appuyer.call("modifier"); J.ui.nom.text = "Aulne"; appuyer.call("valider"); ok("renommé", J.P.nom == "Aulne" and J.P.id == id2); appuyer.call("modifier"); appuyer.call("supprimer"); ok("supprimer demande deux appuis", J.P.id == id2); appuyer.call("supprimer"); ok("supprimé, l'autre est intact", J.P.id == 1 and J.persos().size() == 1 and J.P.inv.bois == 55)
 	J.ui.aller("monde"); appuyer.call("m_4242"); ok("son monde aussi", J.P.q == 12 and not w().modifs.is_empty())
+	# appui long sur un monde : confirmation, puis plus rien de lui
+	var autre: int = J.P.id + 50; Jeu._ranger(Jeu.PERSOS, autre, {"joueur": J.P, "monde": 77}); J.ui.aller("persos"); J.ui.aller("monde"); J.ui._tous = true; J.ui.aller("monde"); var avant := J.mondes().size(); await att(.1)
+	await _appui(B.call("m_77"), .2); ok("appui court : on y va", w().graine == 77 and J.ui._sup == -1); appuyer.call("m_4242"); await att(.1); await _appui(B.call("m_77"), .6); ok("appui long : on demande d'abord", w().graine == 4242 and B.call("supprimer_monde") != null and 77 in J.mondes())
+	appuyer.call("garder"); ok("gardé", B.call("supprimer_monde") == null and 77 in J.mondes()); J.ui._sup = 77; J.ui.aller("monde"); appuyer.call("supprimer_monde"); ok("supprimé, les autres restent", not 77 in J.mondes() and J.mondes().size() == avant - 1 and B.call("m_77") == null and w().graine == 4242 and J.P.q == 12 and J.avance(77) == 0)
+	ok("un personnage n'y retourne pas tout seul", not Jeu._relire(Jeu.PERSOS + str(autre)).has("monde")); DirAccess.remove_absolute(Jeu.PERSOS + str(autre))
+	J.ui._sup = 4242; J.ui.aller("monde"); appuyer.call("supprimer_monde"); ok("le monde ouvert aussi : on passe à un autre, le sac suit", w().graine != 4242 and not 4242 in J.mondes() and J.P.inv.bois == 55); J._lire(); J._ouvrir(); ok("relu", w().graine != 4242 and J.P.inv.bois == 55)
+	for i in 9: J.supprimer_monde(w().graine)
+	ok("le dernier : un monde tout neuf", J.mondes().size() == 1 and J.P.q == 0 and w().modifs.is_empty() and J.supprimer_monde(123456) == false)
 	J.ui._ouvrir_atelier(false); for i in 2: appuyer.call("supprimer")
 	ok("plus personne : on en crée un", J.ui._vue == "heros" and J.ui._creer and B.call("supprimer") == null and not J.ui.reculer()); appuyer.call("valider"); ok("sans prénom", J.P.nom == J.tr("Promeneur") and J.ui._vue == "monde")
 	vider.call(); J.P = P0; J.w = W0; J._carnets = {}; J._avances = {}; J._reglages(); J.rendu.charger(W0); J.entrer("Essai"); J.moi.p = w().depart

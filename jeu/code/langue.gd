@@ -523,4 +523,7 @@ const EN := {
 	"Une chance sur %d de doubler le butin.": "One chance in %d of double loot.",
 	"Poser": "Drop", "Poser par terre": "Drop on the ground", "Chacun peut le ramasser.": "Anyone can pick it up.", "Il n’y a pas de place ici.": "There is no room here.",
 	"Pas dans un village : on marcherait dessus.": "Not in a village: people would step on it.", "Il y a déjà beaucoup d’objets par terre ici. Un coffre en garderait plus.": "There is already a lot on the ground here. A chest would hold more.", "Tu as déjà cette pièce : %s.": "You already have this one: %s.",
+	"Moitié": "Half", "Au plus": "At most", "Ranger dans le coffre": "Put in the chest", "Prendre dans le coffre": "Take from the chest", "Appui long : n’en passer qu’une partie.": "Press and hold: move only some.",
+	"Appuie longtemps sur un monde pour le supprimer.": "Press and hold a world to delete it.", "Le garder": "Keep it", "Supprimer": "Delete",
+	"Supprimer ce monde ? Ses maisons, ses coffres et ses animaux disparaîtront pour toujours, pour tous tes personnages. Ce que tu portes reste avec toi.": "Delete this world? Its houses, chests and animals will be gone forever, for all your characters. What you carry stays with you.",
 }

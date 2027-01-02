@@ -106,6 +106,17 @@ func mondes() -> Array:
 	var L := [w.graine]; if not DirAccess.dir_exists_absolute(MONDES): return L
 	for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
 	return L
+## Efface un monde pour toujours, avec ce que tous les personnages y ont laissé. Si c'est le monde ouvert, on passe d'abord à un autre, ou à un nouveau
+func supprimer_monde(g: int) -> bool:
+	_renoncer(); if actif or not g in mondes(): return false
+	if g == w.graine:
+		for x in mondes().slice(1) + [(g + 1 + randi() % (Codes.NB - 1)) % Codes.NB]: if changer_monde(x): break
+	if g == w.graine: return false
+	_avances.erase(g); var f := MONDES + str(g); if FileAccess.file_exists(f) and DirAccess.remove_absolute(f) != OK: return false
+	if DirAccess.dir_exists_absolute(PERSOS): for p in DirAccess.get_files_at(PERSOS):   # un personnage resté là-bas n'y retourne pas tout seul
+		if not p.is_valid_int(): continue
+		var d = _relire(PERSOS + p); if d is Dictionary and d.get("monde") == g: d.erase("monde"); _ranger(PERSOS, int(p), d)
+	return true
 # ---------- personnages ----------
 ## Tous les personnages, du plus ancien au plus récent. Celui qui joue est dans la sauvegarde, les autres ont chacun leur fichier
 func persos() -> Array:
@@ -263,13 +274,13 @@ func _depot(c: Vector2i, k: String, n: int, de: int) -> void:
 	var fait := w.mettre(c, k, n) if n < 0 or w.bahuts.has(c) or w.objet(c) == "pose" else 0
 	reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)]); if fait != n: reseau.envoyer("trop", [k, n - fait], de)
 	_tas_vide(c); _revoir_coffre()
-func _revoir_coffre() -> void: if ui.panneau.visible and ui.panneau.get_meta("coffre", null) != null: ui.rafraichir()
-## Du sac au coffre (tout ce qu'on a), ou du coffre au sac (ce qui tient)
-func ranger_au_coffre(c: Vector2i, k: String) -> void:
-	var n := _a_donner(k); if n <= 0 or k == Donnees.MONNAIE or not w.bahuts.has(c) or moi.ko: return
+func _revoir_coffre() -> void: if ui.panneau.visible and ui.panneau.get_meta("coffre", false): ui.rafraichir()
+## Du sac au coffre (tout ce qu'on a), ou du coffre au sac (ce qui tient) ; combien : pas plus que ce nombre
+func ranger_au_coffre(c: Vector2i, k: String, combien := 1000000) -> void:
+	var n := mini(combien, _a_donner(k)); if n <= 0 or k == Donnees.MONNAIE or not w.bahuts.has(c) or moi.ko: return
 	_ajouter(k, -n); _deplacer(c, k, n); son.jouer("pose"); compter("range"); ui.rafraichir(); sauver()
-func prendre_au_coffre(c: Vector2i, k: String) -> void:
-	var n := mini(_place(k), w.reserves.get(c, {}).get(k, 0)); if not w.bahuts.has(c) or moi.ko: return
+func prendre_au_coffre(c: Vector2i, k: String, combien := 1000000) -> void:
+	var n := mini(combien, mini(_place(k), w.reserves.get(c, {}).get(k, 0))); if not w.bahuts.has(c) or moi.ko: return
 	if n <= 0: son.jouer("vent"); return
 	_deplacer(c, k, -n); _ajouter(k, n); son.jouer("ploc"); ui.rafraichir(); sauver()
 ## Tout, sauf ce qui sert en chemin : repas, potions, pierres de retour et cartes

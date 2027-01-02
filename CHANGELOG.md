@@ -3,6 +3,12 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.34.1 (2027-01-02)
+**Press and hold / Appui long**
+
+- Chest: press and hold an item to move only some of it: just one, ten, half or all, in both directions. A short tap still moves everything. / Coffre : appuie longtemps sur un objet pour n'en passer qu'une partie : un seul, dix, la moitié ou tout, dans les deux sens. Un appui court passe toujours tout.
+- List of worlds: press and hold a world to delete it. The game asks first, because it is forever. Your characters keep what they carry. / Liste des mondes : appuie longtemps sur un monde pour le supprimer. Le jeu demande d'abord, car c'est pour toujours. Tes personnages gardent ce qu'ils portent.
+
 ## 0.34.0 (2027-01-02)
 **Leave it on the ground / Posé par terre**
 
