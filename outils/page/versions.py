@@ -16,7 +16,7 @@ for bloc in re.split(r"^## ", open(journal, encoding="utf-8").read(), flags=re.M
     titre = re.search(r"^\*\*(.+)\*\*$", bloc, re.M); titre = deux(titre[1]) if titre else ["", ""]
     points = [deux(" ".join(p.split())) for p in re.findall(r"^- (.+(?:\n  .+)*)", bloc, re.M)]
     assert points, f"{v} : aucune ligne dans le journal"
-    tete = "".join(f'<span class="{l}">{titre[i]}{" · " if titre[i] else ""}<small>{date(d, l)}</small></span>' for i, l in enumerate(("en", "fr")))
+    tete = "".join(f'<span class="{l}">{titre[i]}<small>{date(d, l)}</small></span>' for i, l in enumerate(("en", "fr")))
     listes = "".join(f'<ul class="{l}">' + "".join(f"<li>{p[i]}</li>" for p in points) + "</ul>\n" for i, l in enumerate(("en", "fr")))
     blocs.append(f'<details{"" if blocs else " open"}><summary><b>{v}</b> {tete}</summary>\n{listes}</details>')
 p = open(page, encoding="utf-8").read()
