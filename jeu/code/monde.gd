@@ -96,7 +96,7 @@ func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() pl
 			var c := Vector2i(x * 64 + 12 + int(h(x, y, graine + 51) * 40), y * 64 + 12 + int(h(x, y, graine + 52) * 40))
 			if clairs.any(func(l): return l[0].distance_to(Vector2(c)) < 24): continue
 			if r < .2: for k in 4: _decor(c + Vector2i(k * 3, k % 2), "menhir")
-			else: for k in CERCLE: _decor(c + k / 2, "champi")
+			else: for k in CERCLE: _decor(c + k / 2, "champi")   # toujours les rouges, comme dans les contes
 	for k in CERCLE: _imposes[autel + k] = [0, "menhir"]
 	_imposes[autel] = [0, "autel"]; _imposes[rune] = [0, "rune"]
 	for e in entrees: _imposes[e] = [0, "entree"]
@@ -206,6 +206,7 @@ func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 	if k.x < 0 or k.y < 0 or k.x >= TAILLE / B or k.y >= TAILLE / B: b.s.fill(1); return
 	var g64 := grille(k, 64, graine + 11); var g16 := grille(k, 16, graine + 12); var g32 := grille(k, 32, graine + 13); var g8 := grille(k, 8, graine + 7); var bois := grille(k, 32, graine + 14)
 	var mil := Vector2(k * B) + Vector2(8, 8); var pres := clairs.filter(func(l): return l[0].distance_to(mil) < 12 + l[2]); var porte := int(depart.x); var mare := depart + Vector2(-4, 13); var etangs := secs.has(k)   # vrai : pas d'étangs ici
+	var coin := h(k.x, k.y, graine + 60); var champi := "champi" if coin < .4 else "girolle" if coin < .75 else "bolet"   # une seule sorte par bloc : un seul appel de dessin
 	for x in B:
 		var gx := k.x * B + x; var f := front(gx); var f2 := front2(gx)
 		for y in B:
@@ -218,23 +219,23 @@ func _bloc_ile(k: Vector2i, b: Bloc) -> void:
 			if v and v[0] >= 0: b.s[i] = v[0]; b.o[i] = v[1]; continue
 			if Vector2((gx - mare.x) / 1.4, gy - mare.y).length() < 2.6 + g8[j] and not v: b.s[i] = 1; continue
 			var r := h(gx, gy, graine)
-			if gy < f2: _case_marais(b, i, r, g8[j] + (g16[j] - .5) * .3, g16[j], net, sec or v or etangs); continue
+			if gy < f2: _case_marais(b, i, "luisant" if coin < .6 else "champi", r, g8[j] + (g16[j] - .5) * .3, g16[j], net, sec or v or etangs); continue
 			var foret := gy < f
 			if net: b.o[i] = "herbe" if r > .92 else "fleur" if r > .88 and not foret else ""
 			elif r < ((.08 + g8[j] * .3) * (.45 + bois[j]) if foret else (g8[j] * .3 - .04) * (.1 + bois[j] * 1.5)): b.o[i] = "arbre" if not foret else "aulne" if g16[j] > .66 else "sapin"   # les aulnes poussent en bosquets
 			elif r > .97: b.o[i] = "rocher"
-			elif r > .9: b.o[i] = "herbe"
-			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "fleur" if not foret else "myrtillier" if r > .89 else "champi"
+			elif r > .9: b.o[i] = "champi" if not foret and r < .912 and bois[j] > .45 and coin < .35 else "herbe"   # en prairie, quelques bois à champignons
+			elif r > .88 and (foret or bois[j] < .45): b.o[i] = "fleur" if not foret else "myrtillier" if r > .89 else champi
 
 ## Marais : étangs à nénuphars, roseaux sur les rives, saules et aulnes, canneberges
-func _case_marais(b: Bloc, i: int, r: float, creux: float, g16: float, net: bool, au_sec: bool) -> void:
+func _case_marais(b: Bloc, i: int, champi: String, r: float, creux: float, g16: float, net: bool, au_sec: bool) -> void:
 	if creux < .33 and not au_sec: b.s[i] = 1; b.o[i] = "nenuphar" if r > .86 else ""; return
 	if net: b.o[i] = "herbe" if r > .94 else "roseau" if r > .9 else ""
 	elif r < .02 + maxf(0, creux - .33) * .22: b.o[i] = "aulne" if g16 > .62 else "saule"
 	elif creux < .42 and r > .5: b.o[i] = "roseau"
 	elif r > .975: b.o[i] = "rocher"
 	elif r > .93: b.o[i] = "herbe"
-	elif r > .895: b.o[i] = "canneberge" if r > .905 else "champi"
+	elif r > .895: b.o[i] = "canneberge" if r > .905 else champi
 
 ## Monts gelés : neige, lacs pris par la glace, pics, épicéas et bouleaux, cristaux de givre, plaquebières
 func _bloc_monts(k: Vector2i, b: Bloc) -> void:
@@ -278,12 +279,12 @@ func plan(i: int) -> Dictionary:
 		for x in range(mini(a.x, b.x) - 1, maxi(a.x, b.x) + 2): for y in range(-1, 2): sol_[(a.y + y) * DCOTE + x] = 5
 		for y in range(mini(a.y, b.y) - 1, maxi(a.y, b.y) + 2): for x in range(-1, 2): sol_[y * DCOTE + b.x + x] = 5
 	for k in prof:
-		var c: Vector2i = centres[k]; var z: Vector2i = tailles[k]
+		var c: Vector2i = centres[k]; var z: Vector2i = tailles[k]; var champi := "luisant" if h(k, 7, s) < .5 else "champi"
 		for y in range(-z.y, z.y + 1):
 			for x in range(-z.x, z.x + 1):
 				var q := c + Vector2i(x, y); sol_[q.y * DCOTE + q.x] = 5; var r := h(q.x, q.y, s + 6)
 				if maxi(absi(x), absi(y)) < 3: continue
-				if r > .9: obj[q] = "champi"
+				if r > .9: obj[q] = champi
 				elif r < .04: obj[q] = "rocher"
 	for y in range(1, DCOTE - 1):
 		for x in range(1, DCOTE - 1):
@@ -326,7 +327,7 @@ func _noter(c: Vector2i, s: int, o: String, d: float) -> void:
 	else: passages.erase(c)
 	if o == "tableau": tableaux[c] = true
 	else: tableaux.erase(c)
-	if o == "lanterne" or o == "astre": lampes[c] = true
+	if o in ["lanterne", "astre", "lampion"]: lampes[c] = true
 	else: lampes.erase(c)
 	if c.x >= SOCLE.x:
 		if o == "socle": socles[c - SOCLE] = clampf(d, -.1, 4)

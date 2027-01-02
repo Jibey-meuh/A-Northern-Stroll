@@ -282,7 +282,7 @@ func utiliser_objet(k: String) -> void:
 	elif k == "tourte": _deguster(Donnees.PLATS.keys().filter(func(x): return x.begins_with("tourte_")).pick_random())
 	match k:
 		"potion": moi.pv = 10; son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1); ui.dire("Tous tes cœurs sont revenus.", 1.5)
-		"oeuf", "lait", "myrtille", "canneberge", "plaquebiere": moi.pv = mini(10, moi.pv + Donnees.SOINS[k]); son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1)
+		_ when Donnees.SOINS.has(k): moi.pv = mini(10, moi.pv + Donnees.SOINS[k]); son.jouer("cueille"); rendu.poussiere("coeurs", moi.p, 1.1)
 		"retour": _voyager(chez_moi()); rendu.poussiere("magie", moi.p, .6); ui.dire("Te revoilà à la maison.", 1.5)
 	sauver()
 ## Un plat rend des cœurs, puis son effet remplace celui du plat d'avant
@@ -761,7 +761,7 @@ func _viser(f: Vector2):
 	return best
 func _coup_decor(c: Vector2i, dmg: int, plus := 0) -> void:
 	var k := w.objet(c); var o: Dictionary = Donnees.OBJ[k]; var n: int = _coups.get(c, 0) + dmg; var p := Monde.centre(c); var sens := 1.0 if p.x > moi.p.x else -1.0
-	_effet_coup(c, k, sens); reseau.envoyer("secoue", [c, k, sens]); var tendre := k in ["herbe", "champi", "fleur", "myrtillier", "canneberge", "roseau", "plaquebiere", "etoile", "cepe", "branche"]; if not tendre: pratiquer("bucheron", 1)
+	_effet_coup(c, k, sens); reseau.envoyer("secoue", [c, k, sens]); var tendre := k in ["herbe", "champi", "fleur", "myrtillier", "canneberge", "roseau", "plaquebiere", "etoile", "cepe", "branche"] or Donnees.CHAMPIS.has(k); if not tendre: pratiquer("bucheron", 1)
 	if n >= o.hp:
 		_coups.erase(c); poser(c, w.sol(c), o.next, w.t); if k != "herbe": son.jouer("cueille" if tendre else "craque"); rendu.poussiere("poussiere", p, .2); rendu.reagir(c, "rebond")
 		for i in o.drop.size(): var q := randi_range(o.drop[i][1], o.drop[i][2]) + int(not tendre and chance("bucheron", .1)) + plus; gagner(o.drop[i][0], q, p, i); if o.drop[i][0] in ["bois", "aulne", "roseau", "givre"]: compter(o.drop[i][0], q)
@@ -794,7 +794,7 @@ func _effet_coup(c: Vector2i, k: String, sens: float) -> void:
 		"arbre", "sapin", "aulne", "saule", "epicea", "bouleau": son.jouer("bois", 1, loin); son.jouer("feuilles", 1, loin); rendu.poussiere("feuilles", p, 1.5); rendu.poussiere("copeaux", p, .5)
 		"rocher", "troll_pierre": son.jouer("pierre", 1, loin); rendu.poussiere("eclats", p, .5)
 		"cristal": son.jouer("tinte", 1, loin); rendu.poussiere("givre", p, .5)
-		"champi", "cepe": son.jouer("ploc", .8, loin)
+		"champi", "girolle", "bolet", "luisant", "cepe": son.jouer("ploc", .8, loin)
 		"etoile": son.jouer("tinte", 1, loin); rendu.poussiere("etoiles", p, .3)
 		"branche": son.jouer("bois", 1.3, loin); rendu.poussiere("feuilles", p, .2)
 		"fleur", "myrtillier", "canneberge", "roseau", "plaquebiere": son.jouer("feuilles", 1.7, loin)
@@ -932,7 +932,7 @@ func construire(c: Vector2i) -> void:
 	if O.id == "escalier": _ouvrir_tremie(c, d)
 	compter(O.id); pratiquer("fermier" if O.id == "graine" else "batisseur", 1 if O.id in ["graine", "sol"] else 2); _bruit_pose(O, p, 0)
 	if Donnees.ETABLIS.has(O.id): _agir = -1; ui.dire("Touche l’établi pour fabriquer.", 2.5)   # doigt resté appuyé : ne pas l'ouvrir aussitôt
-const LIBRES := ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi", "mousse", "tige", "souche3", "myrtillier", "myrtillier_nu", "souche4", "roseau", "roseau_nu", "canneberge", "canneberge_nu", "souche5", "souche6", "eclats_givre", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "pont"]   ## décor qu'on peut recouvrir
+const LIBRES := ["", "tonte", "gravats", "souche", "souche2", "herbe", "fleur", "champi", "mousse", "tige", "souche3", "myrtillier", "myrtillier_nu", "souche4", "roseau", "roseau_nu", "canneberge", "canneberge_nu", "souche5", "souche6", "eclats_givre", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "pont", "girolle", "mousse2", "bolet", "mousse3", "luisant", "mousse4"]   ## décor qu'on peut recouvrir
 ## Cases travaillées par la houe : 1, puis 3 de front, sur une, deux ou trois rangées devant le joueur
 func _zone(c: Vector2i) -> Array[Vector2i]:
 	var n: int = valeur("houe", "large"); var u: Vector2 = devant(1) - moi.p; var v := Vector2i(int(signf(u.x)), 0) if absf(u.x) > absf(u.y) else Vector2i(0, int(signf(u.y))); var L: Array[Vector2i] = []
@@ -1075,6 +1075,8 @@ func _demonter(c: Vector2i) -> void:
 	if q:
 		_rendre(Donnees.prix(q, Monde.teinte(w.date(c))), p); poser(c, s, ""); pratiquer("batisseur", -2)   # poser et reprendre en boucle n'apprend rien
 		if q == "escalier" and w.brut(c + Monde.DESSUS) == "tremie": poser(c + Monde.DESSUS, 4, "")   # le trou se referme
+	elif Donnees.CHAMPIS.has(k): poser(c, s, ""); gagner(Donnees.CHAMPIS[k][0], 1, p)
+	elif Donnees.CHAMPIS.values().any(func(x): return x[1] == k): poser(c, s, "")   # cueillis : ils ne repousseront plus
 	elif Monde.plancher(s) and k == "": _reprendre_sol(c, s, p)
 	else: return
 	son.jouer("craque"); rendu.poussiere("copeaux", p); ui.rafraichir()
@@ -1370,7 +1372,7 @@ func _process(dt: float) -> void:
 	rendu.viser(vise, peut(Donnees.prix(O.id, teinte_de(O.id))), Z)
 	var monde := autres.values() + gens + ([visiteur] if visiteur else []); var B := betes; rendu.ronde = []; rendu.decor = []
 	if passant.has("p") and Monde.au_sol(moi.p).distance_to(passant.p) < Rendu.LOIN: monde += passant.gens; B = betes.duplicate(); B.append_array(passant.betes); rendu.ronde = passant.ronde; rendu.decor = passant.decor; for m in passant.betes: m.flash -= dt
-	var c := rendu.dessiner(moi, monde, B, dt); son.ambiance(c, dt); if c.eclair: get_tree().create_timer(.5).timeout.connect(son.jouer.bind("tonnerre"))
+	rendu.lueur = lerpf(rendu.lueur, bonus("lueur"), minf(1, dt * 2)); var c := rendu.dessiner(moi, monde, B, dt); son.ambiance(c, dt); if c.eclair: get_tree().create_timer(.5).timeout.connect(son.jouer.bind("tonnerre"))
 	if actif: ui.maj(dt)
 func _cible() -> Vector2i:
 	var O: Dictionary = Donnees.TOOLS[outil]; var e := bord_devant(); return e if O.get("put", "") in Donnees.BORDS or (O.id == "marteau" and w.brut(e) in Donnees.BORDS) else Monde.case_de(devant())

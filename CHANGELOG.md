@@ -3,6 +3,16 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.24.0 (2027-01-02)
+**Mushrooms / Champignons**
+
+- Four mushrooms to pick, and they grow back: red mushrooms in fairy rings and in some woods of the glade, chanterelles and porcini in the Black Forest, and glowcaps, which shine at night, in the marsh and underground. / Quatre champignons à cueillir, qui repoussent : les rouges dans les ronds de sorcières et dans quelques bois de la clairière, les girolles et les cèpes dans la Forêt-Noire, et les luisants, qui brillent la nuit, dans le marais et sous terre.
+- All of them can be eaten raw, from the bag. / Tous se mangent crus, depuis le sac.
+- Four new meals in the kitchen: forest fry-up, chanterelle skewer, creamy porcini soup, and glowing soup, which lights up the dark around you. / Quatre nouveaux plats à la cuisine : poêlée forestière, brochette aux girolles, velouté de cèpes, et soupe luisante, qui t'éclaire dans le noir.
+- Build menu, Decoration: put any mushroom outside your home. Picked ones grow back, and the hammer removes them. Also new: the toadstool seat, in six colours, and the mushroom lamp. / Menu Bâtir, Décoration : pose les champignons devant chez toi. Cueillis, ils repoussent, et le marteau les enlève. Nouveaux aussi : le tabouret champignon, en six couleurs, et la lampe champignon.
+- In worlds already started, some wild mushrooms change kind, and a few tufts of grass in the glade become mushrooms. What you built does not move. / Dans les mondes déjà commencés, des champignons sauvages changent de sorte, et quelques touffes d'herbe de la clairière deviennent des champignons. Ce que tu as construit ne bouge pas.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.23.0 (2027-01-02)
 **Always-open servers / Serveurs toujours ouverts**
 

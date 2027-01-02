@@ -3,7 +3,7 @@ class_name Rendu extends Node3D
 
 const B := Monde.B
 const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche"]
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche", "girolle", "luisant"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -187,7 +187,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "paroi", "palissade", "porche", "etal", "etal2", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if o == "porte" and _debout(c): r = PI / 2
-			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
+			_plus(L, b, {"portail": "ronce", "portail2": "ronce", "souche2": "souche", "souche3": "souche", "souche4": "souche", "souche5": "souche", "souche6": "souche", "eclats_givre": "gravats", "roseau_nu": "tonte", "mousse": "tonte", "mousse2": "tonte", "mousse3": "tonte", "mousse4": "tonte", "tige": "tonte"}.get(o, Donnees.modele(o, Monde.teinte(w.date(c)))) + (str(w.stade(c)) if d.has("crop") else ""), c, r, 1.0 if droit else .85 + Monde.h(c.x, c.y, 32) * .35, 0, true)
 	_murs(b, k)
 	for n in range(1, Donnees.ETAGES + 2): if w.hauts.has(k) or b.etages.has(n): _remplir_etage(L, b, k, n, toits)
 	_souder(b)
@@ -506,7 +506,7 @@ func _troupeau(p: Vector2, pas: float) -> void:
 ## Un objet ramassé saute puis vole jusqu'au joueur
 func butin(k: String, de: Vector2, n: int) -> void:
 	for i in mini(n, 4):
-		var o := _maille({"pierre": "gravats", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k), self, Vector3.ZERO, "", _mat_sol); o.scale = Vector3.ONE * .55; var a := randf() * TAU
+		var o := _maille(Donnees.IMAGES.get(k, "i_" + k), self, Vector3.ZERO, "", _mat_sol); o.scale = Vector3.ONE * .55; var a := randf() * TAU
 		_vols.append({"n": o, "k": k, "t": -i * .07, "de": pos3(de, .4), "v": Vector3(cos(a) * .8, 0, sin(a) * .8)})
 func _animer_vols(dt: float, moi: Vector2) -> void:
 	for i in range(_vols.size() - 1, -1, -1):
@@ -587,6 +587,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
 	_troupeau(p, dt); _figurer(); _feux(p, c, ici); _bestioles(p, c, dt)
 	return c
+var lueur := 0.0   ## de 0 à 1 : le joueur a mangé une soupe luisante
 func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	var loin := func(f: Vector2i) -> float: return Monde.centre(Monde.au_sol_c(f)).distance_to(p)
 	var L := w.feux.keys().filter(func(f): return loin.call(f) < 26); var S := L + w.lampes.keys().filter(func(f): return loin.call(f) < 26 and not _invisible(Monde.centre(f))); S.sort_custom(func(a, b): return loin.call(a) < loin.call(b))
@@ -594,8 +595,8 @@ func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	for i in L.size():
 		if not _flammes.has(L[i]): var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.shading_mode = 0; var n := _maille("flamme", self, pos3(Monde.centre(L[i])), "", mt); n.cast_shadow = 0; _flammes[L[i]] = n
 		var o: Node3D = _flammes[L[i]]; o.scale = Vector3(1 + sin(t * 11 + i) * .1, 1 + sin(t * 9 + i) * .16, 1); o.rotation.y = t * 2; o.visible = not _invisible(Monde.centre(L[i]))
-	for i in 2: _lampes[i].visible = i < S.size(); if i < S.size(): var feu := w.feux.has(S[i]); _lampes[i].position = pos3(Monde.centre(S[i]), 1.0 if feu else 1.25); _lampes[i].light_energy = (.5 + c.nuit * 2.2) * (1 + sin(t * 12 + i) * .08) if feu else c.nuit * 1.9
-	_lampes[2].visible = c.nuit > .02; _lampes[2].position = ici + Vector3(0, 1.6, 0); _lampes[2].light_energy = c.nuit * .8
+	for i in 2: _lampes[i].visible = i < S.size(); if i < S.size(): var feu := w.feux.has(S[i]); _lampes[i].light_color = Color("7fb4f0") if w.brut(S[i]) == "lampion" else Color("ff9a4c"); _lampes[i].position = pos3(Monde.centre(S[i]), 1.0 if feu else 1.25); _lampes[i].light_energy = (.5 + c.nuit * 2.2) * (1 + sin(t * 12 + i) * .08) if feu else c.nuit * (1.3 if w.brut(S[i]) == "lampion" else 1.9)
+	_lampes[2].visible = c.nuit > .02; _lampes[2].position = ici + Vector3(0, 1.6, 0); _lampes[2].light_energy = c.nuit * (.8 + lueur * 1.5); _lampes[2].omni_range = 5 + lueur * 5; _lampes[2].light_color = Color("ffd9a0").lerp(Color("8ff0dc"), lueur * .7)
 signal bulle(p: Vector2)
 var _tic_bulle := 1.0
 func _bestioles(p: Vector2, c: Dictionary, dt: float) -> void:
