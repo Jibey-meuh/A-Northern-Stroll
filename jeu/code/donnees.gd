@@ -24,6 +24,9 @@ const ITEMS := {
 	"laine": "Laine",
 	"gibier": "Gibier",
 	"champignon": "Champignon",
+	"girolle": "Girolle",
+	"cepe": "Cèpe",
+	"luisant": "Luisant",
 	"oreille": "Oreille de korrigan",
 	"petale": "Pétales",
 	"flamme": "Flamme de follet",
@@ -56,16 +59,25 @@ const ITEMS := {
 	"kissel": "Kissel aux canneberges",
 	"philtre": "Philtre de légèreté",
 	"creme": "Crème aux plaquebières",
+	"poelee": "Poêlée forestière",
+	"veloute": "Velouté de cèpes",
+	"brochette": "Brochette aux girolles",
+	"luisante": "Soupe luisante",
 }
+## Modèle d'un objet quand il ne s'appelle pas « i_… »
+const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant"}
+## Champignons qui poussent : [objet cueilli, ce qui reste après la cueillette]. Ils se posent aussi devant chez soi (TOOLS) ; le marteau les enlève pour de bon
+const CHAMPIS := {"champi": ["champignon", "mousse"], "girolle": ["girolle", "mousse2"], "bolet": ["cepe", "mousse3"], "luisant": ["luisant", "mousse4"]}
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte"]
-## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus
+const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte", "champignon", "girolle", "cepe", "luisant", "poelee", "veloute", "brochette", "luisante"]
+## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus, lueur = le joueur éclaire plus loin la nuit et sous terre
 const PLATS := {
 	"soupe": {"coeurs": 6, "t": 300.0, "souffle": 40}, "ragout": {"coeurs": 8, "t": 300.0, "force": 1}, "omelette": {"coeurs": 6, "t": 300.0, "vite": .15}, "crepes": {"coeurs": 4, "t": 300.0, "vie": 12.0},
 	"oreilles": {"coeurs": 4, "t": 300.0, "pare": .2}, "queue_rotie": {"coeurs": 8, "t": 300.0, "force": 1, "pare": .1}, "aile_flambee": {"coeurs": 6, "t": 300.0, "vite": .15, "souffle": 30},
 	"tarte": {"coeurs": 8, "t": 300.0, "pare": .15, "vie": 20.0},
 	"kissel": {"coeurs": 6, "t": 300.0, "force": 1, "souffle": 30}, "philtre": {"coeurs": 0, "t": 300.0, "vite": .25, "souffle": 40},
 	"creme": {"coeurs": 8, "t": 300.0, "vie": 12.0, "souffle": 30},
+	"poelee": {"coeurs": 6, "t": 300.0, "vite": .1, "pare": .1}, "veloute": {"coeurs": 8, "t": 300.0, "pare": .1, "vie": 15.0}, "brochette": {"coeurs": 8, "t": 300.0, "force": 1, "vite": .1}, "luisante": {"coeurs": 4, "t": 300.0, "souffle": 30, "lueur": 1},
 	# la tourte du marchand : un de ces effets, au hasard ; d = ce qu'on en pense
 	"tourte_vite": {"coeurs": 4, "t": 180.0, "vite": .3, "d": "Le gibier était vraiment rapide. Toi aussi, maintenant."},
 	"tourte_force": {"coeurs": 6, "t": 180.0, "force": 1, "d": "Elle est très bonne. C’est presque inquiétant."},
@@ -73,7 +85,7 @@ const PLATS := {
 	"tourte_lourde": {"coeurs": 4, "t": 90.0, "vite": -.25, "d": "Elle pèse sur l’estomac, et aussi sur les jambes."},
 	"tourte_sabot": {"coeurs": -2, "t": 90.0, "souffle": -30, "d": "Il y avait un sabot. Au moins un."},
 }
-const SOINS := {"oeuf": 3, "lait": 5, "myrtille": 1, "canneberge": 1, "plaquebiere": 1}   ## demi-cœurs rendus quand on les mange
+const SOINS := {"oeuf": 3, "lait": 5, "myrtille": 1, "canneberge": 1, "plaquebiere": 1, "champignon": 1, "girolle": 1, "cepe": 2, "luisant": 1}   ## demi-cœurs rendus quand on les mange
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
 ## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture, plein = occupe toute la case, tourne = regarde le joueur qui le pose
@@ -133,11 +145,17 @@ const OBJ := {
 	"tige": {"regrow": ["fleur", 240]},
 	"champi": {"hp": 1, "drop": [["champignon", 1, 1]], "next": "mousse"},
 	"mousse": {"regrow": ["champi", 300]},
+	"girolle": {"hp": 1, "drop": [["girolle", 1, 1]], "next": "mousse2"},
+	"mousse2": {"regrow": ["girolle", 300]},
+	"bolet": {"hp": 1, "drop": [["cepe", 1, 1]], "next": "mousse3"},
+	"mousse3": {"regrow": ["bolet", 360]},
+	"luisant": {"hp": 1, "drop": [["luisant", 1, 1]], "next": "mousse4"},
+	"mousse4": {"regrow": ["luisant", 300]},
 	"myrtillier": {"hp": 1, "drop": [["myrtille", 1, 3]], "next": "myrtillier_nu"},
 	"myrtillier_nu": {"regrow": ["myrtillier", 240]},
 	"navet": {"crop": 1},
 	"etoile": {"hp": 1, "drop": [["etoile", 1, 1]], "next": "", "regrow": ["", 150]},
-	"cepe": {"hp": 1, "drop": [["champignon", 1, 2]], "next": "", "regrow": ["", 220]},
+	"cepe": {"hp": 1, "drop": [["cepe", 1, 2]], "next": "", "regrow": ["", 220]},
 	"branche": {"hp": 1, "drop": [["bois", 1, 3]], "next": "", "regrow": ["", 220]},
 	"palissade": {"solid": 1, "plein": 1, "tourne": 1},
 	"porche": {"mobSolid": 1, "tourne": 1},
@@ -159,6 +177,8 @@ const OBJ := {
 	"etagere": {"solid": 1, "built": "etagere", "tourne": 1},
 	"plante": {"solid": 1, "built": "plante"},
 	"lanterne": {"solid": 1, "built": "lanterne"},
+	"lampion": {"solid": 1, "built": "lampion"},
+	"tabouret": {"solid": 1, "built": "tabouret"},
 	"banniere": {"solid": 1, "built": "banniere", "tourne": 1},
 	"trophee": {"solid": 1, "built": "trophee", "tourne": 1},
 	"lit": {"solid": 1, "built": "lit", "tourne": 1},
@@ -224,6 +244,12 @@ const TOOLS := [
 	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
 	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
 	{"id": "astre", "n": "Lampe étoile", "cat": "deco", "cost": {"bois": 1, "etoile": 2}, "put": "astre", "d": "Elle brille toute la nuit. Les étoiles tombent certaines nuits."},
+	{"id": "tabouret", "n": "Tabouret champignon", "cat": "deco", "cost": {"bois": 1, "champignon": 2}, "put": "tabouret", "teintes": "tissus"},
+	{"id": "lampion", "n": "Lampe champignon", "cat": "deco", "cost": {"bois": 1, "luisant": 3}, "put": "lampion", "d": "Elle brille toute la nuit, d’une lumière douce. Les luisants poussent dans le marais et sous terre."},
+	{"id": "champi", "n": "Champignons", "cat": "deco", "cost": {"champignon": 2}, "put": "champi", "d": "À poser devant chez toi. Cueillis, ils repoussent ; le marteau les enlève."},
+	{"id": "girolle", "n": "Girolles", "cat": "deco", "cost": {"girolle": 2}, "put": "girolle", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire."},
+	{"id": "bolet", "n": "Cèpes", "cat": "deco", "cost": {"cepe": 2}, "put": "bolet", "d": "À poser devant chez toi. On en trouve dans la Forêt-Noire, et partout le jour des cèpes."},
+	{"id": "luisant", "n": "Luisants", "cat": "deco", "cost": {"luisant": 2}, "put": "luisant", "d": "Ils brillent la nuit. On en trouve dans le marais et sous terre."},
 	{"id": "banniere", "n": "Bannière", "cat": "deco", "cost": {"bois": 2, "graine": 2}, "put": "banniere", "teintes": "tissus"},
 	{"id": "trophee", "n": "Trophée", "cat": "deco", "cost": {"bois": 2}, "put": "trophee", "teintes": "trophees"},
 	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
@@ -248,8 +274,9 @@ static func prix(id: String, teinte := 0) -> Dictionary:
 	var o := outil(id); var T: Array = TEINTES.get(o.get("teintes", ""), []); return T[teinte].get("cost", o.get("cost", {})) if teinte < T.size() else o.get("cost", {})
 ## Modèle d'un objet posé : « mur:2 » pour un mur de la teinte 2
 static func modele(o: String, teinte: int) -> String:
+	if o == "bolet": return "cepe"   # le cèpe du jour des cèpes, mais qui repousse
 	var k: String = MODELES_TEINTS.get(o, ""); return "%s:%d" % [o, mini(teinte, TEINTES[k].size() - 1)] if k else o
-const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
+const MODELES_TEINTS := {"pan_mur": "murs", "pan_fenetre": "murs", "pan_porte": "portes", "poteau": "murs", "sol": "sols", "tapis": "tissus", "lit": "tissus", "chaise": "tissus", "coussin": "tissus", "tabouret": "tissus", "banniere": "tissus", "trophee": "trophees", "passage": "passages"}
 
 ## Outils et armes tenus en main. Une valeur par niveau. Le gourdin et la houe de bois sont offerts ; le reste est dans RECETTES (même f, niv 0 à 3).
 ## n et d = nom et effet du premier niveau, img = modèles, dmg = dégâts aux monstres, coupe = décors qu'il abat, force = coups donnés au décor, plus = butin en plus, large = cases travaillées, portee = distance des sorts
@@ -329,6 +356,10 @@ const RECETTES := [
 	{"chez": "cuisine", "donne": ["tarte", 1], "n": "Tarte aux myrtilles", "d": "4 cœurs, évite 15 % des dégâts et soigne peu à peu", "img": "i_tarte", "cost": {"myrtille": 4, "oeuf": 1, "lait": 1}},
 	{"chez": "cuisine", "donne": ["kissel", 1], "n": "Kissel aux canneberges", "d": "3 cœurs, 1 dégât de plus et plus d’endurance", "img": "i_kissel", "cost": {"canneberge": 4, "lait": 1}},
 	{"chez": "cuisine", "donne": ["creme", 1], "n": "Crème aux plaquebières", "d": "4 cœurs, plus d’endurance et soigne peu à peu", "img": "i_creme", "cost": {"plaquebiere": 4, "lait": 1}},
+	{"chez": "cuisine", "donne": ["poelee", 1], "n": "Poêlée forestière", "d": "3 cœurs, 10 % plus rapide et évite 10 % des dégâts", "img": "i_poelee", "cost": {"champignon": 2, "girolle": 2}},
+	{"chez": "cuisine", "donne": ["brochette", 1], "n": "Brochette aux girolles", "d": "4 cœurs, 1 dégât de plus et 10 % plus rapide", "img": "i_brochette", "cost": {"gibier": 1, "girolle": 2}},
+	{"chez": "cuisine", "donne": ["veloute", 1], "n": "Velouté de cèpes", "d": "4 cœurs, évite 10 % des dégâts et soigne peu à peu", "img": "i_veloute", "cost": {"cepe": 2, "lait": 1}},
+	{"chez": "cuisine", "donne": ["luisante", 1], "n": "Soupe luisante", "d": "2 cœurs, plus d’endurance, et tu éclaires loin dans le noir", "img": "i_luisante", "cost": {"luisant": 2, "navet": 1}},
 ]
 ## Vêtements, purement décoratifs, cousus au métier à tisser. m = modèle, c = couleur d'origine ("" = couleur du joueur), jambe = modèle des jambes, cost = prix (sans prix : offert)
 ## 32 par liste au plus, et toujours ajouter à la fin : c'est le numéro qui est envoyé aux copains.

@@ -40,7 +40,7 @@ static func _boite(c: Color, r := 15, m := 10) -> StyleBoxFlat: var s := StyleBo
 func preparer(j: Node) -> void:
 	jeu = j; var R = j.rendu; var N := {"epee0": "epee0", "epee1": "epee1", "epee2": "epee2", "epee3": "epee3", "marteau": "marteau"}
 	for M in Donnees.MAINS.values(): for m in M.img: if m: N[m] = m
-	for k in Donnees.ITEMS: N[k] = {"pierre": "rocher", "navet": "navet3", "champignon": "champi"}.get(k, "i_" + k)
+	for k in Donnees.ITEMS: N[k] = "rocher" if k == "pierre" else Donnees.IMAGES.get(k, "i_" + k)
 	for o in Donnees.TOOLS: if o.has("cat") or o.id == "batir": N[o.id] = "i_" + o.id if Modeles.LISTE.has("i_" + o.id) else Donnees.modele("pan_" + o.id, 0) if o.id in Donnees.BORDS else Donnees.modele(o.id, 0)
 	for r in Donnees.RECETTES: N[r.img] = "i_" + r.img if Modeles.LISTE.has("i_" + r.img) else r.img
 	for k in Donnees.FORMES: N[k] = "i_" + k

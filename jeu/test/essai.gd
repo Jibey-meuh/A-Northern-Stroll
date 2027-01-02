@@ -79,7 +79,7 @@ func solo() -> void:
 			if l.contains("dire(") or l.contains("tr(") or l.contains("_texte(") or l.contains("_bouton(") or l.contains("etat(") or l.contains("coupe.emit("):
 				for r in re.search_all(l): var s := r.get_string(1).c_unescape(); if (s.contains(" ") or s.length() > 9) and not Langue.EN.has(s): manque.append(s)
 	print("  sans traduction : ", manque)
-	await animaux(); await cuisine(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
+	await animaux(); await cuisine(); await champignons(); await etablis(); await habits(); await foret(); await marais(); await monts(); await evenements(); await passants(); await villages(); await menus(); await tourner(); retour()   # à garder en dernier : le jeu se ferme
 func textes_villages() -> Array:
 	var L := []; for D in Donnees.ETALS.values() + Donnees.PAROLES.values(): L += [D.n, D.get("d", "Bois")]; for x in D.get("dit", []): if x is String: L.append(x)
 	for D in Donnees.ETALS.values(): for x in D.get("dit", []): L.append(x[1])
@@ -926,7 +926,7 @@ func cuisine() -> void:
 	var o := V(-3, -3); for y in range(-2, 9): for x in range(-2, 9): w().poser(o + Vector2i(x, y), 0, "")
 	J.P.inv = {"bois": 50, "pierre": 50, "poudre": 20}; w().poser(o, 0, "champi"); pres(o); await frapper(1); ok("champignon cueilli", J.P.inv.get("champignon", 0) == 1 and w().brut(o) == "mousse"); w().t += 310; ok("il repousse", w().objet(o) == "champi"); w().poser(o, 0, "")
 	var c := o + Vector2i(2, 2); pres(c); outil("cuisine"); J.construire(c); ok("cuisine posée", w().objet(c) == "cuisine"); outil("epee"); J._recharge = 0; J.agir(); ok("cuisine ouverte", J.ui.panneau.visible and J.ui.panneau.get_meta("etabli") == "cuisine")
-	J.P.inv.merge({"navet": 9, "lait": 5, "oeuf": 5, "champignon": 5, "gibier": 2, "graine": 5, "oreille": 2, "queue": 1, "aile": 1, "flamme": 1, "myrtille": 4, "canneberge": 4, "plaquebiere": 4}, true); J.ui.ouvrir_etabli("cuisine"); await process_frame
+	J.P.inv.merge({"navet": 9, "lait": 5, "oeuf": 5, "champignon": 5, "gibier": 2, "graine": 5, "oreille": 2, "queue": 1, "aile": 1, "flamme": 1, "myrtille": 4, "canneberge": 4, "plaquebiere": 4, "girolle": 4, "cepe": 2, "luisant": 2}, true); J.P.inv.champignon = 9; J.P.inv.lait = 6; J.P.inv.gibier = 3; J.P.inv.navet = 12; J.ui.ouvrir_etabli("cuisine"); await process_frame
 	for p in Donnees.PLATS:
 		if p == "philtre" or p.begins_with("tourte_"): continue   # il se prépare à la table de magie
 		var b: Button = null; for x in J.ui.panneau.find_children("r_i_" + p, "Button", true, false): if not x.is_queued_for_deletion(): b = x
@@ -941,6 +941,42 @@ func cuisine() -> void:
 	J._utiliser(a); await att(.3); ok("traversé avec la vache, pas la poule", J.moi.p.distance_to(Monde.centre(loin)) < 2 and m.p.distance_to(J.moi.p) < 2.5 and n.p.distance_to(p0) < 4); J._utiliser(loin); ok("et retour", J.moi.p.distance_to(Monde.centre(a)) < 2)
 	var copie := Monde.importer(w().exporter()); ok("portails relus", copie.passages.size() == 2); outil("marteau"); J.construire(a); ok("portail démonté", w().passages.size() == 1 and w().objet(a) == "")
 	w().animaux.clear(); w().modifs = avant; w().passages.clear(); w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J.P.teintes = {}; J._spawn = 0; outil("epee"); J.moi.pv = 10; J.ui.rafraichir()
+## Champignons : cueillir, poser devant chez soi, reprendre, manger, s'éclairer ; et où ils poussent
+func champignons() -> void:
+	if not J.actif: J.entrer("Essai")
+	J.rendu.charger(w()); J.ui.panneau.visible = false; J._spawn = 999; J.betes.clear(); w().animaux.clear(); J.moi.ko = 0.0; J.moi.forme = ""; var inv: Dictionary = J.P.inv.duplicate(); var avant: Dictionary = w().modifs.duplicate(true); var lampes := w().lampes.duplicate()
+	var o := V(-3, -3); for y in range(-1, 3): for x in range(-1, 3): w().poser(o + Vector2i(x, y), 0, "")
+	for k in Donnees.CHAMPIS:
+		var it: String = Donnees.CHAMPIS[k][0]; J.P.inv = {it: 2}; pres(o); outil(k); J.construire(o); ok("posé : " + k, w().objet(o) == k and J.P.inv[it] == 0)
+		await att(.1); outil("epee"); await frapper(1); ok("  cueilli", J.P.inv[it] == 1 and w().brut(o) == Donnees.CHAMPIS[k][1]); w().t += 370; ok("  il repousse", w().objet(o) == k)
+		ok("  gardé avec le monde", Monde.importer(w().exporter()).objet(o) == k); outil("marteau"); J.construire(o); ok("  enlevé au marteau", J.P.inv[it] == 2 and w().brut(o) == "")
+		J.moi.pv = 1; J.utiliser_objet(it); ok("  mangé cru", J.moi.pv == 1 + Donnees.SOINS[it] and J.P.inv[it] == 1)
+	J.P.inv = {"bois": 2, "luisant": 3, "champignon": 2}; outil("lampion"); J.construire(o); ok("lampe champignon", w().lampes.has(o)); outil("marteau"); J.construire(o); ok("  reprise entière", not w().lampes.has(o) and J.P.inv.luisant == 3 and J.P.inv.bois == 2)
+	outil("tabouret"); J.construire(o); ok("tabouret", w().objet(o) == "tabouret" and w().solide(Monde.centre(o)))
+	J.P.inv = {"luisante": 1}; J.utiliser_objet("luisante"); await att(2); ok("soupe luisante : on éclaire plus loin", J.bonus("lueur") == 1 and J.rendu.lueur > .8); J.P.plat = ""; J.P.plat_t = 0.0
+	# où ils poussent : chacun a son pays, et la prairie en a un peu
+	var vus := {}
+	for g in 3:
+		var m := Monde.new(100 + g)
+		for L in [["prairie", 600, 800], ["foret", 340, 460], ["marais", 130, 260]]:
+			for y in range(L[1], L[2], 2): for x in range(380, 640): var k := m.brut(Vector2i(x, y)); if Donnees.CHAMPIS.has(k): var b: String = ["prairie", "foret", "marais"][m.biome(Vector2(x, y))]; var D: Dictionary = vus.get_or_add(b, {}); D[k] = D.get(k, 0) + 1
+		for i in Monde.NB_DONJONS: for k in m.plan(i).o.values(): if Donnees.CHAMPIS.has(k): var D: Dictionary = vus.get_or_add("donjon", {}); D[k] = D.get(k, 0) + 1
+	print("  ", vus); ok("prairie : des champignons, pas de girolles", vus.prairie.get("champi", 0) > 30 and not vus.prairie.has("girolle")); ok("forêt : trois sortes", vus.foret.size() == 3); ok("marais et donjons : luisants", vus.marais.has("luisant") and vus.donjon.has("luisant") and vus.donjon.has("champi"))
+	w().modifs = avant; w().lampes = lampes; w()._blocs.clear(); J.rendu.charger(w()); J.P.inv = inv; J._spawn = 0; outil("epee"); J.moi.pv = 10; J.ui.rafraichir()
+func photos_champignons() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; J._ev = "x"; J._veille = 9999; Evenements.force = ""; Evenements.force_passant = ""; Ciel.forcee = 0; w().t = 60; J.P.inv = {"champignon": 6, "girolle": 5, "cepe": 4, "luisant": 7, "bois": 20, "navet": 3, "lait": 2, "gibier": 2, "poelee": 1, "veloute": 1, "brochette": 1, "luisante": 1}; J.ui.f_dire.visible = false
+	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1: w().poser(V(x, y), 0, "")
+	var o := V(-2, -4)
+	for i in 4: for c in [[Vector2i(i, 0), Vector2i.UP], [Vector2i(i, 2), Vector2i.DOWN]]: w().poser(Monde.arete(o + c[0], c[1]), 6, "porte" if i == 1 and c[1] == Vector2i.DOWN else "fenetre" if i == 3 else "mur", 0)
+	for i in 3: w().poser(Monde.arete(o + Vector2i(0, i), Vector2i.LEFT), 6, "mur", 0); w().poser(Monde.arete(o + Vector2i(3, i), Vector2i.RIGHT), 6, "mur", 0)
+	J._finir(w().piece(o), true); var L := ["champi", "girolle", "bolet", "luisant"]
+	for i in 4: w().poser(V(-3 + i, 1), 0, L[i]); w().poser(V(1 + i, 1), 0, L[i]); w().poser(V(3, -3 + i), 0, L[i]); w().poser(V(-3 + i, 3), 0, "tabouret", i)
+	w().poser(V(2, 3), 0, "lampion"); w().poser(V(-4, 1), 0, "lampion"); J.moi.p = Monde.centre(V(0, 2)); J.moi.a = .6; J.rendu.charger(w()); J.ui.rafraichir(); await att(2); J.ui.f_dire.visible = false; await photo("m_jour")
+	w().t = 250; J.ui.f_dire.visible = false; await photo("m_nuit"); J.P.plat = "luisante"; J.P.plat_t = 200.0; await att(3); J.ui.f_dire.visible = false; await photo("m_lueur"); J.P.plat = ""; J.changer_langue(); J.ui.ouvrir_etabli("cuisine"); await photo("m_cuisine"); J.ui.ouvrir_sac(true); await photo("m_sac"); J.ui.ouvrir_batir(); await att(2); await photo("m_batir")
+	J.ui.panneau.visible = false; J.changer_langue(); J.ui.ouvrir_batir(); await att(1); J.ui.panneau.find_children("*", "ScrollContainer", true, false)[-1].scroll_vertical = 1050; await att(3); await photo("m_deco")
+	J.ui.ouvrir_etabli("cuisine"); await process_frame; await process_frame; (J.ui.panneau.get_child(0) as ScrollContainer).scroll_vertical = 1500; await photo("m_plats"); J.ui.panneau.visible = false
+	for i in Monde.NB_DONJONS: var q := w().plan(i); var ici := Vector2i.ZERO; for c in q.o: if q.o[c] == "luisant" and w().libre(Monde.centre(Monde.origine(i) + c) + Vector2(1, 1), .25): ici = Monde.origine(i) + c; if ici: J.moi.p = Monde.centre(ici) + Vector2(1, 1); break
+	J.ui.f_dire.visible = false; J.betes.clear(); await photo("m_donjon"); J.P.plat = "luisante"; await att(3); J.betes.clear(); await photo("m_donjon2"); J.P.plat = ""; w().t = 260; J.moi.p = Monde.centre(w().isba) + Vector2(3, 9); await att(3); J.ui.f_dire.visible = false; await photo("m_marais")
 func photos_cuisine() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 16; w().t = 60; Ciel.forcee = 0; J.P.inv = {"navet": 6, "graine": 9, "gibier": 2, "lait": 2, "oeuf": 4, "champignon": 3, "bois": 20, "oreille": 2, "queue": 1, "aile": 1, "flamme": 2}; J.ui.f_dire.visible = false
 	for y in range(-7, 8): for x in range(-7, 9): if w().sol(V(x, y)) != 1 and not w().objet(V(x, y)) in ["", "fleur"]: w().poser(V(x, y), w().sol(V(x, y)), "")
