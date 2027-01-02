@@ -5,8 +5,8 @@ var J: Jeu; var mode := "solo"; var rates := 0
 func _initialize() -> void:
 	mode = OS.get_cmdline_user_args()[0]; seed(7)
 	J = load("res://jeu.tscn").instantiate(); root.add_child(J); await process_frame
-	J.P = {"nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
-	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J.ui._couleurs(J.ui.accueil.find_children("*", "HBoxContainer", true, false)[0])
+	J.P = {"id": 1, "nom": mode, "c": 1, "inv": {"graine": 5}, "epee": 0, "q": 0, "n": {}, "lit": null, "eco": false, "muet": true, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "equip": {}, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE_OUTILLEE.duplicate(), "bois": Donnees.A_MAIN.duplicate(), "piece": "", "barre_vue": true, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false}; J._reglages(); J.ui.rafraichir()
+	Animaux._id = 0; J.w = Monde.new(4242); J.rendu.charger(J.w); J._carnets = {}; J.ui.aller("persos")
 	await call(mode); print("FIN ", mode, " : ", "tout est OK" if rates == 0 else "%d RATÉ(S)" % rates); quit(rates)
 func ok(n: String, v: bool) -> void: print("  OK   " if v else "  RATÉ ", n); if not v: rates += 1
 func att(s: float) -> void: var f := Time.get_ticks_msec() + s * 1000; while Time.get_ticks_msec() < f: await process_frame
@@ -70,7 +70,7 @@ func solo() -> void:
 	J.sauver(); var h1 := w().exporter().hash(); var q1: int = J.P.q; var p1: Vector2 = J.moi.p; ok("nouveau monde", J.changer_monde(77) and w().graine == 77 and J.P.q == 0); ok("ancien monde retrouvé", J.changer_monde(4242) and w().exporter().hash() == h1 and J.P.q == q1 and J.moi.p == p1)
 	J._lire(); ok("relu après changement", w().graine == 4242)
 	var v1 := Monde.importer({"v": 1, "graine": 9, "t": 50.0, "boss1": true, "modifs": {Vector2i(38, 52): [4, "lit", 0.0], Vector2i(60, 5): [0, "", 0.0]}}); ok("village de la 0.2 repris", v1.boss1 and v1.modifs.size() == 1 and v1.objet(Monde.case_de(v1.depart) + Vector2i(2, 2)) == "lit")
-	await carte(); J.ui.ouvrir_mondes(); await att(.1); J.ui.fermer_mondes(); J.ui.accueil.visible = false; ok("écrans carte et mondes", true)
+	await carte(); J.ui.panneau.visible = false; await persos()
 	# tous les textes affichés ont leur traduction
 	var manque := []; var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for L in [Donnees.ITEMS.values(), Donnees.QUETES, Donnees.BIOMES, Ciel.NOMS, Donnees.TOOLS.map(func(x): return x.n), Donnees.TOOLS.map(func(x): return x.get("d", "Bois")), Donnees.RAYONS.values(), Donnees.FORMES_TOIT, Donnees.TEINTES.values().reduce(func(a, b): return a + b, []).map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.n), Donnees.RECETTES.map(func(x): return x.d), Donnees.ETABLIS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.n), Donnees.EVENEMENTS.values().map(func(x): return x.d), Donnees.ANNONCES.map(func(x): return x.d), textes_passants(), textes_villages(), Donnees.HABITS.values().map(func(x): return x.n), Donnees.BONNETS.values().map(func(x): return x.n), Donnees.ETABLIS.values().map(func(x): return x.d), Donnees.MOBS.values().map(func(x): return x.n), Donnees.ANIMAUX.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.n), Donnees.FORMES.values().map(func(x): return x.aide), Donnees.MOBS.values().map(func(x): return x.get("fin", "Bois")), Donnees.COMPETENCES.values().map(func(x): return x.n), Donnees.COMPETENCES.values().map(func(x): return x.d)]: for s in L: if not Langue.EN.has(s): manque.append(s)
@@ -625,7 +625,7 @@ func photos_carte() -> void:
 func menus() -> void:
 	if not J.actif: J.entrer("Essai")
 	var avant: Dictionary = J.P.inv.duplicate(); J.P.inv = {"bois": 200, "pierre": 200, "navet": 9, "poudre": 60, "graine": 20}; J.ui.rafraichir(); await process_frame
-	var L := {"Bâtir": J.ui.ouvrir_batir, "couleurs": J.ui.ouvrir_teintes.bind("toit"), "sac": J.ui.ouvrir_sac.bind(true, "partie"), "inventaire": J.ui.ouvrir_sac.bind(true, "objets"), "outils": J.ui.ouvrir_outils.bind(0), "annonces": J.ui.ouvrir_annonces, "mondes": J.ui.ouvrir_mondes}
+	var L := {"Bâtir": J.ui.ouvrir_batir, "couleurs": J.ui.ouvrir_teintes.bind("toit"), "sac": J.ui.ouvrir_sac.bind(true, "partie"), "inventaire": J.ui.ouvrir_sac.bind(true, "objets"), "outils": J.ui.ouvrir_outils.bind(0), "annonces": J.ui.ouvrir_annonces}
 	for k in Donnees.ETABLIS: L[k] = J.ui.ouvrir_etabli.bind(k)
 	var taille := root.size; root.size = Vector2i(800, 360); await process_frame   # téléphone couché : les menus dépassent plus vite
 	for n in L:
@@ -641,6 +641,38 @@ func menus() -> void:
 	J.ui.ouvrir_batir(); for i in 3: await process_frame
 	var t: Button = J.ui.panneau.get_child(-1).find_child("q_mur", true, false); var m := t.get_global_rect().get_center(); doigt(0, m, true); await process_frame; glisse(0, m + Vector2(2, 3), Vector2(2, 3)); await process_frame; doigt(0, m + Vector2(2, 3), false); for i in 3: await process_frame
 	ok("un appui un peu tremblant choisit toujours", J.ui.panneau.find_child("t_1", true, false) != null); J.ui.panneau.visible = false; J.P.inv = avant; J.ui.rafraichir(); root.size = taille; await process_frame
+## Accueil : plusieurs personnages, chacun son sac, ses objectifs et son lit ; anciennes parties gardées
+func persos() -> void:
+	if J.actif: J.sortir()
+	var B := func(n: String) -> Button: return J.ui.accueil.find_child(n, true, false)
+	var appuyer := func(n: String): B.call(n).pressed.emit()
+	for f in ["persos", "mondes"]: if DirAccess.dir_exists_absolute("user://" + f): for x in DirAccess.get_files_at("user://" + f): DirAccess.remove_absolute("user://%s/%s" % [f, x])
+	# une partie de la 0.19, avec un deuxième monde rangé
+	var P0: Dictionary = J.P.duplicate(true); var W0 := w(); var V1 := Monde.new(77); V1.poser(Vector2i(600, 600), 4, ""); var m1 := V1.exporter(); m1.merge({"q": 5, "n": {"bois": 9}, "lit": V1.depart, "p": V1.depart + Vector2(1, 0)}); Jeu._ranger(Jeu.MONDES, 77, m1)
+	var W := Monde.new(4242); W.poser(Vector2i(600, 600), 4, ""); var m0 := W.exporter(); m0.merge({"q": 12, "n": {"bois": 30}, "lit": W.depart, "p": W.depart + Vector2(0, 1)})
+	var j := Jeu.neuf(); j.erase("id"); j.merge({"nom": "Ancien", "c": 3, "inv": {"bois": 55}, "epee": 2, "q": 12, "n": {"bois": 30}, "lit": W.depart, "fr": true, "muet": true, "bois": Donnees.A_MAIN.duplicate()}, true)
+	var x := FileAccess.open(Jeu.FICHIER, FileAccess.WRITE); x.store_var({"joueur": j, "monde": m0, "p": m0.p}); x.close(); J._lire(); J._ouvrir(); J._reglages()
+	ok("partie de la 0.19 reprise", J.P.id == 1 and J.P.inv.bois == 55 and J.P.q == 12 and J.P.lit == W.depart and J.moi.p == m0.p and J.persos().size() == 1); J.ui.aller("persos"); ok("un personnage à choisir", B.call("p_1").text.contains("Ancien"))
+	appuyer.call("p_1"); ok("puis ses deux mondes", J.ui._vue == "monde" and B.call("m_4242").text.contains("13") and B.call("m_77").text.contains("6"))
+	# nouveau personnage dans le même monde
+	J.ui.reculer(); appuyer.call("nouveau"); J.ui.nom.text = " Bois "; appuyer.call("c_4"); J.changer_langue(); ok("changer de langue garde le prénom écrit", J.ui.nom.text == " Bois "); J.changer_langue(); appuyer.call("valider"); var id2: int = J.P.id
+	ok("nouveau départ : gourdin, sac vide, premier objectif", id2 != 1 and J.P.nom == "Bois" and J.P.c == 4 and J.P.q == 0 and J.P.inv == {"graine": 5} and J.possede("hache") < 0 and J.P.lit == null and w().graine == 4242 and w().sol(Vector2i(600, 600)) == 4 and J.P.fr)
+	appuyer.call("jouer"); ok("en jeu, gourdin en main", J.actif and Donnees.TOOLS[J.outil].id == "gourdin"); J.P.inv.bois = 3; J.P.q = 2; J.P.lit = w().depart + Vector2(2, 0); J.moi.p = w().depart + Vector2(0, 2); var ou: Vector2 = J.moi.p; J.sortir(); ok("quitter mène au choix du personnage", J.ui._vue == "persos" and J.ui.accueil.visible and B.call("p_%d" % id2) != null)
+	J._lire(); J._ouvrir(); ok("relu : toujours lui", J.P.id == id2 and J.P.q == 2 and J.moi.p == ou)
+	# il change de monde, puis l'ancien revient là où il était
+	J.ui.aller("monde"); appuyer.call("m_77"); ok("autre monde : rien fait encore", w().graine == 77 and J.P.q == 0 and J.P.inv.bois == 3); J.ui.aller("persos"); appuyer.call("p_1")
+	ok("l'ancien retrouve sac, monde, lit et place", J.P.id == 1 and J.P.inv.bois == 55 and J.P.epee == 2 and w().graine == 4242 and J.P.q == 12 and J.P.lit == W.depart and J.moi.p == m0.p and Donnees.TOOLS[J.outil].id != "gourdin")
+	J.ui.aller("monde"); appuyer.call("m_77"); ok("et son objectif dans son autre monde", J.P.q == 5 and J.P.n.bois == 9 and J.moi.p == m1.p); J._lire(); J._ouvrir(); ok("relu", J.P.id == 1 and w().graine == 77 and J.P.q == 5)
+	J.ui.aller("persos"); appuyer.call("p_%d" % id2); ok("le nouveau revient dans le monde 77", w().graine == 77 and J.P.q == 0 and J.P.inv.bois == 3); appuyer.call("m_4242"); ok("et à son objectif du 4242", J.P.q == 2 and J.moi.p == ou)
+	# code, recherche abandonnée, fiche, suppression
+	appuyer.call("code"); var ch: LineEdit = J.ui.accueil.find_child("champ", true, false); ch.text = "dragn lion koala"; appuyer.call("y_aller"); ch.text = Codes.ecrire(99); appuyer.call("y_aller"); ok("monde par son code", w().graine == 99 and B.call("m_99") != null)
+	appuyer.call("hasard"); ok("monde au hasard, liste repliée", not w().graine in [77, 99, 4242] and B.call("tous") != null); appuyer.call("tous"); ok("liste dépliée", J.ui._ordre.all(func(g): return B.call("m_%d" % g) != null))
+	J.rejoindre("Bois", "nulle part"); J.ui.reculer(); ok("revenir arrête la recherche", not J._attend and J.reseau._ecoute == null)
+	J.ui.aller("monde"); appuyer.call("modifier"); J.ui.nom.text = "Aulne"; appuyer.call("valider"); ok("renommé", J.P.nom == "Aulne" and J.P.id == id2); appuyer.call("modifier"); appuyer.call("supprimer"); ok("supprimer demande deux appuis", J.P.id == id2); appuyer.call("supprimer"); ok("supprimé, l'autre est intact", J.P.id == 1 and J.persos().size() == 1 and J.P.inv.bois == 55)
+	J.ui.aller("monde"); appuyer.call("m_4242"); ok("son monde aussi", J.P.q == 12 and not w().modifs.is_empty())
+	J.ui._ouvrir_atelier(false); for i in 2: appuyer.call("supprimer")
+	ok("plus personne : on en crée un", J.ui._vue == "heros" and J.ui._creer and B.call("supprimer") == null and not J.ui.reculer()); appuyer.call("valider"); ok("sans prénom", J.P.nom == J.tr("Promeneur") and J.ui._vue == "monde")
+	J.P = P0; J.w = W0; J._carnets = {}; J._avances = {}; J._reglages(); J.rendu.charger(W0); J.entrer("Essai"); J.moi.p = w().depart
 ## Le téléphone tourne pendant qu'un menu est ouvert ; aucun bouton ne sort de l'écran ni n'en recouvre un autre
 func tourner() -> void:
 	if not J.actif: J.entrer("Essai")
@@ -649,8 +681,8 @@ func tourner() -> void:
 		root.size = t; await process_frame; var e := Rect2(Vector2.ZERO, t); var B: Array = J.ui.touches.filter(func(b): return b.is_visible_in_tree() and not b in J.ui.outils); var faux := []
 		for b in B + J.ui.outils: if not e.encloses(Rect2(b.global_position, b.size)): faux.append(b.name)
 		for i in B.size(): for j in i: if B[i].position.distance_to(B[j].position) < 200 and (B[i].position + B[i].size / 2).distance_to(B[j].position + B[j].size / 2) < (B[i].size.x + B[j].size.x) / 2: faux.append([B[i].name, B[j].name])
-		for n in ["sac", "heros", "partie", "outils", "fiche", "batir", "teintes", "etabli", "vestiaire", "mondes", "accueil"]:
-			J.ui.accueil.visible = n == "accueil"; J.ui.panneau.visible = n != "accueil"
+		for n in ["sac", "heros", "partie", "outils", "fiche", "batir", "teintes", "etabli", "vestiaire", "persos", "atelier", "monde"]:
+			var accueil: bool = n in ["persos", "atelier", "monde"]; J.ui.accueil.visible = accueil; J.ui.panneau.visible = not accueil
 			match n:
 				"sac": J.ui.ouvrir_sac(true, "objets")
 				"heros", "partie": J.ui.ouvrir_sac(true, n)
@@ -660,19 +692,20 @@ func tourner() -> void:
 				"teintes": J.ui.ouvrir_teintes("toit")
 				"etabli": J.ui.ouvrir_etabli("cuisine")
 				"vestiaire": J.ui.ouvrir_vestiaire(true)
-				"mondes": J.ui.ouvrir_mondes()
-			J.ui.accueil.visible = n == "accueil"; for sens in [t, Vector2i(t.y, t.x), t]: root.size = sens; for i in 3: await process_frame
-			var l: float = (J.ui.accueil if n == "accueil" else J.ui.panneau).get_child(-1).get_child(0).get_child(0).size.x; if l > t.x: faux.append([n, l])
+				"atelier": J.ui._ouvrir_atelier(false)
+				"persos", "monde": J.ui.aller(n)
+			for sens in [t, Vector2i(t.y, t.x), t]: root.size = sens; for i in 3: await process_frame
+			var l: float = (J.ui.accueil if accueil else J.ui.panneau).get_child(-1).get_child(0).get_child(0).size.x; if l > t.x: faux.append([n, l])
 		J.ui.panneau.visible = false; J.ui.accueil.visible = false; ok("écran %s : tout est à sa place %s" % [t, faux], faux.is_empty())
-	root.size = Vector2i(800, 360); J.ui.accueil.visible = true; for i in 3: await process_frame
-	J.ui.village.grab_focus(); J.ui.decaler(200); var vu := J.ui.village.get_global_rect().end.y; J.ui.decaler(200); ok("le champ reste au-dessus du clavier", vu <= 160 and J.ui.village.get_global_rect().end.y == vu); J.ui.decaler(0); ok("clavier fermé : page remise", J.ui.accueil.position.y == 0); J.ui.village.release_focus(); J.ui.accueil.visible = false
+	root.size = Vector2i(800, 360); J.ui.accueil.visible = true; J.ui.aller("monde"); for i in 3: await process_frame
+	J.ui.accueil.get_child(0).ensure_control_visible(J.ui.village); await process_frame; J.ui.village.grab_focus(); J.ui.decaler(200); var vu := J.ui.village.get_global_rect().end.y; J.ui.decaler(200); ok("le champ reste au-dessus du clavier", vu <= 160 and J.ui.village.get_global_rect().end.y == vu); J.ui.decaler(0); ok("clavier fermé : page remise", J.ui.accueil.position.y == 0); J.ui.village.release_focus(); J.ui.accueil.visible = false
 	for i in 3: J.changer_ecran()
 	ok("sens de l'écran : trois choix", J.P.ecran == 0 and Interface.ECRANS.all(func(x): return Langue.EN.has(x))); J.P.inv = avant; J.P.pouvoirs = pv; J.P.pouvoir = po; J.ui.rafraichir(); root.size = taille; await process_frame
 ## Bouton retour du téléphone : menu, sauvegarder, puis deuxième appui pour quitter
 func retour() -> void:
 	var appui := func(): J.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	if J.actif: J.sortir()
-	appui.call(); ok("accueil : demande un deuxième appui", J.ui.l_etat.visible and J.ui.l_etat.text == Jeu.ENCORE); J.ui.ouvrir_mondes(); appui.call(); ok("retour ferme les mondes", J.ui.accueil.visible and not J.ui.panneau.visible); J.entrer("Essai")
+	appui.call(); ok("accueil : demande un deuxième appui", J.ui.l_etat.visible and J.ui.l_etat.text == Jeu.ENCORE); J.ui.aller("monde"); appui.call(); ok("retour : du monde au personnage", J.ui.accueil.visible and J.ui._vue == "persos"); J.ui._ouvrir_atelier(false); appui.call(); ok("retour : de la fiche au monde", J.ui._vue == "monde"); J.entrer("Essai")
 	var bouton := func(t: String): for bt in J.ui.panneau.find_children("*", "Button", true, false): if J.tr(bt.text) == t and not bt.is_queued_for_deletion(): bt.pressed.emit()
 	var ecrit := func(): return FileAccess.open(Jeu.FICHIER, FileAccess.READ).get_var().joueur.inv.get("bois", 0)
 	J.ui.panneau.visible = false; J.ui.ouvrir_sac(); appui.call(); ok("retour ferme le sac", J.actif and not J.ui.panneau.visible); appui.call(); ok("retour ouvre le menu", J.actif and J.ui.panneau.visible)
@@ -996,6 +1029,11 @@ func invite() -> void:
 func photo(n: String) -> void:
 	RenderingServer.render_loop_enabled = false; await att(.8); RenderingServer.render_loop_enabled = true; for i in 3: await process_frame   # rien n'est dessiné pendant l'attente ; à retirer si le jeu utilise un jour des particules de la carte graphique
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("user://%s.png" % n)
+## Accueil debout puis couché : personnages, création, mondes
+func photos_persos() -> void:
+	J.persos(); J.P.merge({"id": 1, "nom": "Jibey", "c": 1, "q": 12, "epee": 1, "fr": true, "muet": true}, true); J.P.equip = {"plastron": 2, "casque": 1, "sabots": 1}; J._reglages(); w().poser(V(1, 3), 0, "feu", 0); w().t = 60; J._mien = J._carnet(); J.creer_perso("Maïa", 5); J.P.merge({"q": 3, "habit": "robe", "bonnet": "lapin", "vetements": {"robe": 4, "lapin": 2}}, true); J.changer_monde(77); J.P.q = 1; J.creer_perso("Olaf", 3)
+	for t in [Vector2i(720, 1440), Vector2i(1600, 720)]:
+		root.size = t; var s: String = "d" if t.x < t.y else "c"; J.ui.aller("persos"); await att(1); await photo("h_persos_" + s); J.ui._ouvrir_atelier(true); J.ui.nom.text = "Sven"; await photo("h_creer_" + s); J.ui.reculer(); J.ui.aller("monde"); await photo("h_monde_" + s)
 func photos() -> void:
 	await att(1); await photo("accueil"); J.entrer("Stroller"); J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9}, true)
 	w().t = 60; J.moi.p = w().depart + Vector2(0, 1); var o := V(-3, -4)
@@ -1012,7 +1050,7 @@ func photos() -> void:
 func photos_couche() -> void:
 	var A := OS.get_cmdline_user_args(); root.size = Vector2i(int(A[1]), int(A[2])) if A.size() > 2 else Vector2i(1600, 720); await process_frame; await photo("p_accueil"); J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(0, 1); J.P.inv.merge({"bois": 60, "pierre": 40, "navet": 5, "poudre": 9, "laine": 3, "petale": 9}, true); J.P.pouvoirs = ["sanglier"]; J.P.pouvoir = "sanglier"; J.P.plat = Donnees.PLATS.keys()[0]; J.P.plat_t = 200.0
 	J.betes.append(Betes.nouvelle("twrch", J.moi.p + Vector2(-3, -5))); J.ui.rafraichir(); J.ui.dire("Code copié. Un copain qui l’écrit aura la même île.", 9); await photo("p_jeu"); J.betes.clear(); J.ui.f_dire.visible = false
-	var L := {"menu": J.ui.ouvrir_menu, "sac": J.ui.ouvrir_sac.bind(true), "batir": J.ui.ouvrir_batir, "teintes": J.ui.ouvrir_teintes.bind("toit"), "cuisine": J.ui.ouvrir_etabli.bind("cuisine"), "metier": J.ui.ouvrir_etabli.bind("metier"), "carte": J.ui.ouvrir_carte, "mondes": J.ui.ouvrir_mondes}
+	var L := {"menu": J.ui.ouvrir_menu, "sac": J.ui.ouvrir_sac.bind(true), "batir": J.ui.ouvrir_batir, "teintes": J.ui.ouvrir_teintes.bind("toit"), "cuisine": J.ui.ouvrir_etabli.bind("cuisine"), "metier": J.ui.ouvrir_etabli.bind("metier"), "carte": J.ui.ouvrir_carte}
 	for n in L: L[n].call(); await photo("p_" + n)
 	J.ui.panneau.visible = false
 func photos_heros() -> void:

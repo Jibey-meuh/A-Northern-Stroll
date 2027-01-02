@@ -5,8 +5,13 @@ const FICHIER := "user://northern_stroll.save"
 const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
-## Ce qui appartient au joueur et le suit d'un village à l'autre
-var P := {"nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+const PERSOS := "user://persos/"   ## les autres personnages du joueur, un fichier par numéro
+const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "barre_vue"]   ## réglages du téléphone, les mêmes pour tous les personnages
+## Un personnage tout neuf : ce qui lui appartient et le suit d'un village à l'autre
+static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.20), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+var P := neuf()
+var _carnets := {}   ## dans le monde ouvert, ce qu'y a laissé chaque personnage : numéro -> {q, n, lit, p}
+var _avances := {}   ## mondes rangés : graine -> {numéro du personnage: objectif}, lu une seule fois
 var _ecran := 0   ## sens de l'écran déjà demandé au téléphone
 var moi := {"id": 1, "p": Vector2.ZERO, "a": .8, "pv": 10, "marche": false, "coup": 0.0, "touche": false, "ko": 0.0, "c": 0, "epee": 0, "equip": 0, "inv": 0.0, "rec": Vector2.ZERO, "nb": 0, "forme": "", "roule": 0.0, "fonce": 0.0, "souffle": Donnees.ENDURANCE}   ## forme = transformation en cours, roule et fonce = temps restant d'esquive ou de charge, souffle = endurance
 var autres := {}; var betes: Array[Betes.Bete] = []; var outil := 0; var actif := false; var nom_village := ""
@@ -20,38 +25,102 @@ func _ready() -> void:
 	reseau.recu.connect(_recu); reseau.parti.connect(func(i): if autres.has(i): ui.dire(tr("%s est rentré à la maison.") % autres[i].nom, 2); autres.erase(i)); reseau.coupe.connect(_coupe); reseau.trouve.connect(func(_a): ui.etat("Village trouvé, on arrive…"))
 
 # ---------- sauvegarde ----------
+## Relit un personnage sauvé, même par une ancienne version
+func _relire_perso(j) -> Dictionary:
+	var Q := neuf(); if not j is Dictionary: return Q
+	for k in Q: if j.has(k) and (Q[k] == null or typeof(j[k]) == typeof(Q[k])): Q[k] = j[k]
+	if not j.has("bois"):   # avant la 0.19, ces outils étaient offerts
+		Q.bois = Donnees.A_MAIN.duplicate(); if not j.has("barre"): Q.barre = Donnees.BARRE_OUTILLEE.duplicate()
+	for f in Donnees.FORMES: if Q.inv.get(Donnees.FORMES[f].preuve, 0) > 0 and not f in Q.pouvoirs: Q.pouvoirs.append(f); Q.pouvoir = f   # boss vaincu avant la 0.4
+	Q.recents = Q.recents.filter(func(i): return i is String and Donnees.outil(i).has("cat"))
+	var vus := {}; for i in Q.barre: if i is String and i in Donnees.CASES: vus[i] = true
+	if Q.barre.size() != Donnees.BARRE.size() or vus.size() != Q.barre.size(): Q.barre = (Donnees.BARRE_OUTILLEE if Q.bois.size() >= Donnees.A_MAIN.size() else Donnees.BARRE).duplicate()
+	if Q.piece != "marteau" and not Donnees.outil(Q.piece).has("cat"): Q.piece = ""
+	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(Q[g]): Q[g] = GARDE_ROBE[g].keys()[0]
+	return Q
+## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.20 il n'y avait qu'un personnage, le numéro 1
+static func _lire_carnets(d) -> Dictionary:
+	var R := {}; if not d is Dictionary: return R
+	var C = d.get("carnets")
+	if not C is Dictionary: C = {1: {"q": d.get("q"), "n": d.get("n"), "lit": d.get("lit"), "p": d.get("p")}} if d.has("q") else {}
+	for i in C: if i is int and C[i] is Dictionary: R[i] = C[i]
+	return R
+func _ouvrir_carnet(c: Dictionary) -> void:
+	var q = c.get("q"); var n = c.get("n"); var l = c.get("lit"); P.q = clampi(q, 0, Donnees.QUETES.size() - 1) if q is int else 0; P.n = n if n is Dictionary else {}; P.lit = l if l is Vector2 else null; _placer(c.get("p"))
+static func _relire(f: String) -> Variant: var x := FileAccess.open(f, FileAccess.READ) if FileAccess.file_exists(f) else null; return x.get_var() if x else null
+## Écrit un fichier en entier, ou laisse l'ancien intact
+static func _ranger(dossier: String, nom: int, d: Dictionary) -> bool:
+	DirAccess.make_dir_recursive_absolute(dossier); var f := dossier + str(nom); var x := FileAccess.open(f + ".tmp", FileAccess.WRITE); if not x: return false
+	x.store_var(d); var faute := x.get_error(); x.close(); return faute == OK and DirAccess.rename_absolute(f + ".tmp", f) == OK
 func _lire() -> void:
 	var d = null; for f in [FICHIER, FICHIER + ".avant"]: if d == null and FileAccess.file_exists(f): var x := FileAccess.open(f, FileAccess.READ); d = x.get_var() if x else null; if not d is Dictionary: d = null
-	if d: for k in P: if d.get("joueur", {}).has(k) and (P[k] == null or typeof(d.joueur[k]) == typeof(P[k])): P[k] = d.joueur[k]
-	if d and d.get("joueur") is Dictionary and not d.joueur.has("bois"): P.bois = Donnees.A_MAIN.duplicate(); if not d.joueur.has("barre"): P.barre = Donnees.BARRE_OUTILLEE.duplicate()   # avant la 0.19, ces outils étaient offerts
-	for f in Donnees.FORMES: if P.inv.get(Donnees.FORMES[f].preuve, 0) > 0 and not f in P.pouvoirs: P.pouvoirs.append(f); P.pouvoir = f   # boss vaincu avant la 0.4
-	P.recents = P.recents.filter(func(i): return i is String and Donnees.outil(i).has("cat"))
-	var vus := {}; for i in P.barre: if i is String and i in Donnees.CASES: vus[i] = true
-	if P.barre.size() != Donnees.BARRE.size() or vus.size() != P.barre.size(): P.barre = (Donnees.BARRE_OUTILLEE if P.bois.size() >= Donnees.A_MAIN.size() else Donnees.BARRE).duplicate()
-	if P.piece != "marteau" and not Donnees.outil(P.piece).has("cat"): P.piece = ""
-	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(P[g]): P[g] = GARDE_ROBE[g].keys()[0]
-	w = Monde.importer(d.get("monde")) if d else null
+	if d: P = _relire_perso(d.get("joueur"))
+	w = Monde.importer(d.get("monde")) if d else null; _carnets = _lire_carnets(d.get("monde")) if w else {}
 	if not w: w = Monde.new(randi() % Codes.NB)
 	elif d.monde.get("v") == 1 and P.lit is Vector2: P.lit += w.depart - Monde.centre(Monde.VIEUX_DEPART)   # le village a déménagé sur la grande île
 	_placer(d.get("p") if d else null)
 func _ouvrir() -> void: rendu.charger(w); if w.ancien: _moderniser()
 ## Remet le joueur où il était, sinon au village
 func _placer(p) -> void: moi.p = p if p is Vector2 and w.libre(p, .25) else w.depart
-## Le monde du joueur, avec ce qui n'appartient qu'à ce monde : objectifs, lit, position
-func _carnet() -> Dictionary: var m := w.exporter(); m.merge({"q": P.q, "n": P.n, "lit": P.lit, "p": _rive if w.sol(Monde.case_de(moi.p)) == 1 and _rive else moi.p}); return m
+## Le monde ouvert, avec ce que chaque personnage y a laissé : objectifs, lit, position
+func _carnet() -> Dictionary:
+	var m := w.exporter(); var p: Vector2 = _rive if w.sol(Monde.case_de(moi.p)) == 1 and _rive else moi.p; _carnets[P.id] = {"q": P.q, "n": P.n, "lit": P.lit, "p": p}
+	m.merge({"carnets": _carnets.duplicate(), "p": p}); return m
 ## Passe à un autre monde. Le monde quitté est gardé : reprendre son code le rouvre tel quel. Le sac et l'épée suivent le joueur.
 func changer_monde(g: int) -> bool:
-	if g == w.graine: return true
-	if w.modifs or P.q > 0:   # un monde où rien n'a encore été fait n'encombre pas la liste
-		DirAccess.make_dir_recursive_absolute(MONDES); var x := FileAccess.open(MONDES + str(w.graine), FileAccess.WRITE); if not x: return false
-		x.store_var(_carnet()); var faute := x.get_error(); x.close(); if faute != OK: return false
-	var d = null; var f := MONDES + str(g)
-	if FileAccess.file_exists(f): var y := FileAccess.open(f, FileAccess.READ); d = y.get_var() if y else null; if not Monde.importer(d): return false
-	w = Monde.importer(d) if d else Monde.new(g); if not d: d = {}
-	P.q = clampi(d.get("q", 0), 0, Donnees.QUETES.size() - 1); P.n = d.get("n", {}); P.lit = d.get("lit"); betes.clear(); _coups.clear(); _placer(d.get("p")); _ouvrir(); _mien = _carnet(); _ecrire(); return true
+	_renoncer(); if g == w.graine: return true
+	var m := _carnet(); if w.modifs or _carnets.values().any(func(c): return c.get("q") is int and c.q > 0): if not _ranger(MONDES, w.graine, m): return false   # un monde où rien n'a encore été fait n'encombre pas la liste
+	var d = null; var f := MONDES + str(g); if FileAccess.file_exists(f): d = _relire(f); if not Monde.importer(d): return false
+	_avances.erase(w.graine); w = Monde.importer(d) if d else Monde.new(g); _carnets = _lire_carnets(d)
+	betes.clear(); _coups.clear(); _rive = Vector2.ZERO; _ouvrir_carnet(_carnets.get(P.id, {})); _ouvrir(); _mien = _carnet(); _ecrire(); return true
+## Objectif atteint par ce personnage dans un monde (0 : il n'y a encore rien fait)
+func avance(g: int) -> int:
+	if g == w.graine: return P.q
+	if not _avances.has(g): _avances[g] = {}; var C := _lire_carnets(_relire(MONDES + str(g))); for i in C: if C[i].get("q") is int: _avances[g][i] = C[i].q
+	return _avances[g].get(P.id, 0)
 func mondes() -> Array:
 	var L := [w.graine]; for f in DirAccess.get_files_at(MONDES): if f.is_valid_int() and int(f) != w.graine: L.append(int(f))
 	return L
+# ---------- personnages ----------
+## Tous les personnages, du plus ancien au plus récent. Celui qui joue est dans la sauvegarde, les autres ont chacun leur fichier
+func persos() -> Array:
+	var L := [P] if P.nom else []; if not DirAccess.dir_exists_absolute(PERSOS): return L
+	for f in DirAccess.get_files_at(PERSOS):
+		if not f.is_valid_int() or (int(f) == P.id and P.nom): continue
+		var d = _relire(PERSOS + f); if d is Dictionary and d.get("joueur") is Dictionary: var Q := _relire_perso(d.joueur); Q.id = int(f); L.append(Q)
+	L.sort_custom(func(a, b): return a.id < b.id); return L
+## Tenue d'un personnage qui ne joue pas
+func tenue_de(Q: Dictionary) -> int: var moi_meme := P; P = Q; var t := tenue(Q.habit, Q.bonnet); P = moi_meme; return t
+## Prend un autre personnage, et rouvre le dernier monde où il était. Celui qu'on quitte est rangé d'abord
+func choisir_perso(id: int, ranger := true) -> bool:
+	_renoncer(); if id == P.id and P.nom: return true
+	var d = _relire(PERSOS + str(id)); if not d is Dictionary or not d.get("joueur") is Dictionary: return false
+	if ranger and not _ranger_perso(): return false
+	_incarner(_relire_perso(d.joueur), id); var g = d.get("monde")
+	if not (g is int and g >= 0 and g < Codes.NB and g != w.graine and changer_monde(g)): _mien = _carnet(); _ecrire()
+	return true
+func creer_perso(nom: String, c: int) -> bool:
+	_renoncer(); if not _ranger_perso(): return false
+	var id := int(Time.get_unix_time_from_system()); for Q in persos(): id = maxi(id, Q.id + 1)
+	var N := neuf(); N.nom = _nommer(nom); N.c = c; _incarner(N, id); _mien = _carnet(); return _ecrire()
+func modifier_perso(nom: String, c: int) -> bool: P.nom = _nommer(nom); P.c = c; _mien = _carnet(); return _ecrire()
+## Retire pour toujours le personnage qui joue. Ses mondes restent
+func supprimer_perso() -> bool:
+	_renoncer(); var id: int = P.id; var L := persos().filter(func(Q): return Q.id != id); _carnets.erase(id)
+	if L: if not choisir_perso(L[0].id, false): return false
+	if not L: _incarner(neuf(), int(Time.get_unix_time_from_system())); _mien = _carnet(); if not _ecrire(): return false
+	_carnets.erase(id); if FileAccess.file_exists(PERSOS + str(id)): DirAccess.remove_absolute(PERSOS + str(id))
+	return true
+func _nommer(nom: String) -> String: return nom.strip_edges().left(14) if nom.strip_edges() else tr("Promeneur")
+func _ranger_perso() -> bool:
+	if not P.nom: return true
+	_carnet(); return _ranger(PERSOS, P.id, {"joueur": P, "monde": w.graine})
+func _incarner(Q: Dictionary, id: int) -> void:
+	for k in APPAREIL: Q[k] = P[k]
+	Q.id = id; P = Q; betes.clear(); _coups.clear(); _rive = Vector2.ZERO; moi.merge({"pv": 10, "ko": 0.0, "forme": "", "roule": 0.0, "fonce": 0.0, "rec": Vector2.ZERO, "souffle": souffle_max()}, true)
+	outil = 0 if possede("epee") >= 0 else Donnees.TOOLS.find(Donnees.outil("gourdin")); _ouvrir_carnet(_carnets.get(id, {}))
+## Arrête de chercher le village d'un copain
+func _renoncer() -> void: if _attend: _attend = false; reseau.quitter(); ui.etat("")
 func sauver() -> bool:
 	if not actif: return false
 	if reseau.hote(): _mien = _carnet()
@@ -68,9 +137,9 @@ func _notification(n: int) -> void:
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_WM_CLOSE_REQUEST: sauver(); if n == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if ui.panneau.visible and ui.panneau.get_meta("menu", false): quitter_jeu()   # deuxième appui
-		elif ui.panneau.visible and not actif: ui.fermer_mondes()
 		elif ui.panneau.visible: ui.panneau.visible = false
 		elif actif: ui.ouvrir_menu()
+		elif ui.reculer(): pass   # page précédente de l'accueil
 		elif ui.l_etat.text == ENCORE: get_tree().quit()
 		else: ui.etat(ENCORE)   # à l'accueil aussi, il faut deux appuis
 func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite(); _tourner()
@@ -1068,26 +1137,28 @@ func _toucher(e: Vector2) -> void:
 
 # ---------- accueil et coopération ----------
 func entrer(nom: String) -> void:
-	P.nom = nom.strip_edges().left(14) if nom.strip_edges() else tr("Promeneur"); actif = true; ui.accueil.visible = false; ui.hud.visible = true; ui.etat(""); moi.id = reseau.id(); if P.q == 0: outil = Donnees.TOOLS.find(Donnees.outil("hache"))
+	P.nom = _nommer(nom); actif = true; ui.accueil.visible = false; ui.hud.visible = true; ui.etat(""); moi.id = reseau.id(); if P.q == 0: outil = Donnees.TOOLS.find(Donnees.outil("hache"))
 	if possede(Donnees.TOOLS[outil].id) < 0: outil = Donnees.TOOLS.find(Donnees.outil("gourdin"))
 	ui.rafraichir(); sauver()
 	if P.q == 0 and not P.n.has("bois"): ui.dire("Glisse le pouce à gauche pour marcher. Le gros bouton coupe, frappe et construit.", 5)
 	elif not P.barre_vue: P.barre_vue = true; ui.dire("Nouveau : tes outils sont en bas. Appuie longtemps sur l’un d’eux pour en mettre un autre.", 5)
+func jouer() -> void: _renoncer(); entrer(P.nom)
 func heberger(nom: String, v: String) -> void:
 	if Reseau.simplifier(v).length() < 3: ui.etat("Choisis un nom de village d’au moins 3 lettres."); return
-	if not reseau.heberger(v): ui.etat("Impossible d’ouvrir le village sur ce téléphone."); return
+	_renoncer(); if not reseau.heberger(v): ui.etat("Impossible d’ouvrir le village sur ce téléphone."); return
 	nom_village = v; entrer(nom); ui.dire("Village ouvert ! Tes copains, sur le même Wi-Fi, touchent Rejoindre avec ce nom.", 5)
 func rejoindre(nom: String, v: String) -> void:
 	if v.strip_edges().length() < 3: ui.etat("Écris le nom du village à rejoindre."); return
 	P.nom = nom; _mien = _carnet(); _attend = reseau.rejoindre(v); nom_village = v; ui.etat("Recherche du village…" if _attend else "Recherche impossible sur ce réseau.")
 func _coupe(raison: String) -> void:
-	if actif: sortir()
+	if actif: sortir("monde")
 	_attend = false; ui.etat(raison)
-func sortir() -> void:
+## Revient à l'accueil : au choix du personnage, ou à celui du monde
+func sortir(vue := "persos") -> void:
 	var invite := not reseau.hote(); sauver(); if w.sol(Monde.case_de(moi.p)) == 1 and _rive: moi.p = _rive
 	reseau.quitter(); autres.clear(); betes.clear(); visiteur = {}; passant = {}; gens = []; _hameaux = {}; _ev = ""; _pa = ""; actif = false; ui.panneau.visible = false; ui.hud.visible = false; ui.accueil.visible = true; _stick = -1; _agir = -1; moi.id = 1; moi.ko = 0.0; moi.forme = ""
 	if invite and _mien: w = Monde.importer(_mien); _ouvrir(); _placer(_mien.get("p"))
-	ui.rafraichir()
+	ui.aller(vue)
 func _recu(sujet: String, d: Variant, de: int) -> void:
 	match sujet:   # tout ce qui vient du réseau est vérifié avant usage
 		"bonjour":

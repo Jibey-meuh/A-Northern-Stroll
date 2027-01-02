@@ -636,7 +636,7 @@ func icones(noms: Dictionary) -> Dictionary:
 const APERCU := Vector2i(192, 144)
 var _apercus := {}; var _a_photographier := []
 func apercu(id: String, te := 0, forme := 0, mur := 0) -> ImageTexture:
-	var cle := "%s:%d:%d:%d" % [id, te, forme if id == "toit" else 0, mur if id in ["toit", "porte", "etage"] else 0]
+	var cle := "%s:%d:%d:%d" % [id, te, forme if id in ["toit", "perso"] else 0, mur if id in ["toit", "porte", "etage"] else 0]
 	if not _apercus.has(cle):
 		_apercus[cle] = ImageTexture.create_from_image(Image.create_empty(APERCU.x, APERCU.y, false, Image.FORMAT_RGBA8)); _a_photographier.append([cle, id, te, forme, mur]); if _a_photographier.size() == 1: _photographier.call_deferred()
 	return _apercus[cle]
@@ -665,6 +665,8 @@ static func maquette(id: String, te: int, forme := 0, mur := 0) -> Array:
 		if fond: for i in h: pose.call("pan_mur:%d" % m, Vector3(0, y, i + .5), PI / 2)
 		for c in [[0, h, face or fond], [l, h, face or cote], [l, 0, cote or fond], [0, 0, fond]]: if c[2]: pose.call("poteau:%d" % m, Vector3(c[0], y, c[1]))
 	match id:
+		"perso":   # te = tenue, forme = couleur ; la septième est une silhouette
+			var M := mailles_habit(te, (Modeles.COULEURS + ["#8d80a0"])[forme]); for p in [[0, Vector3.ZERO], [1, Vector3(0, .68, 0)], [2, Vector3(-.12, .22, 0)], [2, Vector3(.12, .22, 0)]]: var q := Basis(Vector3.UP, .4); R.append([M[p[0]], Transform3D(q, q * p[1])])
 		"mur": piece.call(2, 2, 0, te, ["mur", "mur"], ["mur", "mur"], false)
 		"fenetre": piece.call(2, 2, 0, te, ["fenetre", "mur"], ["mur", "fenetre"], false)
 		"porte": piece.call(2, 1, 0, mur, ["porte", "mur"], ["mur"], false, te)
