@@ -47,6 +47,9 @@ const ITEMS := {
 	"collier": "Collier de Garm",
 	"ecaille": "Écaille de Nidhogg",
 	"etoile": "Éclat d’étoile",
+	"navet_grille": "Navet grillé",
+	"champignon_grille": "Champignons grillés",
+	"gibier_grille": "Gibier grillé",
 	"tourte": "Tourte au gibier rapide",
 	"soupe": "Soupe de navet",
 	"ragout": "Ragoût de gibier",
@@ -80,23 +83,30 @@ const RASES := ["", "herbe", "fleur", "tonte"] + PRES   ## décor si bas qu'un �
 const GERME := 90.0   ## secondes avant la première fleur
 const CHAMPIS := {"champi": ["champignon", "mousse"], "girolle": ["girolle", "mousse2"], "bolet": ["cepe", "mousse3"], "luisant": ["luisant", "mousse4"]}
 ## Objets à utiliser depuis le sac : l'effet est dans Jeu.utiliser_objet()
-const USAGES := ["potion", "retour", "oeuf", "lait", "myrtille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "canneberge", "kissel", "philtre", "plaquebiere", "creme", "tourte", "champignon", "girolle", "cepe", "luisant", "poelee", "veloute", "brochette", "luisante", "carte"]
-## Plats : un seul effet à la fois, pendant t secondes. coeurs = demi-cœurs rendus tout de suite, vite, pare, force, souffle = bonus, vie = secondes entre deux demi-cœurs rendus, lueur = le joueur éclaire plus loin la nuit et sous terre
+const USAGES := ["potion", "retour", "navet_grille", "champignon_grille", "gibier_grille", "soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "kissel", "philtre", "creme", "tourte", "poelee", "veloute", "brochette", "luisante", "carte"]   ## les ingrédients crus ne se mangent pas
+## Plats : un seul effet à la fois, pendant t secondes (sans t : il nourrit, sans rien changer d'autre). pv = points de vie rendus tout de suite, max = points de vie en plus tant que l'effet dure, vite, pare, force, souffle = bonus, vie = secondes entre deux fois SOIN points de vie, lueur = le joueur éclaire plus loin la nuit et sous terre
+const SOIN := 10
 const PLATS := {
-	"soupe": {"coeurs": 6, "t": 300.0, "souffle": 40}, "ragout": {"coeurs": 8, "t": 300.0, "force": 1}, "omelette": {"coeurs": 6, "t": 300.0, "vite": .15}, "crepes": {"coeurs": 4, "t": 300.0, "vie": 12.0},
-	"oreilles": {"coeurs": 4, "t": 300.0, "pare": .2}, "queue_rotie": {"coeurs": 8, "t": 300.0, "force": 1, "pare": .1}, "aile_flambee": {"coeurs": 6, "t": 300.0, "vite": .15, "souffle": 30},
-	"tarte": {"coeurs": 8, "t": 300.0, "pare": .15, "vie": 20.0},
-	"kissel": {"coeurs": 6, "t": 300.0, "force": 1, "souffle": 30}, "philtre": {"coeurs": 0, "t": 300.0, "vite": .25, "souffle": 40},
-	"creme": {"coeurs": 8, "t": 300.0, "vie": 12.0, "souffle": 30},
-	"poelee": {"coeurs": 6, "t": 300.0, "vite": .1, "pare": .1}, "veloute": {"coeurs": 8, "t": 300.0, "pare": .1, "vie": 15.0}, "brochette": {"coeurs": 8, "t": 300.0, "force": 1, "vite": .1}, "luisante": {"coeurs": 4, "t": 300.0, "souffle": 30, "lueur": 1},
+	"navet_grille": {"pv": 40}, "champignon_grille": {"pv": 30}, "gibier_grille": {"pv": 60},
+	"soupe": {"pv": 60, "max": 20, "t": 300.0, "souffle": 40}, "ragout": {"pv": 80, "max": 30, "t": 300.0, "force": 1}, "omelette": {"pv": 60, "max": 20, "t": 300.0, "vite": .15}, "crepes": {"pv": 40, "max": 20, "t": 300.0, "vie": 12.0},
+	"oreilles": {"pv": 40, "max": 20, "t": 300.0, "pare": .2}, "queue_rotie": {"pv": 80, "max": 30, "t": 300.0, "force": 1, "pare": .1}, "aile_flambee": {"pv": 60, "max": 30, "t": 300.0, "vite": .15, "souffle": 30},
+	"tarte": {"pv": 80, "max": 30, "t": 300.0, "pare": .15, "vie": 20.0},
+	"kissel": {"pv": 60, "max": 30, "t": 300.0, "force": 1, "souffle": 30}, "philtre": {"pv": 0, "t": 300.0, "vite": .25, "souffle": 40},
+	"creme": {"pv": 80, "max": 40, "t": 300.0, "vie": 12.0, "souffle": 30},
+	"poelee": {"pv": 60, "max": 20, "t": 300.0, "vite": .1, "pare": .1}, "veloute": {"pv": 80, "max": 30, "t": 300.0, "pare": .1, "vie": 15.0}, "brochette": {"pv": 80, "max": 30, "t": 300.0, "force": 1, "vite": .1}, "luisante": {"pv": 40, "max": 20, "t": 300.0, "souffle": 30, "lueur": 1},
 	# la tourte du marchand : un de ces effets, au hasard ; d = ce qu'on en pense
-	"tourte_vite": {"coeurs": 4, "t": 180.0, "vite": .3, "d": "Le gibier était vraiment rapide. Toi aussi, maintenant."},
-	"tourte_force": {"coeurs": 6, "t": 180.0, "force": 1, "d": "Elle est très bonne. C’est presque inquiétant."},
-	"tourte_vie": {"coeurs": 2, "t": 180.0, "vie": 12.0, "d": "Elle n’a aucun goût. C’est ce qui pouvait arriver de mieux."},
-	"tourte_lourde": {"coeurs": 4, "t": 90.0, "vite": -.25, "d": "Elle pèse sur l’estomac, et aussi sur les jambes."},
-	"tourte_sabot": {"coeurs": -2, "t": 90.0, "souffle": -30, "d": "Il y avait un sabot. Au moins un."},
+	"tourte_vite": {"pv": 40, "t": 180.0, "vite": .3, "d": "Le gibier était vraiment rapide. Toi aussi, maintenant."},
+	"tourte_force": {"pv": 60, "t": 180.0, "force": 1, "d": "Elle est très bonne. C’est presque inquiétant."},
+	"tourte_vie": {"pv": 20, "t": 180.0, "vie": 12.0, "d": "Elle n’a aucun goût. C’est ce qui pouvait arriver de mieux."},
+	"tourte_lourde": {"pv": 40, "t": 90.0, "vite": -.25, "d": "Elle pèse sur l’estomac, et aussi sur les jambes."},
+	"tourte_sabot": {"pv": -20, "t": 90.0, "souffle": -30, "d": "Il y avait un sabot. Au moins un."},
 }
-const SOINS := {"oeuf": 3, "lait": 5, "myrtille": 1, "canneberge": 1, "plaquebiere": 1, "champignon": 1, "girolle": 1, "cepe": 2, "luisant": 1}   ## demi-cœurs rendus quand on les mange
+## Points de vie du joueur : base, puis gout pour chaque plat différent déjà goûté et niveau pour chaque niveau de compétence, pour toujours. Un plat en ajoute encore tant que son effet dure (Jeu.pv_max)
+const VIE := {"base": 100, "gout": 3, "niveau": 1}
+## Guérison toute seule : après « calme » secondes sans être blessé, points de vie par seconde, et près d'un feu (à moins de « pres » cases)
+const REPOS := {"calme": 8.0, "seul": .5, "feu": 3.0, "pres": 3.3}
+## Plats qui comptent comme découvertes : ceux qui se préparent au feu ou à la cuisine
+static func a_gouter() -> Array: return RECETTES.filter(func(r): return r.chez in ["feu", "cuisine"]).map(func(r): return r.donne[0])
 
 ## Objets posés sur la carte. hp = coups, drop = [objet, min, max], next = ce qui reste, regrow = [redevient, secondes]
 ## solid = bloque, mobSolid = bloque les monstres, built = construit par les joueurs, crop = culture, plein = occupe toute la case, tourne = regarde le joueur qui le pose
@@ -314,7 +324,7 @@ const TOOLS := [
 	{"id": "matriochka", "n": "Matriochka", "cat": "deco", "cost": {"matriochka": 1}, "put": "matriochka", "d": "Un trésor du Marais slave. Une carte au trésor y mène ; on en trouve dans les donjons."},
 	{"id": "corne_boire", "n": "Corne à boire", "cat": "deco", "cost": {"corne_boire": 1}, "put": "corne_boire", "d": "Un trésor des Monts gelés. Une carte au trésor y mène ; on en trouve dans les donjons."},
 	{"id": "tableau", "n": "Annonces", "cat": "atelier", "cost": {"bois": 6}, "put": "tableau", "d": "Touche-le pour lire ce dont les gens du pays ont besoin. Les colporteurs s’arrêtent à côté."},
-	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu"},
+	{"id": "feu", "n": "Feu", "cat": "atelier", "cost": {"bois": 3, "pierre": 3}, "put": "feu", "d": "Touche-le pour griller navets, champignons et gibier. À côté, tu guéris plus vite."},
 	{"id": "cloture", "n": "Clôture", "cat": "jardin", "cost": {"bois": 1}, "put": "cloture", "d": "Elle se pose entre deux cases, comme les murs."},
 	{"id": "portillon", "n": "Portillon", "cat": "jardin", "cost": {"bois": 2}, "put": "portillon", "d": "Tu passes, les animaux non. Dans un enclos fermé, ils donnent deux fois plus."},
 	{"id": "myrtillier", "n": "Myrtillier", "cat": "jardin", "cost": {"myrtille": 3}, "put": "myrtillier_nu", "d": "Il donne des myrtilles, encore et encore. On en trouve dans la Forêt-Noire."},
@@ -381,13 +391,14 @@ const SORT := {"recharge": 1.1, "cout": 15.0, "v": 14.0}   ## bâton : secondes 
 
 ## Établis : titre et phrase d'accueil
 const ETABLIS := {
+	"feu": {"n": "Feu", "d": "Des grillades toutes simples, pour reprendre des forces"},
 	"forge": {"n": "Forge", "d": "Armes et outils"},
 	"armurerie": {"n": "Armurerie", "d": "Armures et équipements"},
 	"magie": {"n": "Table de magie", "d": "Sorts, potions et pierres"},
 	"metier": {"n": "Métier à tisser", "d": "Vêtements et teintures"},
 	"cuisine": {"n": "Cuisine", "d": "De bons plats, aux effets qui durent 5 minutes"},
 }
-## Recettes. chez = établi (ou « main » : dans le sac, sans établi), img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
+## Recettes (un plat n'a pas de « d » : son effet est lu dans PLATS). chez = établi (ou « main » : dans le sac, sans établi), img = modèle de l'icône. Soit f + niv = équipement gardé pour toujours (un niveau après l'autre), soit donne = [objet, nombre].
 ## Effet de l'équipement : pare = part des dégâts évités, vite = vitesse en plus. Pour les outils et les armes, les chiffres sont dans MAINS
 const RECETTES := [
 	{"chez": "main", "f": "hache", "niv": 0, "n": "Hachette de bois", "d": "Coupe un arbre en 3 ou 4 coups", "img": "hache0", "cost": {"bois": 4}},
@@ -417,23 +428,26 @@ const RECETTES := [
 	{"chez": "magie", "f": "baton", "niv": 1, "n": "Bâton de fée", "d": "Lance un trait magique de loin, 3 dégâts", "img": "baton", "cost": {"bois": 6, "poudre": 8}},
 	{"chez": "magie", "f": "baton", "niv": 2, "n": "Bâton d’aulne", "d": "4 dégâts, et touche de plus loin", "img": "baton2", "cost": {"aulne": 8, "poudre": 10}},
 	{"chez": "magie", "f": "baton", "niv": 3, "n": "Bâton de givre", "d": "5 dégâts, et touche d’encore plus loin", "img": "baton3", "cost": {"givre": 8, "plume": 2, "poudre": 12}},
-	{"chez": "magie", "donne": ["potion", 1], "n": "Potion de soin", "d": "Rend tous les cœurs", "img": "i_potion", "cost": {"navet": 2, "poudre": 1}},
+	{"chez": "magie", "donne": ["potion", 1], "n": "Potion de soin", "d": "Rend tous les points de vie", "img": "i_potion", "cost": {"navet": 2, "poudre": 1}},
 	{"chez": "magie", "donne": ["retour", 1], "n": "Pierre de retour", "d": "Ramène à la maison, même depuis un donjon", "img": "i_retour", "cost": {"pierre": 5, "poudre": 2}},
 	{"chez": "magie", "donne": ["philtre", 1], "n": "Philtre de légèreté", "d": "25 % plus rapide et plus d’endurance, 5 minutes", "img": "i_philtre", "cost": {"plume": 1, "roseau": 2, "poudre": 1}},
-	{"chez": "cuisine", "donne": ["soupe", 1], "n": "Soupe de navet", "d": "3 cœurs, et bien plus d’endurance", "img": "i_soupe", "cost": {"navet": 2, "lait": 1}},
-	{"chez": "cuisine", "donne": ["ragout", 1], "n": "Ragoût de gibier", "d": "4 cœurs, et 1 dégât de plus par coup", "img": "i_ragout", "cost": {"gibier": 1, "navet": 2}},
-	{"chez": "cuisine", "donne": ["omelette", 1], "n": "Omelette aux champignons", "d": "3 cœurs, et 15 % plus rapide", "img": "i_omelette", "cost": {"oeuf": 2, "champignon": 1}},
-	{"chez": "cuisine", "donne": ["crepes", 1], "n": "Crêpes", "d": "2 cœurs, puis un demi-cœur toutes les 12 secondes", "img": "i_crepes", "cost": {"oeuf": 1, "lait": 1, "graine": 2}},
-	{"chez": "cuisine", "donne": ["oreilles", 1], "n": "Oreilles croustillantes", "d": "2 cœurs, et évite 20 % des dégâts", "img": "i_oreilles", "cost": {"oreille": 2, "oeuf": 1}},
-	{"chez": "cuisine", "donne": ["queue_rotie", 1], "n": "Queue rôtie", "d": "4 cœurs, 1 dégât de plus et évite 10 % des dégâts", "img": "i_queue_rotie", "cost": {"queue": 1, "champignon": 2}},
-	{"chez": "cuisine", "donne": ["aile_flambee", 1], "n": "Aile flambée", "d": "3 cœurs, plus rapide et plus d’endurance", "img": "i_aile_flambee", "cost": {"aile": 1, "flamme": 1}},
-	{"chez": "cuisine", "donne": ["tarte", 1], "n": "Tarte aux myrtilles", "d": "4 cœurs, évite 15 % des dégâts et soigne peu à peu", "img": "i_tarte", "cost": {"myrtille": 4, "oeuf": 1, "lait": 1}},
-	{"chez": "cuisine", "donne": ["kissel", 1], "n": "Kissel aux canneberges", "d": "3 cœurs, 1 dégât de plus et plus d’endurance", "img": "i_kissel", "cost": {"canneberge": 4, "lait": 1}},
-	{"chez": "cuisine", "donne": ["creme", 1], "n": "Crème aux plaquebières", "d": "4 cœurs, plus d’endurance et soigne peu à peu", "img": "i_creme", "cost": {"plaquebiere": 4, "lait": 1}},
-	{"chez": "cuisine", "donne": ["poelee", 1], "n": "Poêlée forestière", "d": "3 cœurs, 10 % plus rapide et évite 10 % des dégâts", "img": "i_poelee", "cost": {"champignon": 2, "girolle": 2}},
-	{"chez": "cuisine", "donne": ["brochette", 1], "n": "Brochette aux girolles", "d": "4 cœurs, 1 dégât de plus et 10 % plus rapide", "img": "i_brochette", "cost": {"gibier": 1, "girolle": 2}},
-	{"chez": "cuisine", "donne": ["veloute", 1], "n": "Velouté de cèpes", "d": "4 cœurs, évite 10 % des dégâts et soigne peu à peu", "img": "i_veloute", "cost": {"cepe": 2, "lait": 1}},
-	{"chez": "cuisine", "donne": ["luisante", 1], "n": "Soupe luisante", "d": "2 cœurs, plus d’endurance, et tu éclaires loin dans le noir", "img": "i_luisante", "cost": {"luisant": 2, "navet": 1}},
+	{"chez": "feu", "donne": ["navet_grille", 1], "n": "Navet grillé", "img": "i_navet_grille", "cost": {"navet": 1}},
+	{"chez": "feu", "donne": ["champignon_grille", 1], "n": "Champignons grillés", "img": "i_champignon_grille", "cost": {"champignon": 2}},
+	{"chez": "feu", "donne": ["gibier_grille", 1], "n": "Gibier grillé", "img": "i_gibier_grille", "cost": {"gibier": 1}},
+	{"chez": "cuisine", "donne": ["soupe", 1], "n": "Soupe de navet", "img": "i_soupe", "cost": {"navet": 2, "lait": 1}},
+	{"chez": "cuisine", "donne": ["ragout", 1], "n": "Ragoût de gibier", "img": "i_ragout", "cost": {"gibier": 1, "navet": 2}},
+	{"chez": "cuisine", "donne": ["omelette", 1], "n": "Omelette aux champignons", "img": "i_omelette", "cost": {"oeuf": 2, "champignon": 1}},
+	{"chez": "cuisine", "donne": ["crepes", 1], "n": "Crêpes", "img": "i_crepes", "cost": {"oeuf": 1, "lait": 1, "graine": 2}},
+	{"chez": "cuisine", "donne": ["oreilles", 1], "n": "Oreilles croustillantes", "img": "i_oreilles", "cost": {"oreille": 2, "oeuf": 1}},
+	{"chez": "cuisine", "donne": ["queue_rotie", 1], "n": "Queue rôtie", "img": "i_queue_rotie", "cost": {"queue": 1, "champignon": 2}},
+	{"chez": "cuisine", "donne": ["aile_flambee", 1], "n": "Aile flambée", "img": "i_aile_flambee", "cost": {"aile": 1, "flamme": 1}},
+	{"chez": "cuisine", "donne": ["tarte", 1], "n": "Tarte aux myrtilles", "img": "i_tarte", "cost": {"myrtille": 4, "oeuf": 1, "lait": 1}},
+	{"chez": "cuisine", "donne": ["kissel", 1], "n": "Kissel aux canneberges", "img": "i_kissel", "cost": {"canneberge": 4, "lait": 1}},
+	{"chez": "cuisine", "donne": ["creme", 1], "n": "Crème aux plaquebières", "img": "i_creme", "cost": {"plaquebiere": 4, "lait": 1}},
+	{"chez": "cuisine", "donne": ["poelee", 1], "n": "Poêlée forestière", "img": "i_poelee", "cost": {"champignon": 2, "girolle": 2}},
+	{"chez": "cuisine", "donne": ["brochette", 1], "n": "Brochette aux girolles", "img": "i_brochette", "cost": {"gibier": 1, "girolle": 2}},
+	{"chez": "cuisine", "donne": ["veloute", 1], "n": "Velouté de cèpes", "img": "i_veloute", "cost": {"cepe": 2, "lait": 1}},
+	{"chez": "cuisine", "donne": ["luisante", 1], "n": "Soupe luisante", "img": "i_luisante", "cost": {"luisant": 2, "navet": 1}},
 ]
 ## Vêtements, purement décoratifs, cousus au métier à tisser. m = modèle, c = couleur d'origine ("" = couleur du joueur), jambe = modèle des jambes, cost = prix (sans prix : offert)
 ## 32 par liste au plus, et toujours ajouter à la fin : c'est le numéro qui est envoyé aux copains.
@@ -479,29 +493,29 @@ const LAMES := ["epee0", "epee1", "epee2", "hache", "pioche", "baton", "epee3", 
 ## souffle = longueur de son souffle glacé, droit devant lui
 ## v = vitesse, r = rayon, fuit = gibier qui se sauve, vue = distance de détection, nuit = n'apparaît que la nuit, biome = index dans BIOMES
 const MOBS := {
-	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 1, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2], ["oreille", 0, 1]]},
-	"follet": {"n": "Feu follet", "hp": 3, "v": 1.81, "dmg": 1, "r": 0.25, "vue": 5.31, "biome": 0, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 2], ["flamme", 0, 1]]},
-	"kobold": {"n": "Kobold", "hp": 8, "v": 1.69, "dmg": 2, "r": 0.34, "vue": 4.69, "biome": 1, "drop": [["corne", 0, 1], ["pierre", 1, 2], ["queue", 0, 1]]},
-	"nachtkrapp": {"n": "Nachtkrapp", "hp": 7, "v": 2.44, "dmg": 2, "r": 0.34, "vue": 5.94, "biome": 1, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 3], ["aile", 0, 1]]},
-	"schrat": {"n": "Schrat", "hp": 10, "v": 1.5, "dmg": 2, "r": 0.34, "vue": 5.0, "bond": 3.0, "biome": 1, "drop": [["aulne", 0, 1], ["myrtille", 0, 2], ["champignon", 0, 1]]},
-	"kikimora": {"n": "Kikimora", "hp": 11, "v": 2.1, "dmg": 2, "r": 0.3, "vue": 5.3, "biome": 2, "drop": [["laine", 0, 1], ["roseau", 0, 2], ["poudre", 0, 1]]},
-	"bolotnik": {"n": "Bolotnik", "hp": 15, "v": 1.2, "dmg": 3, "r": 0.36, "vue": 3.6, "bond": 3.0, "cache": 1, "biome": 2, "drop": [["canneberge", 0, 2], ["champignon", 0, 2], ["pierre", 0, 1]]},
-	"drekavac": {"n": "Drekavac", "hp": 10, "v": 2.2, "dmg": 2, "r": 0.3, "vue": 6.0, "nuit": 1, "onde": 1.7, "biome": 2, "drop": [["poudre", 1, 3], ["plume", 0, 1]]},
-	"draugr": {"n": "Draugr", "hp": 17, "v": 1.45, "dmg": 3, "r": 0.34, "vue": 5.0, "bond": 2.6, "biome": 3, "drop": [["givre", 0, 1], ["pierre", 0, 2], ["poudre", 0, 2]]},
-	"troll": {"n": "Troll", "hp": 28, "v": 1.15, "dmg": 3, "r": 0.5, "vue": 5.5, "nuit": 1, "onde": 1.9, "biome": 3, "drop": [["pierre", 2, 4], ["bois", 1, 3], ["champignon", 0, 2]]},
-	"mara": {"n": "Mara", "hp": 12, "v": 2.4, "dmg": 2, "r": 0.34, "vue": 6.0, "nuit": 1, "vole": 1, "biome": 3, "drop": [["poudre", 1, 3], ["laine", 0, 1]]},
+	"korrigan": {"n": "Korrigan", "hp": 4, "v": 1.44, "dmg": 10, "r": 0.31, "vue": 4.06, "biome": 0, "drop": [["poudre", 1, 1], ["graine", 0, 2], ["oreille", 0, 1]]},
+	"follet": {"n": "Feu follet", "hp": 3, "v": 1.81, "dmg": 10, "r": 0.25, "vue": 5.31, "biome": 0, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 2], ["flamme", 0, 1]]},
+	"kobold": {"n": "Kobold", "hp": 8, "v": 1.69, "dmg": 20, "r": 0.34, "vue": 4.69, "biome": 1, "drop": [["corne", 0, 1], ["pierre", 1, 2], ["queue", 0, 1]]},
+	"nachtkrapp": {"n": "Nachtkrapp", "hp": 7, "v": 2.44, "dmg": 20, "r": 0.34, "vue": 5.94, "biome": 1, "nuit": 1, "vole": 1, "drop": [["poudre", 1, 3], ["aile", 0, 1]]},
+	"schrat": {"n": "Schrat", "hp": 10, "v": 1.5, "dmg": 20, "r": 0.34, "vue": 5.0, "bond": 3.0, "biome": 1, "drop": [["aulne", 0, 1], ["myrtille", 0, 2], ["champignon", 0, 1]]},
+	"kikimora": {"n": "Kikimora", "hp": 11, "v": 2.1, "dmg": 20, "r": 0.3, "vue": 5.3, "biome": 2, "drop": [["laine", 0, 1], ["roseau", 0, 2], ["poudre", 0, 1]]},
+	"bolotnik": {"n": "Bolotnik", "hp": 15, "v": 1.2, "dmg": 30, "r": 0.36, "vue": 3.6, "bond": 3.0, "cache": 1, "biome": 2, "drop": [["canneberge", 0, 2], ["champignon", 0, 2], ["pierre", 0, 1]]},
+	"drekavac": {"n": "Drekavac", "hp": 10, "v": 2.2, "dmg": 20, "r": 0.3, "vue": 6.0, "nuit": 1, "onde": 1.7, "biome": 2, "drop": [["poudre", 1, 3], ["plume", 0, 1]]},
+	"draugr": {"n": "Draugr", "hp": 17, "v": 1.45, "dmg": 30, "r": 0.34, "vue": 5.0, "bond": 2.6, "biome": 3, "drop": [["givre", 0, 1], ["pierre", 0, 2], ["poudre", 0, 2]]},
+	"troll": {"n": "Troll", "hp": 28, "v": 1.15, "dmg": 30, "r": 0.5, "vue": 5.5, "nuit": 1, "onde": 1.9, "biome": 3, "drop": [["pierre", 2, 4], ["bois", 1, 3], ["champignon", 0, 2]]},
+	"mara": {"n": "Mara", "hp": 12, "v": 2.4, "dmg": 20, "r": 0.34, "vue": 6.0, "nuit": 1, "vole": 1, "biome": 3, "drop": [["poudre", 1, 3], ["laine", 0, 1]]},
 	"lievre_blanc": {"n": "Lièvre des neiges", "hp": 2, "v": 3.4, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 3, "fuit": 1, "drop": [["gibier", 1, 2]]},
 	"lievre": {"n": "Lièvre", "hp": 2, "v": 3.3, "dmg": 0, "r": 0.25, "vue": 4.0, "biome": 0, "fuit": 1, "drop": [["gibier", 1, 1]]},
 	"cerf": {"n": "Cerf", "hp": 6, "v": 3.1, "dmg": 0, "r": 0.4, "vue": 5.0, "biome": 1, "fuit": 1, "drop": [["gibier", 2, 3]]},
-	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 2, "r": 0.75, "vue": 28.13, "boss": 1, "appelle": "korrigan", "fin": "Twrch Trwyth est apaisé. Au nord, les ronces s’ouvrent sur la Forêt-Noire.", "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
-	"krampus": {"n": "Le Krampus", "hp": 75, "v": 1.7, "dmg": 2, "r": 0.5, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.0, "appelle": "kobold", "fin": "Le Krampus est apaisé, et sa cloche est à toi. Porte 3 bois d’aulne et 3 myrtilles à la pierre runique.", "drop": [["cloche", 1, 1], ["poudre", 4, 4]], "biome": -1},
-	"roi": {"n": "Le Roi des Aulnes", "hp": 110, "v": 1.6, "dmg": 3, "r": 0.5, "vue": 30.0, "boss": 1, "vole": 1, "onde": 2.8, "appelle": "reflet", "fin": "Le Roi des Aulnes est apaisé. Tout au nord, les ronces s’ouvrent sur le marais.", "drop": [["couronne", 1, 1], ["aulne", 4, 6], ["poudre", 6, 6]], "biome": -1},
-	"vodianoi": {"n": "Le Vodianoï", "hp": 110, "v": 1.5, "dmg": 3, "r": 0.55, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.0, "appelle": "bolotnik", "fin": "Le Vodianoï est apaisé, et sa tasse est à toi. Porte 3 roseaux et 3 canneberges à la maison sur pattes.", "drop": [["tasse", 1, 1], ["poudre", 5, 5]], "biome": -1},
-	"hutte": {"n": "La maison à pattes de poule", "hp": 70, "v": 1.9, "dmg": 3, "r": 0.8, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.3, "suite": "yaga", "fin": "La maison s’accroupit, et la porte claque : voilà Baba Yaga, dans son mortier ! Évite ses fioles.", "drop": [["bois", 3, 5]], "biome": -1},
-	"yaga": {"n": "Baba Yaga", "hp": 95, "v": 2.0, "dmg": 3, "r": 0.45, "vue": 30.0, "boss": 1, "vole": 1, "onde": 1.9, "appelle": "kikimora", "fin": "Baba Yaga est apaisée. Sa maison se rassoit, et sa table de magie t’est ouverte.", "drop": [["pilon", 1, 1], ["plume", 2, 3], ["poudre", 8, 8]], "biome": -1},
-	"garm": {"n": "Garm, le chien de garde", "hp": 125, "v": 2.1, "dmg": 3, "r": 0.55, "vue": 30.0, "boss": 1, "onde": 2.2, "appelle": "draugr", "fin": "Garm est apaisé, et son collier est à toi. Porte 3 cristaux de givre et 3 plaquebières au pied d’Yggdrasil.", "drop": [["collier", 1, 1], ["poudre", 6, 6]], "biome": -1},
-	"nidhogg": {"n": "Nidhogg, le dragon rongeur", "hp": 165, "v": 1.8, "dmg": 3, "r": 0.8, "vue": 30.0, "boss": 1, "vole": 1, "onde": 2.4, "souffle": 6.0, "appelle": "draugr", "fin": "Nidhogg est apaisé, et l’arbre-monde respire. Touche Yggdrasil quand tu es blessé : il te soigne.", "drop": [["ecaille", 1, 1], ["givre", 5, 7], ["poudre", 10, 10]], "biome": -1},
-	"reflet": {"n": "Reflet de brume", "hp": 3, "v": 1.7, "dmg": 1, "r": 0.35, "vue": 30.0, "vole": 1, "drop": [["poudre", 0, 1]], "biome": -1},
+	"twrch": {"n": "Twrch Trwyth, le sanglier maudit", "hp": 50, "v": 1.5, "dmg": 20, "r": 0.75, "vue": 28.13, "boss": 1, "appelle": "korrigan", "fin": "Twrch Trwyth est apaisé. Au nord, les ronces s’ouvrent sur la Forêt-Noire.", "drop": [["defense", 1, 1], ["poudre", 4, 4]], "biome": -1},
+	"krampus": {"n": "Le Krampus", "hp": 75, "v": 1.7, "dmg": 20, "r": 0.5, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.0, "appelle": "kobold", "fin": "Le Krampus est apaisé, et sa cloche est à toi. Porte 3 bois d’aulne et 3 myrtilles à la pierre runique.", "drop": [["cloche", 1, 1], ["poudre", 4, 4]], "biome": -1},
+	"roi": {"n": "Le Roi des Aulnes", "hp": 110, "v": 1.6, "dmg": 30, "r": 0.5, "vue": 30.0, "boss": 1, "vole": 1, "onde": 2.8, "appelle": "reflet", "fin": "Le Roi des Aulnes est apaisé. Tout au nord, les ronces s’ouvrent sur le marais.", "drop": [["couronne", 1, 1], ["aulne", 4, 6], ["poudre", 6, 6]], "biome": -1},
+	"vodianoi": {"n": "Le Vodianoï", "hp": 110, "v": 1.5, "dmg": 30, "r": 0.55, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.0, "appelle": "bolotnik", "fin": "Le Vodianoï est apaisé, et sa tasse est à toi. Porte 3 roseaux et 3 canneberges à la maison sur pattes.", "drop": [["tasse", 1, 1], ["poudre", 5, 5]], "biome": -1},
+	"hutte": {"n": "La maison à pattes de poule", "hp": 70, "v": 1.9, "dmg": 30, "r": 0.8, "vue": 30.0, "boss": 1, "saute": 1, "onde": 2.3, "suite": "yaga", "fin": "La maison s’accroupit, et la porte claque : voilà Baba Yaga, dans son mortier ! Évite ses fioles.", "drop": [["bois", 3, 5]], "biome": -1},
+	"yaga": {"n": "Baba Yaga", "hp": 95, "v": 2.0, "dmg": 30, "r": 0.45, "vue": 30.0, "boss": 1, "vole": 1, "onde": 1.9, "appelle": "kikimora", "fin": "Baba Yaga est apaisée. Sa maison se rassoit, et sa table de magie t’est ouverte.", "drop": [["pilon", 1, 1], ["plume", 2, 3], ["poudre", 8, 8]], "biome": -1},
+	"garm": {"n": "Garm, le chien de garde", "hp": 125, "v": 2.1, "dmg": 30, "r": 0.55, "vue": 30.0, "boss": 1, "onde": 2.2, "appelle": "draugr", "fin": "Garm est apaisé, et son collier est à toi. Porte 3 cristaux de givre et 3 plaquebières au pied d’Yggdrasil.", "drop": [["collier", 1, 1], ["poudre", 6, 6]], "biome": -1},
+	"nidhogg": {"n": "Nidhogg, le dragon rongeur", "hp": 165, "v": 1.8, "dmg": 30, "r": 0.8, "vue": 30.0, "boss": 1, "vole": 1, "onde": 2.4, "souffle": 6.0, "appelle": "draugr", "fin": "Nidhogg est apaisé, et l’arbre-monde respire. Touche Yggdrasil quand tu es blessé : il te soigne.", "drop": [["ecaille", 1, 1], ["givre", 5, 7], ["poudre", 10, 10]], "biome": -1},
+	"reflet": {"n": "Reflet de brume", "hp": 3, "v": 1.7, "dmg": 10, "r": 0.35, "vue": 30.0, "vole": 1, "drop": [["poudre", 0, 1]], "biome": -1},
 }
 
 ## Animaux à apprivoiser. aime = nourriture, amis = repas pour l'apprivoiser, donne = [objet, min, max] une fois nourri, après « attente » secondes, poids = fréquence, groupe = combien arrivent ensemble, croc = mord les monstres quand il suit un joueur
@@ -521,13 +535,13 @@ const NOMS := ["Alma", "Bruna", "Clover", "Dagny", "Elda", "Fern", "Gerda", "Haz
 ## discret = part de la vue normale des monstres, aide = phrase quand on la gagne
 ## nage = traverse l'eau, griffe = ne glisse pas sur la glace ; charge : souffle = longueur d'un souffle qui gèle les monstres, fiole = lance une potion à cette distance, elle frappe en cercle et soigne si elle touche, onde = frappe tout autour en retombant, traverse = passe à travers les monstres ; v = vitesse, t = durée, dmg = dégâts (et coups donnés aux arbres et aux rochers), cout = endurance
 const FORMES := {
-	"sanglier": {"n": "Forme du sanglier", "boss": "twrch", "preuve": "defense", "v": 1.3, "peau": 1, "charge": {"v": 10.0, "t": .55, "dmg": 4, "cout": 30.0}, "aide": "Son pouvoir est à toi ! Touche la tête de sanglier pour te transformer, puis le gros bouton pour charger."},
-	"bouc": {"n": "Forme du bouc", "boss": "krampus", "preuve": "cloche", "v": 1.2, "peau": 1, "charge": {"v": 8.5, "t": .5, "dmg": 5, "cout": 30.0, "onde": 2.0}, "aide": "Nouveau pouvoir, le bond du bouc : en retombant, tu frappes tout autour. Ton sac permet de changer de pouvoir."},
+	"sanglier": {"n": "Forme du sanglier", "boss": "twrch", "preuve": "defense", "v": 1.3, "peau": 10, "charge": {"v": 10.0, "t": .55, "dmg": 4, "cout": 30.0}, "aide": "Son pouvoir est à toi ! Touche la tête de sanglier pour te transformer, puis le gros bouton pour charger."},
+	"bouc": {"n": "Forme du bouc", "boss": "krampus", "preuve": "cloche", "v": 1.2, "peau": 10, "charge": {"v": 8.5, "t": .5, "dmg": 5, "cout": 30.0, "onde": 2.0}, "aide": "Nouveau pouvoir, le bond du bouc : en retombant, tu frappes tout autour. Ton sac permet de changer de pouvoir."},
 	"brume": {"n": "Forme de brume", "boss": "roi", "preuve": "couronne", "v": 1.5, "peau": 0, "discret": .35, "charge": {"v": 14.0, "t": .35, "dmg": 3, "cout": 25.0, "traverse": 1}, "aide": "Nouveau pouvoir, le pas de brume : tu cours vite, les monstres te voient à peine, et tu passes à travers eux."},
-	"grenouille": {"n": "Forme de la grenouille", "boss": "vodianoi", "preuve": "tasse", "v": 1.25, "peau": 1, "nage": 1, "charge": {"v": 10.0, "t": .5, "dmg": 4, "cout": 20.0, "onde": 1.5}, "aide": "Nouveau pouvoir, la grenouille : tu nages, tu traverses étangs et rivières, et tu sautes loin."},
-	"sorciere": {"n": "Forme de la sorcière", "boss": "yaga", "preuve": "pilon", "v": 1.35, "peau": 1, "charge": {"v": 0.0, "t": .3, "dmg": 5, "cout": 30.0, "onde": 2.0, "fiole": 3.5}, "aide": "Nouveau pouvoir, la magie des potions : lance une fiole. Si elle touche un monstre, toi et tes copains proches regagnez un demi-cœur."},
-	"loup": {"n": "Forme du loup", "boss": "garm", "preuve": "collier", "v": 1.6, "peau": 1, "griffe": 1, "charge": {"v": 12.0, "t": .45, "dmg": 5, "cout": 18.0}, "aide": "Nouveau pouvoir, le loup : tu cours très vite, sans glisser sur la glace, et ta charge fatigue peu."},
-	"dragon": {"n": "Forme du dragon", "boss": "nidhogg", "preuve": "ecaille", "v": 1.4, "peau": 2, "griffe": 1, "charge": {"v": 0.0, "t": .35, "dmg": 4, "cout": 30.0, "souffle": 4.5}, "aide": "Nouveau pouvoir, le souffle de givre : il gèle sur place les monstres devant toi, pendant 3 secondes."},
+	"grenouille": {"n": "Forme de la grenouille", "boss": "vodianoi", "preuve": "tasse", "v": 1.25, "peau": 10, "nage": 1, "charge": {"v": 10.0, "t": .5, "dmg": 4, "cout": 20.0, "onde": 1.5}, "aide": "Nouveau pouvoir, la grenouille : tu nages, tu traverses étangs et rivières, et tu sautes loin."},
+	"sorciere": {"n": "Forme de la sorcière", "boss": "yaga", "preuve": "pilon", "v": 1.35, "peau": 10, "charge": {"v": 0.0, "t": .3, "dmg": 5, "cout": 30.0, "onde": 2.0, "fiole": 3.5}, "aide": "Nouveau pouvoir, la magie des potions : lance une fiole. Si elle touche un monstre, toi et tes copains proches regagnez 10 PV."},
+	"loup": {"n": "Forme du loup", "boss": "garm", "preuve": "collier", "v": 1.6, "peau": 10, "griffe": 1, "charge": {"v": 12.0, "t": .45, "dmg": 5, "cout": 18.0}, "aide": "Nouveau pouvoir, le loup : tu cours très vite, sans glisser sur la glace, et ta charge fatigue peu."},
+	"dragon": {"n": "Forme du dragon", "boss": "nidhogg", "preuve": "ecaille", "v": 1.4, "peau": 20, "griffe": 1, "charge": {"v": 0.0, "t": .35, "dmg": 4, "cout": 30.0, "souffle": 4.5}, "aide": "Nouveau pouvoir, le souffle de givre : il gèle sur place les monstres devant toi, pendant 3 secondes."},
 }
 ## Compétences : elles montent quand on les pratique, jusqu'au niveau NIVEAU_MAX. Leurs effets sont dans Jeu (chercher « niveau( »).
 const COMPETENCES := {
@@ -563,7 +577,7 @@ const QUETES := [
 	"Laboure la terre avec la houe",
 	"Sème 3 graines de navet",
 	"Construis 4 murs pour ta maison",
-	"Pose un feu : les monstres le craignent",
+	"Pose un feu : il éloigne les monstres, et on y grille ses repas",
 	"Pose un lit, puis touche-le pour dormir",
 	"Pose une forge, touche-la et forge l’épée de pierre",
 	"Récolte 3 navets mûrs",
