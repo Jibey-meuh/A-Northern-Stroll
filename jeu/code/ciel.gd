@@ -11,18 +11,20 @@ const NOMS := ["Beau temps", "Nuageux", "Pluie", "Orage"]
 const BRUME := Color("b4d2c8")
 const BUEE := Color("cfc79a")   ## brume dorée du marais
 const POUDRIN := Color("dce8f6")   ## air glacé des monts
+const ROUSSE := Color("c4614a")   ## lumière de la lune rousse
 const AURORE := Color("4fb8a8")
 const TRANCHE := 70.0   ## durée d'une météo
 
 static var forcee := -1   ## pour les essais
 static func meteo(w: Monde) -> int:
 	if forcee >= 0: return forcee
+	var ev := Evenements.fiche(w); if ev.has("ciel"): return ev.ciel
 	var n := int(w.t / TRANCHE); var r := Monde.h(n, 17, w.graine)
 	return 0 if n < 2 or r < .5 else 1 if r < .7 else 2 if r < .9 else 3   # le premier matin est toujours beau
 
 var soleil := DirectionalLight3D.new(); var appoint := DirectionalLight3D.new(); var env := Environment.new()
 var _dome := MeshInstance3D.new(); var _pluie := MeshInstance3D.new(); var _nuages := MultiMeshInstance3D.new(); var _U: ShaderMaterial; var _UP: ShaderMaterial; var _mn: StandardMaterial3D; var _neige := MeshInstance3D.new(); var _UN: ShaderMaterial; var _derive := 0.0
-var _couv := 0.0; var _eclair := 0.0; var _prochain := 4.0
+var _rousse := 0.0; var _couv := 0.0; var _eclair := 0.0; var _prochain := 4.0
 var etat := {"nuit": 0.0, "vent": .05, "pluie": 0.0, "eclair": false, "couvert": 0.0, "abri": false, "foret": 0.0, "marais": 0.0, "neige": 0.0}   ## foret, marais, neige = part de brume, de 0 à 1 dans la Forêt-Noire, le Marais slave et les Monts gelés
 
 func _ready() -> void:
@@ -51,7 +53,7 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) 
 	var A: Array = AMB[i]; var B: Array = AMB[i + 1]; var k: float = (s - A[0]) / (B[0] - A[0]); var M := meteo(w)
 	if Monde.sous_terre(Vector2(c.x, c.z)): return _dessous()
 	soleil.visible = true; appoint.light_energy = .12; var ici := w.biome(Vector2(c.x, c.z)); etat.foret = lerpf(etat.foret, float(ici == 1), minf(1, dt * .8)); etat.marais = lerpf(etat.marais, float(ici == 2), minf(1, dt * .8)); etat.neige = lerpf(etat.neige, float(ici == 3), minf(1, dt * .8)); var br := maxf(maxf(etat.foret, etat.marais), etat.neige * .8)
-	_couv = lerpf(_couv, [0.0, .4, .72, .95][M], minf(1, dt * .5)); etat.pluie = lerpf(etat.pluie, [0.0, 0.0, .5, .85][M], minf(1, dt * .6)); etat.vent = lerpf(etat.vent, [.05, .08, .1, .26][M], minf(1, dt * .6))
+	_couv = lerpf(_couv, [0.0, .4, .72, .95][M], minf(1, dt * .5)); etat.pluie = lerpf(etat.pluie, [0.0, 0.0, .5, .85][M], minf(1, dt * .6)); etat.vent = lerpf(etat.vent, [.05, .08, .1, .26][M] + Evenements.fiche(w).get("vent", 0.0), minf(1, dt * .6))
 	etat.couvert = _couv; etat.eclair = false
 	if M == 3 and etat.pluie > .5:
 		_prochain -= dt
@@ -65,6 +67,7 @@ func maj(w: Monde, t: float, dt: float, c: Vector3, loin: float, abri := false) 
 	soleil.light_color = A[3].lerp(B[3], k); soleil.light_energy = lerpf(A[4], B[4], k) * (1 + (1 - el) * .75) * (1 - _couv * .72) * passage + _eclair
 	env.ambient_light_color = A[5].lerp(B[5], k); env.ambient_light_energy = lerpf(A[6], B[6], k) * (1 - _couv * .1) + _eclair * .5
 	var aurore: float = etat.neige * etat.nuit * (1 - _couv * .8); if aurore > .01: env.ambient_light_color = env.ambient_light_color.lerp(AURORE, aurore * (.3 + sin(t * .35) * .12))
+	_rousse = lerpf(_rousse, etat.nuit if Evenements.fiche(w).has("butin") else 0.0, minf(1, dt * .8)); if _rousse > .01: env.ambient_light_color = env.ambient_light_color.lerp(ROUSSE, _rousse * .55); soleil.light_color = soleil.light_color.lerp(ROUSSE, _rousse * .6)
 	if soleil.shadow_enabled:   # ce moteur de rendu ajoute une lumière à ombres APRÈS conversion des couleurs : on calcule l'énergie qui donne le bon total
 		var a_: Color = env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy; var s_: Color = soleil.light_color.srgb_to_linear() * soleil.light_energy; var r := Color.BLACK
 		for n in 3: r[n] = pow(pow(a_[n] + s_[n], .4545) - pow(a_[n], .4545), 2.2)

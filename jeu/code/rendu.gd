@@ -3,7 +3,7 @@ class_name Rendu extends Node3D
 
 const B := Monde.B
 const SOUPLES := {"arbre": 1.0, "sapin": 1.0, "aulne": 1.1, "saule": 1.5, "roseau": 1.6, "canneberge": .8, "myrtillier": .8, "epicea": .8, "bouleau": 1.3, "plaquebiere": .8, "herbe": 1.6, "fleur": 1.3, "navet1": 1.0, "navet2": 1.0, "navet3": .6}
-const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu"]
+const PLATS := ["labour", "tonte", "gravats", "fleur", "champi", "paroi", "myrtillier", "myrtillier_nu", "canneberge", "canneberge_nu", "roseau", "nenuphar", "plaquebiere", "plaquebiere_nu", "etoile", "cepe", "branche"]
 const ETAGE := 1.34              ## hauteur d'un étage
 const PENTE := .62               ## hauteur gagnée par case de toit, en partant du bord
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
@@ -405,7 +405,7 @@ static func mailles_habit(eq: int, col: String) -> Array:
 func _bete(m: Betes.Bete, dt: float) -> void:
 	var M := m.def(); var boss := M.has("boss"); var P = _betes.get(m.id)
 	if not P:
-		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 1; mt.specular_mode = 2; mt.emission_enabled = true; mt.emission = Color("5fe0ff") if m.k == "follet" else Color.WHITE; _maille(m.k, b, Vector3.ZERO, "", mt)
+		var g := Node3D.new(); var b := Node3D.new(); g.add_child(b); add_child(g); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 1; mt.specular_mode = 2; mt.emission_enabled = true; mt.emission = Color("5fe0ff") if m.k == "follet" else Color.WHITE; _maille(m.mod if m.mod else m.k, b, Vector3.ZERO, "", mt)
 		P = {"g": g, "b": b, "m": mt, "ailes": [], "rond": null, "s": 0, "ts": t}
 		if M.has("onde"): P.rond = _maille_ronde(Color(1, .23, .32, .45) if m.k != "drekavac" else Color(.62, .5, 1, .5)); P.rond.scale = Vector3(M.onde, 1, M.onde); g.add_child(P.rond)
 		if M.has("souffle"): P.cone = _maille_cone(Color(1, .23, .32, .45)); P.cone.scale = Vector3(M.souffle, 1, M.souffle); P.cone.position.y = .15; g.add_child(P.cone)
@@ -447,9 +447,15 @@ func _lot_animaux(k: String) -> Array:
 		var mi := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Modeles.maillage("a_" + k + ["", "_tete", "_patte"][i]); mm.instance_count = MAX_LOT * (4 if i == 2 else 1); mm.visible_instance_count = 0
 		mi.multimesh = mm; mi.material_override = _mat_sol; mi.cast_shadow = 1 if i == 0 else 0; add_child(mi); L.append(mm)
 	_lots[k] = L; return L
+var ronde := []; var decor := []; var _figures := {}   ## passants : animaux en plus, et modèles posés [modèle, position, orientation]
+func _figurer() -> void:
+	for d in decor:
+		if not _figures.has(d[0]): _figures[d[0]] = _maille(d[0], self, Vector3.ZERO, "", _mat_sol)
+		var n: Node3D = _figures[d[0]]; n.position = pos3(d[1]); n.rotation.y = d[2]; n.scale.y = 1 + sin(t * 1.6) * .012
+	for k in _figures.keys(): if not decor.any(func(d): return d[0] == k): _figures[k].queue_free(); _figures.erase(k)
 func _troupeau(p: Vector2, pas: float) -> void:
 	var dt := pas
-	var nb := {}; var vus := {}; _tour += 1; var L0 := w.animaux.filter(func(m): return Monde.au_sol(m.p).distance_to(p) < 27 and not _invisible(m.p)); var rang := L0.map(func(m): return m.id); var tout: bool = rang != _rang; _rang = rang
+	var nb := {}; var vus := {}; _tour += 1; var L0 := (w.animaux + ronde if ronde else w.animaux).filter(func(m): return Monde.au_sol(m.p).distance_to(p) < 27 and not _invisible(m.p)); var rang := L0.map(func(m): return m.id); var tout: bool = rang != _rang; _rang = rang
 	for m: Animaux.Animal in L0:
 		if nb.get(m.k, 0) >= MAX_LOT: continue
 		var i: int = nb.get(m.k, 0); nb[m.k] = i + 1; vus[m.id] = true; var n: int = 1 if m.suit or m.saut > 0 else 2 if m.s == 1 else 4; if not tout and (_tour + i) % n: continue   # tranquille, il est redessiné une image sur deux, au repos une sur quatre
@@ -488,6 +494,10 @@ func _animer_traits(dt: float) -> void:
 	for i in range(_traits.size() - 1, -1, -1):
 		var v: Dictionary = _traits[i]; v.t += dt; v.n.position = v.de.lerp(v.vers, minf(1, v.t / v.d)); v.n.rotation = Vector3(t * 9, t * 13, 0); v.n.scale = Vector3.ONE * (1 + sin(t * 40) * .2)
 		if v.t >= v.d: v.n.queue_free(); _traits.remove_at(i); poussiere("magie", v.p, .6)
+## Étoile filante : un trait clair descend du ciel jusqu'à la case
+func filante(c: Vector2i, d: float) -> void:
+	var b := pos3(Monde.centre(c), .2); if Vector2(b.x, b.z).distance_to(_centre) > LOIN: return
+	var n := _maille("etoile", self, b, "", _mat_trait); n.cast_shadow = 0; n.scale = Vector3(.8, .8, 3); var a := b + Vector3(-5, 12, -3.5); n.look_at_from_position(a, b); var q := create_tween(); q.tween_property(n, "position", b, d).from(a).set_ease(Tween.EASE_IN); q.tween_callback(n.queue_free)
 ## Braises de la forge et étincelles de la table de magie, pour la plus proche de chaque sorte
 func _animer_etablis(p: Vector2, dt: float) -> void:
 	_tic_etabli += dt; if _tic_etabli < .9: return
@@ -542,7 +552,7 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	_joueur(moi, dt); for j in autres: if Monde.au_sol(j.p).distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
-	_troupeau(p, dt); _feux(p, c, ici); _bestioles(p, c, dt)
+	_troupeau(p, dt); _figurer(); _feux(p, c, ici); _bestioles(p, c, dt)
 	return c
 func _feux(p: Vector2, c: Dictionary, ici: Vector3) -> void:
 	var loin := func(f: Vector2i) -> float: return Monde.centre(Monde.au_sol_c(f)).distance_to(p)
