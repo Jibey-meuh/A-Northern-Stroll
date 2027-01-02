@@ -3,6 +3,11 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.25.1 (2027-01-02)
+**Axes the right way round / Les haches dans le bon sens**
+
+- Axes, pickaxes, hoes and the hammer now strike from top to bottom, with the blade facing forward, in your hands and your friends' too. / La hache, la pioche, la houe et le marteau frappent maintenant de haut en bas, le fer vers l'avant, chez toi comme chez tes copains.
+
 ## 0.25.0 (2027-01-02)
 **Hidden treasures / Trésors cachés**
 

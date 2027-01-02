@@ -1352,3 +1352,12 @@ func proche(k: String) -> Vector2i:
 func photos_serveur() -> void:
 	J.P.merge({"nom": "Jibey", "fr": true, "muet": true, "serveurs": [{"nom": "Chez nous", "adresse": "51.38.12.7", "mot": "troll qui dort"}]}, true); J._reglages()
 	for t in [Vector2i(720, 1440), Vector2i(1600, 720)]: root.size = t; J.ui.aller("monde"); J.ui._ouvrir_serveur(0); await att(2); J.ui.accueil.get_child(0).scroll_vertical = 2000; await photo("s_" + ("d" if t.x < t.y else "c")); J.ui._ouvrir_serveur(0)
+
+## Sens des outils : au repos, en haut, puis à l'impact, le fer regarde devant
+func photos_fer() -> void:
+	J.entrer("Stroller"); J._spawn = 999; Ciel.forcee = 0; w().t = 60; J.ui.f_dire.visible = false; J.ui._msg = 0; J.P.q = 30; J.rendu.horizon = false; J.moi.p = w().depart + Vector2(0, 2); for y in range(-3, 9): for x in range(-5, 6): w().poser(V(x, y), 0, "")
+	var L := ["hache0", "hache3", "pioche", "houe1", "marteau", "epee1"]; var K := [0.0, .97, .45, .03]
+	for a in L.size(): for b in K.size(): J.autres[a * 4 + b + 2] = {"id": a * 4 + b + 2, "nom": "", "c": a, "p": J.moi.p + Vector2((b - 1.5) * 2.0, (2.5 - a) * 2.2), "a": PI / 2, "epee": Donnees.LAMES.find(L[a]), "equip": 0, "marche": false, "coup": K[b], "touche": false, "ko": false, "forme": "", "roule": 0.0, "fonce": 0.0}
+	J.set_process(false); J.ui.hud.visible = false; root.size = Vector2i(1000, 1300); var cam: Camera3D = root.get_camera_3d(); var c := Vector3(J.moi.p.x, .6, J.moi.p.y)
+	for i in 20: for id in J.autres: J.rendu._joueur(J.autres[id], .016); await process_frame
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.size = 8.5; cam.near = .1; cam.far = 90; cam.global_position = c + Vector3(0, 18, -18); cam.look_at(c); await photo("fer")
