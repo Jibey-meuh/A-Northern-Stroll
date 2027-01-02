@@ -184,6 +184,7 @@ func _remplir(k: Vector2i, toits := true) -> void:
 			var d: Dictionary = Donnees.OBJ[o]
 			if d.has("regrow"): b.echeance = minf(b.echeance, w.date(c) + d.regrow[1])
 			elif d.has("crop"): var st := w.stade(c); if st < 3: b.echeance = minf(b.echeance, w.date(c) + (st + 1) * Donnees.POUSSE)
+			if o == "pose": _par_terre(L, b, c); continue
 			if Donnees.ETABLIS.has(o) or o == "passage": b.etablis.append([c, o])
 			var droit := d.has("built") or o in ["autel", "rune", "isba", "ygg", "drakkar", "bonhomme", "entree", "sortie", "coffre", "coffre_ouvert", "coffret", "coffret_ouvert", "fissure", "paroi", "palissade", "porche", "rempart", "fontaine", "comptoir", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "malle", "malle_ouverte"]; var r := Monde.quart(w.date(c)) * PI / 2 if d.has("tourne") else 0.0 if droit else Monde.h(c.x, c.y, 31) * TAU
 			if o == "porte" and _debout(c): r = PI / 2
@@ -267,6 +268,7 @@ func _remplir_etage(L: Dictionary, b: Dictionary, k: Vector2i, n: int, refaire_t
 		var s := w.sol(c); var o := w.objet(c)
 		if s != 6: _planches(b, c, s)
 		if o == "toit": toits.append(c)
+		elif o == "pose": _par_terre(L, b, c)
 		elif o != "" and o != "tremie":
 			var r := Monde.quart(w.date(c)) * PI / 2 if Donnees.OBJ[o].has("tourne") else 0.0
 			_plus(L, b, Donnees.modele(o, Monde.teinte(w.date(c))), c, r, 1, 0, true)
@@ -332,6 +334,12 @@ func _plus(L: Dictionary, b: Dictionary, n: String, c: Vector2i, r: float, e: fl
 	if not L.has(n): L[n] = []
 	if suivi: b.place[c] = [n, L[n].size()]
 	L[n].append(Transform3D(Basis(Vector3.UP, r).scaled(Vector3.ONE * e), Vector3((c.x & 15) + .5, _base(Monde.centre(c)) + dy, (c.y & 15) + .5)))
+## Tas posé par terre : on voit son premier objet, ramené à la taille d'une petite chose ; une lame est couchée
+func _par_terre(L: Dictionary, b: Dictionary, c: Vector2i) -> void:
+	var D: Dictionary = w.reserves.get(c, {}); if D.is_empty(): return
+	var k: String = D.keys()[0]; var R := Donnees.piece(k); var n: String = Donnees.image_objet(k) if R.is_empty() else "i_" + R.r.img if Modeles.LISTE.has("i_" + R.r.img) else R.r.img; if not Modeles.LISTE.has(n): n = "i_tourte"
+	_plus(L, b, n, c, 0, 1, 0, true); var A := Modeles.maillage(n).get_aabb(); var B3 := Basis(Vector3.UP, (c.x * 7 + c.y * 13) % 12 * PI / 6) * (Basis(Vector3.RIGHT, PI / 2) if R and Donnees.MAINS.has(R.r.f) and A.get_longest_axis_index() == 1 else Basis()); B3 = B3.scaled(Vector3.ONE * (.75 if R else .5) / A.get_longest_axis_size())
+	var m: Transform3D = L[b.place[c][0]][-1]; var T := Transform3D(B3) * A; m.basis = B3; m.origin += Vector3(-T.get_center().x, .01 - T.position.y, -T.get_center().z); L[b.place[c][0]][-1] = m
 ## Vrai si une pièce d'étage ne se voit pas du dehors : murs tout autour, pas de porte, couverte partout
 func _close(b: Dictionary, c: Vector2i) -> bool:
 	if not b.closes.has(c): var L := w.piece(c); var v := not L.is_empty() and not w.a_porte(L) and L.all(func(x): return w.couvert(Monde.centre(x))); b.closes[c] = v; for x in L: b.closes[x] = v

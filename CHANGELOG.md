@@ -3,6 +3,15 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.34.0 (2027-01-02)
+**Leave it on the ground / Posé par terre**
+
+- New: you can put things on the ground. Each item in your bag has a Drop button: one, ten, half or all. / Nouveau : on peut poser des objets par terre. Chaque objet du sac a un bouton Poser : un seul, dix, la moitié ou tout.
+- To take them back, tap them or face them and press the big button. Friends can pick them up too, so it is an easy way to give them something, acorns included. What does not fit in your bag stays on the ground. / Pour les reprendre, touche-les, ou mets-toi devant et appuie sur le gros bouton. Tes amis peuvent aussi les ramasser : c'est pratique pour leur donner quelque chose, même des glands. Ce qui ne tient pas dans le sac reste par terre.
+- Weapons, tools and armour you are not using can be dropped too, and stored in chests. They keep their wear. / Les armes, outils et armures dont tu ne te sers pas se posent aussi, et se rangent dans les coffres. Ils gardent leur usure.
+- Items stay where you left them when the game is saved, in houses and dungeons too, but not in villages. Up to 12 piles in the same spot, so the game stays smooth. / Les objets restent là où tu les as laissés quand la partie est sauvée, dans les maisons et les donjons aussi, mais pas dans les villages. 12 tas au plus dans un même coin, pour que le jeu reste fluide.
+- To play together, everyone needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.33.0 (2027-01-02)
 **Paid in acorns / On paye en glands**
 

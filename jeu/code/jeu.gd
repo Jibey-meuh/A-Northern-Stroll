@@ -234,7 +234,7 @@ func payer(c: Dictionary) -> void:
 		var n: int = mini(c[k], P.inv.get(k, 0)); P.inv[k] = P.inv.get(k, 0) - n; n = c[k] - n; if n <= 0: continue
 		for x in coffres_pres(): var q: int = mini(n, w.reserves.get(x, {}).get(k, 0)); if q: _deplacer(x, k, -q); n -= q
 ## Place libre dans le sac pour cet objet
-func _place(k: String) -> int: return 1000000 if sans_fond else maxi(0, limite(k) - P.inv.get(k, 0))
+func _place(k: String) -> int: var R := Donnees.piece(k); return int(not a_piece(R.r.f, R.r.niv)) if R else 1000000 if sans_fond else maxi(0, limite(k) - P.inv.get(k, 0))
 ## Met dans le sac, puis dans un coffre proche. Renvoie [dans le sac, dans le coffre]
 func _garder_objet(k: String, n: int) -> Array:
 	var a := mini(n, _place(k)); if a: P.inv[k] = P.inv.get(k, 0) + a
@@ -256,27 +256,78 @@ func _repris(G: Dictionary, prix := {}) -> bool:
 ## n > 0 : on ajoute, n < 0 : on retire. Chez un invité, le coffre change tout de suite, puis l'hôte confirme
 func _deplacer(c: Vector2i, k: String, n: int) -> void:
 	w.mettre(c, k, n)
-	if reseau.hote(): reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)])
+	if reseau.hote(): reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)]); _tas_vide(c)
 	else: reseau.envoyer("depot", [c, k, n], 1)
 ## Hôte : ce qu'un invité range ou prend. Ce qui n'a pas pu se faire (coffre parti, objet pris par un autre au même instant) lui est compté en retour
 func _depot(c: Vector2i, k: String, n: int, de: int) -> void:
-	var fait := w.mettre(c, k, n) if n < 0 or w.bahuts.has(c) else 0
+	var fait := w.mettre(c, k, n) if n < 0 or w.bahuts.has(c) or w.objet(c) == "pose" else 0
 	reseau.envoyer("reserve", [c, k, w.reserves.get(c, {}).get(k, 0)]); if fait != n: reseau.envoyer("trop", [k, n - fait], de)
-	_revoir_coffre()
+	_tas_vide(c); _revoir_coffre()
 func _revoir_coffre() -> void: if ui.panneau.visible and ui.panneau.get_meta("coffre", null) != null: ui.rafraichir()
 ## Du sac au coffre (tout ce qu'on a), ou du coffre au sac (ce qui tient)
 func ranger_au_coffre(c: Vector2i, k: String) -> void:
-	var n: int = P.inv.get(k, 0); if n <= 0 or k == Donnees.MONNAIE or not w.bahuts.has(c) or moi.ko: return
-	P.inv[k] = 0; _deplacer(c, k, n); son.jouer("pose"); compter("range"); ui.rafraichir(); sauver()
+	var n := _a_donner(k); if n <= 0 or k == Donnees.MONNAIE or not w.bahuts.has(c) or moi.ko: return
+	_ajouter(k, -n); _deplacer(c, k, n); son.jouer("pose"); compter("range"); ui.rafraichir(); sauver()
 func prendre_au_coffre(c: Vector2i, k: String) -> void:
 	var n := mini(_place(k), w.reserves.get(c, {}).get(k, 0)); if not w.bahuts.has(c) or moi.ko: return
 	if n <= 0: son.jouer("vent"); return
-	_deplacer(c, k, -n); P.inv[k] = P.inv.get(k, 0) + n; son.jouer("ploc"); ui.rafraichir(); sauver()
+	_deplacer(c, k, -n); _ajouter(k, n); son.jouer("ploc"); ui.rafraichir(); sauver()
 ## Tout, sauf ce qui sert en chemin : repas, potions, pierres de retour et cartes
 func tout_ranger(c: Vector2i) -> void:
 	if not w.bahuts.has(c) or moi.ko: return
 	for k in P.inv: if P.inv[k] > 0 and not k in Donnees.USAGES and k != Donnees.MONNAIE: _deplacer(c, k, P.inv[k]); P.inv[k] = 0
 	son.jouer("pose"); son.jouer("ploc"); compter("range"); ui.rafraichir(); sauver()
+# ---------- objets posés par terre : une case « pose », dont le contenu est rangé comme celui d'un coffre ----------
+## Ce qu'on peut ranger ou poser : tout ce qu'on a d'un objet, ou une pièce d'équipement qu'on n'a ni en main ni sur soi
+func _a_donner(k: String) -> int: var R := Donnees.piece(k); return int(a_piece(R.r.f, R.r.niv) and possede(R.r.f) != R.r.niv and k == cle_piece(R.r)) if R else P.inv.get(k, 0)
+func cle_piece(r: Dictionary) -> String: return "%s%d:%d" % [r.f, r.niv, P.usure.get(r.f + str(r.niv), 0)]
+## Pièces qu'on peut ranger dans un coffre ou poser
+func pieces_libres() -> Array: return Donnees.RECETTES.filter(func(r): return r.has("f") and a_piece(r.f, r.niv) and possede(r.f) != r.niv)
+## Ajoute au sac, ou en retire si n < 0 ; une pièce garde son usure
+func _ajouter(k: String, n: int) -> void:
+	var R := Donnees.piece(k); if R.is_empty(): P.inv[k] = maxi(0, P.inv.get(k, 0) + n); return
+	var f: String = R.r.f; var niv: int = R.r.niv; var u := f + str(niv)
+	if n > 0:
+		if a_piece(f, niv): return
+		var neuf: bool = f in Donnees.A_MAIN and possede(f) < 0; if niv == 0: P.bois.append(f)
+		if niv or R.u: P.usure[u] = R.u
+		if niv > possede(f) and R.u < Donnees.SOLIDITE[f][niv]: equiper(f, niv)
+		if neuf: _ranger_neuf(f)
+		return
+	if possede(f) == niv: if f == "epee": P.epee = 0
+	if possede(f) == niv: P.equip.erase(f)
+	P.usure.erase(u); if niv == 0: P.bois.erase(f)
+	if possede(Donnees.TOOLS[outil].id) < 0: outil = Donnees.TOOLS.find(Donnees.outil("gourdin"))
+## Hôte : un tas dont on a tout pris disparaît
+func _tas_vide(c: Vector2i) -> void: if w.brut(c) == "pose" and not w.reserves.has(c): poser(c, w.sol(c), "")
+## Case où poser cet objet : un tas du même objet, sinon la case libre la plus proche, devant soi d'abord. null si tout est pris
+func _ou_poser(k: String):
+	var f := devant(1); var L: Array[Vector2i] = []; var c0 := Monde.case_de(moi.p)
+	if w.village(moi.p) >= 0: ui.dire("Pas dans un village : on marcherait dessus.", 2); return null
+	for y in range(-2, 3): for x in range(-2, 3):
+		var c := c0 + Vector2i(x, y); var p := Monde.centre(c); if w.separe(moi.p, p): continue
+		if w.objet(c) == "pose" and w.reserves.get(c, {}).keys() == [k]: return c
+		if w.objet(c) == "" and not w.sol(c) in [1, 2, 6] and not w.solide(p) and w.village(p) < 0: L.append(c)
+	if L.is_empty(): ui.dire("Il n’y a pas de place ici.", 1.5); return null
+	L.sort_custom(func(a, b): return Monde.centre(a).distance_squared_to(f) < Monde.centre(b).distance_squared_to(f))
+	for c in L: if w._bloc(Monde.bloc_de(c)).o.count("pose") < Donnees.TAS: return c
+	ui.dire("Il y a déjà beaucoup d’objets par terre ici. Un coffre en garderait plus.", 2.5); return null
+func poser_objet(k: String, n: int) -> void:
+	n = mini(n, _a_donner(k)); if moi.ko or n <= 0: return
+	ui.panneau.visible = false; var c = _ou_poser(k); if c == null: return
+	if w.objet(c) != "pose": poser(c, w.sol(c), "pose")
+	_ajouter(k, -n); _deplacer(c, k, n); rendu.reagir(c, "rebond"); son.jouer("pose"); compter("pose"); ui.rafraichir(); sauver()
+## Reprend tout ce qui tient dans le sac ; le reste attend par terre
+func _ramasser(c: Vector2i) -> void:
+	var D: Dictionary = w.reserves.get(c, {}).duplicate(); var p := Monde.centre(c); var i := 0; if moi.ko: return
+	if D.is_empty(): if reseau.hote(): _tas_vide(c)
+	for k in D:
+		var n := mini(_place(k), D[k]); var nom := tr(Donnees.nom_objet(k))
+		if n <= 0: son.jouer("vent"); if not _repete: ui.dire(tr("Tu as déjà cette pièce : %s.") % nom if ":" in k else tr("Sac plein : %s") % nom, 2)
+		if n <= 0: continue
+		_deplacer(c, k, -n); _ajouter(k, n); if not ":" in k: rendu.butin(k, p, n)
+		ui.flotter("+%d %s" % [n, nom], moi.p + Vector2(0, -.01 * i)); i += 1
+	if i: son.jouer("ploc"); ui.rafraichir(); sauver()
 func compter(k: String, n := 1) -> void: P.n[k] = P.n.get(k, 0) + n
 func gagner(k: String, n: int, de: Vector2, rang := 0) -> void:
 	if n <= 0: return
@@ -499,7 +550,7 @@ func _gagner_pouvoir(boss: String) -> void:
 		get_tree().create_timer(8).timeout.connect(func(): if actif: son.jouer("forme"); ui.dire(Donnees.FORMES[f].aide, 5))
 ## Même transformé, on peut dormir, ouvrir un coffre ou un établi, tant qu'aucun monstre n'est près
 func _servir() -> bool:
-	var c = _viser(devant(.7)); if c == null or not w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre", "bahut"] or betes.any(func(m): return m.p.distance_to(moi.p) < 5): return false
+	var c = _viser(devant(.7)); if c == null or not w.objet(c) in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "forge", "armurerie", "magie", "cuisine", "metier", "feu", "passage", "tableau", "coffret", "coffre_mousse", "coffre_terre", "bahut", "pose"] or betes.any(func(m): return m.p.distance_to(moi.p) < 5): return false
 	_recharge = .6; _utiliser(c); return true
 func _charger() -> void:
 	if _servir(): return
@@ -985,7 +1036,7 @@ func _viser(f: Vector2):
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var c := c0 + Vector2i(x, y); var k := w.objet(c); if k == "": continue
-			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir", "malle", "malle_ouverte", "bahut"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
+			var o: Dictionary = Donnees.OBJ[k]; if not (o.has("hp") or o.has("crop") or k in ["lit", "autel", "rune", "isba", "isba_bord", "ygg", "ygg_bord", "drakkar", "drakkar_bord", "entree", "sortie", "coffre", "passage", "tableau", "etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir", "malle", "malle_ouverte", "bahut", "pose"] or Donnees.ETABLIS.has(k) or Donnees.ECRINS.has(k)): continue
 			var d := Monde.centre(c).distance_to(f); if d < bd: bd = d; best = c
 	return best
 func _coup_decor(c: Vector2i, dmg: int, plus := 0) -> void:
@@ -1064,6 +1115,7 @@ func _utiliser(c: Vector2i) -> bool:
 		"forge", "armurerie", "magie", "cuisine", "metier", "feu": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_etabli(w.objet(c))
 		"etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir": for g in gens: if g.role in Donnees.ETALS and g.p.distance_to(Monde.centre(c)) < 1.6: _lacher(); _bavarder(g); return true
 		"malle": _fouiller(c)
+		"pose": _ramasser(c)
 		"bahut": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_coffre(c, "k_" if w.reserves.has(c) else "s_")
 		"malle_ouverte": ui.dire("Il est vide. Les gens d’ici le rempliront dans quelques jours.", 2)
 		"passage": _traverser(c)
@@ -1158,6 +1210,7 @@ func _traverser(c: Vector2i) -> void:
 	rendu.poussiere("magie", Monde.centre(c), .8); _voyager(q); son.jouer("passage"); rendu.poussiere("magie", Monde.centre(b), .8); compter("passage")   # les animaux qui suivent réapparaissent à côté du joueur (Animaux._suivre)
 func _voyager(p: Vector2) -> void: moi.p = p; moi.a = 0.0; moi.rec = Vector2.ZERO; _frole = Monde.case_de(p); son.jouer("pouf", .7); ui.fondu()
 func construire(c: Vector2i) -> void:
+	if w.objet(c) == "pose" and Monde.centre(c).distance_to(moi.p) < 3.5: _ramasser(c); return
 	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
 	if _chez_eux(Monde.centre(c)): return
 	var O: Dictionary = Donnees.TOOLS[outil]; var k := w.objet(c); var s := w.sol(c); var p := Monde.centre(c)
@@ -1260,6 +1313,7 @@ func _ouvrir_tremie(c: Vector2i, d: float) -> void: poser(c + Monde.DESSUS, 6, "
 ## Agit sur un point : un bord de case pour les murs, sinon la case
 func batir_en(p: Vector2, doigt := false) -> void:
 	var O: Dictionary = Donnees.TOOLS[outil]
+	if w.objet(Monde.case_de(p)) == "pose" and not O.get("put", "") in Donnees.BORDS: construire(Monde.case_de(p)); return
 	if Monde.sous_terre(moi.p): ui.dire("On ne construit pas sous terre.", 1.5); return
 	if O.get("put", "") in Donnees.BORDS: murer(Monde.arete_visee(p) if doigt else bord_devant()); return
 	if O.id == "houe": var c := Monde.case_de(p); var k := w.objet(c); if k != "" and k != "navet" and p.distance_to(moi.p) < 2.2 and _utiliser(c): return   # coffre, lit, annonces… : pas besoin de changer d'outil
@@ -1307,7 +1361,7 @@ func _finir(L: Array[Vector2i], discret := false) -> void:
 			var k := w.objet(c); var s := w.sol(c); if s in [1, 7]: continue
 			if k != "" and Donnees.OBJ[k].has("drop"): for i in Donnees.OBJ[k].drop.size(): gagner(Donnees.OBJ[k].drop[i][0], Donnees.OBJ[k].drop[i][1], Monde.centre(c), i)   # arbres et rochers : récoltés au passage
 			if w.socles.get(c) != h: poser(c + Monde.SOCLE, 5, "socle", h)
-			if not Monde.plancher(s) and k != "navet": poser(c, Monde.sol_bati(teinte_de("sol")), k if k != "" and Donnees.OBJ[k].has("built") else "", w.date(c))
+			if not Monde.plancher(s) and k != "navet": poser(c, Monde.sol_bati(teinte_de("sol")), k if k == "pose" or k != "" and Donnees.OBJ[k].has("built") else "", w.date(c))
 	for c in L: poser(c + Monde.DESSUS, 6, "toit", _toit_choisi())
 	compter("toit"); if discret: return
 	var m := Vector2.ZERO; for c in L: m += Monde.centre(c) / L.size()
@@ -1528,9 +1582,9 @@ func _recu(sujet: String, d: Variant, de: int) -> void:
 			if not (d is Array and d.size() == 4 and d[0] is Vector2i and Monde.modif_valide(d.slice(1))): return
 			w.poser(d[0], d[1], d[2], float(d[3])); if d[0].x < Monde.SOCLE.x: if actif and _t - _son_pose > .05: _son_pose = _t; son.jouer("pose" if d[2] != "" else "terre", 1, moi.p.distance_to(Monde.milieu(d[0])))
 			if d[2] != "toit": rendu.reagir(d[0], "rebond")
-		"depot": if reseau.hote() and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.ITEMS.has(d[1]) and d[2] is int and d[2] and absi(d[2]) <= 10000: _depot(d[0], d[1], d[2], de)
-		"reserve": if de == 1 and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.ITEMS.has(d[1]) and d[2] is int: w.fixer(d[0], d[1], d[2]); _revoir_coffre()
-		"trop": if de == 1 and d is Array and d.size() == 2 and d[0] is String and Donnees.ITEMS.has(d[0]) and d[1] is int and absi(d[1]) <= 10000: P.inv[d[0]] = maxi(0, P.inv.get(d[0], 0) + d[1]); ui.rafraichir()
+		"depot": if reseau.hote() and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.est_objet(d[1]) and d[2] is int and d[2] and absi(d[2]) <= 10000: _depot(d[0], d[1], d[2], de)
+		"reserve": if de == 1 and d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and Donnees.est_objet(d[1]) and d[2] is int: w.fixer(d[0], d[1], d[2]); _revoir_coffre(); if w.brut(d[0]) == "pose": w.change.emit(d[0])
+		"trop": if de == 1 and d is Array and d.size() == 2 and d[0] is String and Donnees.est_objet(d[0]) and d[1] is int and absi(d[1]) <= 10000: _ajouter(d[0], d[1]); ui.rafraichir()
 		"coffre": if d is Vector2i and (w.objet(d) == "coffre" or Donnees.ECRINS.has(w.objet(d))): _coffre(d)
 		"secoue": if d is Array and d.size() == 3 and d[0] is Vector2i and d[1] is String and d[2] is float: _effet_coup(d[0], d[1], d[2])
 		"sort": if d is Array and d.size() == 2 and d[0] is Vector2 and d[1] is Vector2 and d[0].is_finite() and d[1].is_finite() and d[0].distance_to(d[1]) < 12: rendu.trait_magique(d[0], d[1]); son.jouer("sort", 1, moi.p.distance_to(d[0]))
