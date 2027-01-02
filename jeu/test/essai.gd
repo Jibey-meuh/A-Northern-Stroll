@@ -809,7 +809,10 @@ func photos_carte() -> void:
 	J.entrer("Stroller"); w().t = 60; J.moi.p = w().depart + Vector2(3, 4); await att(.5)
 	for x in 5: for y in 4: w().poser(V(x - 6, y - 4), 4, "mur" if x in [0, 4] or y in [0, 3] else "", 0)
 	for x in 5: for y in 2: w().poser(V(3 + x, y), 2, "navet", w().t)
-	J.ui.f_dire.visible = false; J.ui.ouvrir_carte(); await photo("c_zone"); var c: Carte = J.ui.panneau.find_child("carte", true, false); c.zoomer(3); await att(.5); await photo("c_pres"); c.voir_monde(); await att(1); await photo("c_monde")
+	var jaune := func(c: Carte, p: Vector2) -> bool: return root.get_texture().get_image().get_pixelv(Vector2i(root.get_screen_transform() * c.get_global_transform_with_canvas() * (c.vers() * c.ou(p)))).is_equal_approx(Interface.OR)
+	J.ui.f_dire.visible = false; var lit := w().depart + Vector2(10, -6); await att(.5); await photo("c_sans_lit"); ok("mini-carte : sans lit, jaune au départ", jaune.call(J.ui.mini_, w().depart))
+	J.P.lit = lit + Vector2(Monde.DESSUS); J.moi.p.x += .2; await att(.5); await photo("c_lit"); ok("mini-carte : jaune sur le lit, même à l'étage", jaune.call(J.ui.mini_, lit) and not jaune.call(J.ui.mini_, w().depart))
+	J.ui.ouvrir_carte(); await photo("c_zone"); var c: Carte = J.ui.panneau.find_child("carte", true, false); ok("carte : jaune sur le lit", jaune.call(c, lit) and not jaune.call(c, w().depart)); c.zoomer(3); await att(.5); await photo("c_pres"); c.voir_monde(); await att(1); await photo("c_monde")
 	root.size = Vector2i(1600, 720); await att(.3); await photo("c_couche")
 ## Chaque menu long défile au doigt, même quand le doigt part d'un bouton, sans déclencher ce bouton ; un simple appui marche toujours
 func menus() -> void:

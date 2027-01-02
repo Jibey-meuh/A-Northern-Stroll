@@ -39,7 +39,7 @@ func _draw() -> void:
 	for i in w.entrees.size() if monts else 10: repere.call(Monde.centre(w.entrees[i]), Color("c9b6ff"), 4)
 	for v in w.villages: if monts or v.biome < 3: repere.call(Monde.centre(v.c), Color("f6efe6") if v.ville() else Color("dcae78"), 5 if v.ville() else 4)
 	for p in w.passages: repere.call(ou(Monde.centre(p)), Color(Donnees.TEINTES.passages[w.passages[p]].c[0]), 3)
-	repere.call(Monde.centre(w.autel), Interface.ROSE, 4); repere.call(w.depart, Interface.OR, 4, true)
+	repere.call(Monde.centre(w.autel), Interface.ROSE, 4); repere.call(ou(jeu.chez_moi()), Interface.OR, 4, true)   # jaune : là où on se réveille
 	if jeu.passant.has("p"): repere.call(jeu.passant.p, Color.WHITE, 4)
 	var x: Vector2i = jeu.croix()
 	if x != Vector2i.ZERO: var q := T * Monde.centre(x) - c; _croix(self, c + q.limit_length(r - 7), 4)   # trop loin, elle reste au bord et montre la direction
