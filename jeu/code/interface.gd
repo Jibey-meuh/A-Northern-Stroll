@@ -351,7 +351,7 @@ func _couleurs(h: HBoxContainer) -> void:
 func etat(s: String) -> void: l_etat.text = s; l_etat.visible = s != ""
 ## Le sac a trois pages : l'inventaire seul, le héros, puis la partie et ses réglages
 const PAGES := {"objets": "Sac", "heros": "Héros", "partie": "Partie"}
-const TRESORS := ["corne", "defense", "cloche", "couronne", "tasse", "pilon", "collier", "ecaille", "etoile"]
+const TRESORS := ["corne", "defense", "cloche", "couronne", "tasse", "pilon", "collier", "ecaille", "etoile", "torque", "coucou", "matriochka", "corne_boire"]
 var _page := "objets"
 func ouvrir_sac(garder := false, page := "") -> void:
 	if panneau.visible and not garder: panneau.visible = false; return
@@ -615,4 +615,4 @@ func ouvrir_carte() -> void:
 		var b := _bouton(c, a[0], func(): c.zoomer(a[1])); b.custom_minimum_size = Vector2(44, 44); b.size = Vector2(44, 44); b.position = Vector2(a[2], Carte.COTE - 52); b.add_theme_font_size_override("font_size", 22)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); d.add_child(h)
 	for a in [["Ma zone", c.voir_zone], ["Le monde", c.voir_monde]]: _bouton(h, a[0], a[1], true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : ton village. Beige : les autres villages. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Vert d’eau : Yggdrasil. Rouge : drakkars. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)
+	_texte(d, "Un doigt déplace la carte, deux doigts zooment.", 13); _texte(d, "Jaune : ton village. Beige : les autres villages. Rose : autel. Violet : donjons. Bleu : pierre runique. Orange : maison du marais. Vert d’eau : Yggdrasil. Rouge : drakkars. Croix rouge : ton trésor. Cercle blanc : toi et tes copains.", 13); _texte(d, tr("Code de ce monde : %s") % Codes.ecrire(jeu.w.graine), 14, OR); _bouton(d, "Fermer", func(): panneau.visible = false)

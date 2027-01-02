@@ -41,6 +41,8 @@ func _draw() -> void:
 	for p in w.passages: repere.call(ou(Monde.centre(p)), Color(Donnees.TEINTES.passages[w.passages[p]].c[0]), 3)
 	repere.call(Monde.centre(w.autel), Interface.ROSE, 4); repere.call(w.depart, Interface.OR, 4, true)
 	if jeu.passant.has("p"): repere.call(jeu.passant.p, Color.WHITE, 4)
+	var x: Vector2i = jeu.croix()
+	if x != Vector2i.ZERO: var q := T * Monde.centre(x) - c; _croix(self, c + q.limit_length(r - 7), 4)   # trop loin, elle reste au bord et montre la direction
 	for j in jeu.autres.values(): repere.call(ou(j.p), Color(Modeles.COULEURS[clampi(j.c, 0, 5)]), 4, true)
 	var a := T.basis_xform(Vector2(sin(jeu.moi.a), cos(jeu.moi.a))).normalized(); var n := a.orthogonal()
 	for e in [[1.5, Interface.PRUNE], [1.0, Color.WHITE]]: var z: float = 5 * e[0]; draw_colored_polygon(PackedVector2Array([c + a * z * 1.5, c + n * z - a * z, c - a * z * .5, c - n * z - a * z]), e[1])

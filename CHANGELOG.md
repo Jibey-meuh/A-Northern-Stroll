@@ -3,6 +3,17 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.25.0 (2027-01-02)
+**Hidden treasures / Trésors cachés**
+
+- Mossy chests are hidden away from the paths in all four lands, up to 24 per world. Each one opens only once. Get close, and they glint and chime. / Des coffres moussus sont cachés à l'écart des chemins dans les quatre pays, jusqu'à 24 par monde. Chacun ne s'ouvre qu'une fois. De tout près, ils brillent et tintent.
+- Treasure maps: a red cross shows on the map and the mini-map. Go there and dig with your hoe. They come from dungeons, and sometimes from mossy chests. / Cartes au trésor : une croix rouge apparaît sur la carte et la mini-carte. Va là-bas et creuse avec ta houe. On en trouve dans les donjons, et parfois dans les coffres moussus.
+- Four treasures to put in your home, one per land: golden torc, carved cuckoo clock, nesting doll and drinking horn. / Quatre trésors à poser chez toi, un par pays : torque d'or, coucou sculpté, matriochka et corne à boire.
+- Dungeons: small chests in the side rooms, jars to break, and a secret room behind a cracked wall. Follow the draught, then break the wall with a pickaxe or a club. / Donjons : des coffrets dans les salles de côté, des jarres à casser, et une salle secrète derrière un mur fissuré. Suis le courant d'air, puis casse le mur avec une pioche ou un gourdin.
+- A new goal at the end of the list. / Un nouvel objectif à la fin de la liste.
+- In worlds already started, a few trees make room for the mossy chests, and dungeons gain their new rooms. What you built does not move. / Dans les mondes déjà commencés, quelques arbres laissent la place aux coffres moussus, et les donjons gagnent leurs nouvelles salles. Ce que tu as construit ne bouge pas.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.24.0 (2027-01-02)
 **Mushrooms / Champignons**
 
