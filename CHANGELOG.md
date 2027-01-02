@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.33.0 (2027-01-02)
+**Paid in acorns / On paye en glands**
+
+- New: money. In villages and towns, people now pay in acorns. Each shop has two tabs, Buy and Sell. / Nouveau : l'argent. Dans les villages et les villes, on paye maintenant en glands. Chaque boutique a deux onglets, Acheter et Vendre.
+- A merchant only buys what goes with their shop: food at the grocer's, meals at the inn, wool and petals at the clothes shop, weapons and tools at the weapon shop, armour at the armour shop, magic ingredients at the wizard's. The list is written at the bottom of the Sell tab. / Un marchand n'achète que ce qui va avec sa boutique : des vivres chez l'épicier, des plats à l'auberge, de la laine et des pétales à la boutique de vêtements, des armes et des outils chez le marchand d'armes, des armures chez la marchande d'armures, des ingrédients magiques chez le mage. La liste est écrite en bas de l'onglet Vendre.
+- Notices on the board also pay in acorns. Travelling pedlars still barter. Your acorns stay with you, with no limit: they do not go into chests. / Les annonces du tableau rapportent aussi des glands. Les colporteurs, eux, font toujours du troc. Tes glands restent sur toi, sans limite : ils ne vont pas dans les coffres.
+- The chest now opens a small window with two tabs: what it holds, and what is in your bag. Tap an item to move it. / Le coffre ouvre maintenant une petite fenêtre à deux onglets : ce qu'il contient, et ce que tu as dans ton sac. Touche un objet pour le changer de place.
+
 ## 0.32.0 (2027-01-02)
 **Weapons, tools and armour: one by one / Armes, outils et armures : un par un**
 

@@ -124,7 +124,7 @@ func villages() -> void:
 	ok("accueil au village", J.gens.size() == V.gens.size() and J.ui.l_dire.text.contains(V.nom) and w().lieu(J.moi.p) == V.nom); outil("mur"); J.P.inv = {"bois": 99, "pierre": 99}; J.batir_en(J.moi.p + Vector2(0, 1)); outil("marteau"); J.construire(V.c + Vector2i(-3, 4)); ok("on n'y construit ni ne démonte rien", J.P.inv.bois == 99 and w().modifs.is_empty())
 	outil("epee"); var nain: Dictionary = J.gens.filter(func(g): return g.role == "bazar")[0]; J.moi.p = nain.p + Vector2(0, 1.2); J.moi.a = PI; await frapper(1); ok("le nain salue", J.ui.panneau.visible and bouton("suite") != null)
 	for i in 3: bouton("suite").pressed.emit(); await process_frame
-	var o: Dictionary = Evenements.etal(w(), 1, "bazar")[0]; J.P.inv = o.cost.duplicate(); J.ui.ouvrir_troc("bazar", 1); J.troquer(o, "bazar", 1); ok("échange", J.P.inv.get(o.donne[0], 0) >= o.donne[1] and J.P.n.village == 1 and J.objectif_atteint(30)); J.troquer(o, "bazar", 1); ok("pas à crédit", J.P.n.village == 1); J.ui.panneau.visible = false
+	var o: Dictionary = J.offres("bazar", 1)[0]; J.P.inv = o.cost.duplicate(); J.ui.ouvrir_troc("bazar", 1); J.troquer(o, "bazar", 1); ok("échange", J.P.inv.get(o.donne[0], 0) >= o.donne[1] and J.P.n.village == 1 and J.objectif_atteint(30)); J.troquer(o, "bazar", 1); ok("pas à crédit", J.P.n.village == 1); J.ui.panneau.visible = false
 	for g in J.gens.duplicate(): for i in 5: J._bavarder(g); J.ui.panneau.visible = false
 	var ma := V.c; for y in range(-12, 13): for x in range(-12, 13): if w().brut(V.c + Vector2i(x, y)) == "malle": ma = V.c + Vector2i(x, y)
 	J.P.inv = {}; var q0 := Monde.quart(w().date(ma)); J._utiliser(ma); ok("coffre fouillé", J.P.inv.size() >= 2 and w().objet(ma) == "malle_ouverte" and Monde.quart(w().date(ma)) == q0); var I: Dictionary = J.P.inv.duplicate(); J._utiliser(ma); ok("une seule fois", J.P.inv == I); w().t += 1000; ok("rempli plus tard", w().objet(ma) == "malle"); w().t -= 1000
@@ -358,7 +358,7 @@ func coffres() -> void:
 	J.P.inv.bois = 84; J.gagner("bois", 1, J.moi.p); ok("ancien sac trop plein : rien de perdu, rien de plus", J.P.inv.bois == 84)
 	outil("bahut"); J.construire(o + Vector2i(1, 1)); ok("pas de coffre dehors", w().objet(o + Vector2i(1, 1)) == "" and J.P.inv.bois == 84); await _maison(o); J.moi.p = Monde.centre(o + Vector2i(1, 2)); outil("bahut"); J.construire(c); ok("coffre dans la maison", w().objet(c) == "bahut" and w().bahuts.has(c) and J.P.inv.bois == 76)
 	J._utiliser(c); ok("il s'ouvre", J.ui.panneau.visible and J.ui.panneau.get_meta("coffre") == c); bouton("s_bois").pressed.emit(); await process_frame; await process_frame; ok("bois rangé", J.P.inv.bois == 0 and w().reserves[c].bois == 76)
-	bouton("k_bois").pressed.emit(); await process_frame; await process_frame; ok("repris : ce qui tient", J.P.inv.bois == 50 and w().reserves[c].bois == 26); J.P.inv.soupe = 2; bouton("tout").pressed.emit(); await process_frame; await process_frame; ok("tout rangé, sauf le repas", J.P.inv.bois == 0 and J.P.inv.pierre == 0 and J.P.inv.soupe == 2 and w().reserves[c] == {"bois": 76, "pierre": 50, "navet": 10})
+	bouton("v_k_").pressed.emit(); await process_frame; await process_frame; ok("deux onglets", bouton("s_pierre") == null and bouton("k_bois") != null); bouton("k_bois").pressed.emit(); await process_frame; await process_frame; ok("repris : ce qui tient", J.P.inv.bois == 50 and w().reserves[c].bois == 26); J.P.inv.soupe = 2; bouton("v_s_").pressed.emit(); await process_frame; await process_frame; bouton("tout").pressed.emit(); await process_frame; await process_frame; ok("tout rangé, sauf le repas", J.P.inv.bois == 0 and J.P.inv.pierre == 0 and J.P.inv.soupe == 2 and w().reserves[c] == {"bois": 76, "pierre": 50, "navet": 10})
 	J.gagner("bois", 500, J.moi.p); ok("trop-plein au coffre tout proche", J.P.inv.bois == 50 and w().reserves[c].bois == 526); J.payer({"bois": 120}); ok("payé avec le sac puis le coffre", J.P.inv.bois == 0 and w().reserves[c].bois == 456 and J.peut({"bois": 456}) and not J.peut({"bois": 457}))
 	J.moi.p = Monde.centre(loin); ok("de loin, le coffre ne compte pas", not J.peut({"bois": 1}) and J.avoir("bois") == 0); J.P.inv = {"bois": 50, "navet": 10}; ok("sac plein : on refuse l'échange", not J._tient({"navet": 1}) and J._tient({"navet": 1}, {"navet": 2}))
 	J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.P.inv = {"bois": 50}; outil("marteau"); J.construire(c); ok("coffre plein : pas démonté", w().objet(c) == "bahut"); var copie := Monde.importer(bytes_to_var(var_to_bytes(w().exporter()))); ok("coffre sauvé et relu", copie.reserves.hash() == w().reserves.hash() and copie.bahuts.has(c))
@@ -380,7 +380,7 @@ func photos_ateliers() -> void:
 	J.ui.rafraichir(); J.moi.p = Monde.centre(o + Vector2i(1, 2)); await att(2); J.ui.f_dire.visible = false; await photo("a_dedans"); J.moi.p = Monde.centre(o + Vector2i(1, 5)); w().t = 60; await att(2); J.ui.f_dire.visible = false; await photo("a_dehors")
 func photos_coffres() -> void:
 	J.sans_fond = false; J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ici = 0; J._ev = "x"; J._veille = 9999; w().t = 60; Ciel.forcee = 0; var o := V(-3, -3); await _maison(o); w().poser(o + Vector2i(2, 1), w().sol(o), "bahut"); for k in Donnees.ITEMS.keys().slice(0, 16): w().mettre(o + Vector2i(2, 1), k, 137)
-	J.P.inv = {"bois": 50, "pierre": 32, "navet": 10, "soupe": 2, "poudre": 7}; J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.ui.rafraichir(); await att(2); J.ui.f_dire.visible = false; await photo("c_piece"); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_menu"); J.ui.panneau.visible = false; J.ui.ouvrir_sac(); await photo("c_sac"); root.size = Vector2i(1600, 720); J.ui.panneau.visible = false; await att(1); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_couche")
+	J.P.inv = {"bois": 50, "pierre": 32, "navet": 10, "soupe": 2, "poudre": 7}; J.moi.p = Monde.centre(o + Vector2i(1, 2)); J.ui.rafraichir(); await att(2); J.ui.f_dire.visible = false; await photo("c_piece"); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_menu"); J.ui.ouvrir_coffre(o + Vector2i(2, 1), "s_"); await photo("c_sien"); J.ui.panneau.visible = false; J.ui.ouvrir_sac(); await photo("c_sac"); root.size = Vector2i(1600, 720); J.ui.panneau.visible = false; await att(1); J.ui.ouvrir_coffre(o + Vector2i(2, 1)); await photo("c_couche")
 ## Enclos de t cases à partir de o, portillon au sud dans la colonne p
 func _pre(o: Vector2i, t: Vector2i, p: int) -> void:
 	for x in t.x: w().poser(Monde.arete(o + Vector2i(x, 0), Vector2i.UP), 6, "cloture"); w().poser(Monde.arete(o + Vector2i(x, t.y - 1), Vector2i.DOWN), 6, "portillon" if x == p else "cloture")
@@ -958,6 +958,28 @@ func usure() -> void:
 func photos_usure() -> void:
 	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ev = "x"; J._veille = 9999; w().t = 60; J.P.inv = {"givre": 9, "aulne": 9, "poudre": 9, "pierre": 50, "bois": 50}; J.P.usure = {"hache1": 60, "hache3": 20, "epee1": 130, "casque1": 40, "plastron1": 10, "pioche1": 0}; J.P.equip = {"hache": 1, "pioche": 1, "casque": 1, "plastron": 1}; J.P.epee = 1; outil("hache"); J.ui.rafraichir(); await att(1); J.ui.f_dire.visible = false; await photo("u_jeu")
 	J.ui.ouvrir_sac(false, "objets"); await photo("u_sac"); J.ui.ouvrir_fiche("hache"); await photo("u_fiche"); J.ui.ouvrir_etabli("forge"); await photo("u_forge")
+## Argent : ce que chaque marchand reprend, prix, achats, et personne ne s'enrichit en revendant au même
+func argent() -> void:
+	if not J.actif: J.entrer("Essai")
+	var P0: Dictionary = J.P.duplicate(true); var d0: String = w().difficulte; J._spawn = 999; J.betes.clear(); J.moi.ko = 0.0; J.P.merge({"equip": {}, "usure": {}, "epee": 0, "bois": Donnees.A_MAIN.duplicate(), "inv": {}, "vetements": {}}, true); var E := Donnees.ETALS
+	ok("chaque marchand reprend des objets qui ont un prix", E.values().all(func(x): return x.achete.size() > 0 and x.achete.all(func(k): return Donnees.ITEMS.has(k) and J.valeur_de(k) >= 1))); ok("pas les trophées des boss, ni les glands", ["defense", "couronne", "pilon", "gland"].all(func(k): return J.valeur_de(k) == 0 and E.values().all(func(x): return not k in x.achete)))
+	for d in Donnees.DIFFICULTES:
+		w().difficulte = d; var faux := []
+		for g in E: for b in 4: for o in E[g].trocs: if o.get("b", b) == b: var p := ceili(J.valeur_de(o.donne[0]) * Donnees.VENTE * o.donne[1]); if p <= 0 or p <= o.donne[1] * J.prix_vente(o.donne[0]): faux.append(o)
+		for r in Donnees.RECETTES:
+			if r.has("f"): if J.prix_piece(r) * 2 >= J._tarif(r.cost).gland: faux.append(r.n)
+			if r.has("f"): continue
+			var achat := 0; for k in r.cost: achat += J.cout(r.cost)[k] * Donnees.VALEURS[k] * Donnees.VENTE
+			if r.donne[1] * J.prix_vente(r.donne[0]) > achat: faux.append(r.n)
+		ok("%s : acheter puis revendre ne rapporte rien %s" % [d, faux], faux.is_empty())
+	w().difficulte = d0; J.P.inv = {"navet": 10, "bois": 50, "soupe": 1}; J.ui._vend = false; J.ui.ouvrir_troc("vivres", 0); bouton("v_vendre").pressed.emit(); await process_frame; await process_frame; ok("onglet Vendre : seulement ce qui l'intéresse", bouton("v1_navet") != null and bouton("v1_bois") == null and bouton("v1_soupe") == null)
+	bouton("v1_navet").pressed.emit(); await process_frame; await process_frame; ok("un navet vendu", J.glands() == 3 and J.P.inv.navet == 9); bouton("vt_navet").pressed.emit(); await process_frame; await process_frame; ok("tous vendus", J.glands() == 30 and J.P.inv.navet == 0 and bouton("v1_navet") == null); J.vendre("bois", 5, "vivres"); ok("le bois, non", J.glands() == 30 and J.P.inv.bois == 50)
+	bouton("v_acheter").pressed.emit(); await process_frame; await process_frame; var o: Dictionary = J.offres("vivres", 0)[0]; J.P.inv = {"gland": o.cost.gland}; J.troquer(o, "vivres", 0); ok("acheté avec des glands", J.glands() == 0 and J.P.inv[o.donne[0]] == mini(o.donne[1], 10)); J.troquer(o, "vivres", 0); ok("pas à crédit", J.P.inv[o.donne[0]] == mini(o.donne[1], 10)); J.ui.panneau.visible = false
+	J.P.equip = {"hache": 2}; J.P.usure = {"hache1": 0, "hache2": 0, "plastron1": 0}; J.P.inv = {}; var F := J.pieces_a_vendre("armes").map(func(r): return r.img); ok("armes : ce qu'on n'a pas en main %s" % [F], "hache" in F and not "hache2" in F and not "plastron1" in F and J.pieces_a_vendre("armures").size() == 1 and J.pieces_a_vendre("vivres").is_empty())
+	var r1: Dictionary = Donnees.recette("hache", 1); var neuf := J.prix_piece(r1); J.P.usure.hache1 = 100; ok("usée, elle vaut moins", J.prix_piece(r1) < neuf); J.ui._vend = true; J.ui.ouvrir_troc("armes", 5); bouton("vp_hache").pressed.emit(); await process_frame; await process_frame; ok("hache vendue", not J.a_piece("hache", 1) and J.a_piece("hache", 2) and J.glands() > 0); J.vendre_piece(Donnees.recette("hache", 2), "armes"); ok("pas celle en main", J.a_piece("hache", 2)); J.vendre_piece(Donnees.recette("epee", 0), "armes"); ok("ni l'épée de bois en main", J.a_piece("epee", 0))
+	J.ui.panneau.visible = false; J.ui._vend = false; var ca := V(2, 2); w().bahuts[ca] = true; J.P.inv = {"gland": 12, "bois": 3}; J.tout_ranger(ca); J.ranger_au_coffre(ca, "gland"); ok("les glands restent sur soi", J.glands() == 12 and J.P.inv.bois == 0); w().bahuts.erase(ca); w().reserves.erase(ca); J.P = P0; J._spawn = 0; J.ui.rafraichir()
+func photos_argent() -> void:
+	J.entrer("Stroller"); J._spawn = 999; J.P.q = 30; J.changer_langue(); J._ev = "x"; J._veille = 9999; w().t = 60; J.P.inv = {"gland": 124, "navet": 7, "oeuf": 1, "lait": 3, "gibier": 10, "pierre": 30}; J.P.usure = {"hache1": 60, "epee1": 0}; J.P.equip = {"hache": 3}; J.ui.ouvrir_troc("vivres", 0); await photo("m_acheter"); J.ui._vend = true; J.ui.ouvrir_troc("vivres", 0); await photo("m_vendre"); J.ui.ouvrir_troc("armes", 5); await photo("m_armes"); J.ui.panneau.visible = false; J.ui.ouvrir_sac(false, "objets"); await photo("m_sac")
 ## Nouveau joueur : le gourdin fait tout, puis les outils de bois se fabriquent dans le sac
 func gourdin() -> void:
 	var P0: Dictionary = J.P.duplicate(true); var id := func() -> String: return Donnees.TOOLS[J.outil].id
@@ -1538,7 +1560,7 @@ func histoire() -> void:
 					if a.has("bat"): J.carnet_annonces().n[a.id] = 9
 					J.rendre_annonce(a)
 			30:
-				var o: Dictionary = Evenements.etal(w(), 0, "vivres")[0]; J.P.inv.merge(o.cost, true); J.troquer(o, "vivres", 0)
+				var o: Dictionary = J.offres("vivres", 0)[0]; J.P.inv.merge(o.cost, true); J.troquer(o, "vivres", 0)
 				J.ui.panneau.visible = false
 			31:
 				var cm := w().cachettes[0]; J.moi.p = Monde.centre(cm) + Vector2(0, 1.2); J._utiliser(cm)

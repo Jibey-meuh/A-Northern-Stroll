@@ -266,7 +266,7 @@ func _depot(c: Vector2i, k: String, n: int, de: int) -> void:
 func _revoir_coffre() -> void: if ui.panneau.visible and ui.panneau.get_meta("coffre", null) != null: ui.rafraichir()
 ## Du sac au coffre (tout ce qu'on a), ou du coffre au sac (ce qui tient)
 func ranger_au_coffre(c: Vector2i, k: String) -> void:
-	var n: int = P.inv.get(k, 0); if n <= 0 or not w.bahuts.has(c) or moi.ko: return
+	var n: int = P.inv.get(k, 0); if n <= 0 or k == Donnees.MONNAIE or not w.bahuts.has(c) or moi.ko: return
 	P.inv[k] = 0; _deplacer(c, k, n); son.jouer("pose"); compter("range"); ui.rafraichir(); sauver()
 func prendre_au_coffre(c: Vector2i, k: String) -> void:
 	var n := mini(_place(k), w.reserves.get(c, {}).get(k, 0)); if not w.bahuts.has(c) or moi.ko: return
@@ -275,7 +275,7 @@ func prendre_au_coffre(c: Vector2i, k: String) -> void:
 ## Tout, sauf ce qui sert en chemin : repas, potions, pierres de retour et cartes
 func tout_ranger(c: Vector2i) -> void:
 	if not w.bahuts.has(c) or moi.ko: return
-	for k in P.inv: if P.inv[k] > 0 and not k in Donnees.USAGES: _deplacer(c, k, P.inv[k]); P.inv[k] = 0
+	for k in P.inv: if P.inv[k] > 0 and not k in Donnees.USAGES and k != Donnees.MONNAIE: _deplacer(c, k, P.inv[k]); P.inv[k] = 0
 	son.jouer("pose"); son.jouer("ploc"); compter("range"); ui.rafraichir(); sauver()
 func compter(k: String, n := 1) -> void: P.n[k] = P.n.get(k, 0) + n
 func gagner(k: String, n: int, de: Vector2, rang := 0) -> void:
@@ -806,19 +806,40 @@ func _noter_chasse(k: String) -> void:
 		C.n[a.id] = C.n.get(a.id, 0) + 1; if P.n.has("lu"): ui.flotter(tr("Annonce : %d/%d") % [C.n[a.id], a.bat[1]], moi.p, ui.OR)
 ## Ce qu'une boutique propose aujourd'hui à ce joueur : trocs, équipement tout fait (r = recette) ou vêtements (habit, dans la garde-robe « genre »). promo = à moitié prix
 func offres(genre: String, village: int) -> Array:
-	var E: Dictionary = Donnees.ETALS[genre]; var L := Evenements.etal(w, village, genre); var q := int(w.t / Donnees.JOUR) + village; var F: Array = E.get("f", [])
+	var E: Dictionary = Donnees.ETALS[genre]; var L := Evenements.etal(w, village, genre).map(func(o): return {"donne": o.donne, "cost": {Donnees.MONNAIE: maxi(1, ceili(valeur_de(o.donne[0]) * Donnees.VENTE * o.donne[1]))}}); var q := int(w.t / Donnees.JOUR) + village; var F: Array = E.get("f", [])
 	for i in F.size():
 		for n in [possede(F[i]) + 1, 1, 2, 3]:
 			var r := Donnees.recette(F[i], n); if r.is_empty() or not a_faire(r): continue
-			L.insert(i, _promo({"r": r, "cost": _portable(cout(r.cost))}, F.size() > 1 and q % F.size() == i)); break
+			L.insert(i, _promo({"r": r, "cost": _tarif(r.cost)}, F.size() > 1 and q % F.size() == i)); break
 	if E.has("habits"):
 		var T := []; for g in GARDE_ROBE: for k in GARDE_ROBE[g]: if GARDE_ROBE[g][k].has("cost"): T.append([Monde.h(q, 800 + T.size(), w.graine), g, k])
-		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": _portable(cout(GARDE_ROBE[T[i][1]][T[i][2]].cost))}, L.is_empty()))
+		T.sort(); for i in T.size(): if L.size() < 6 and not a_vetement(T[i][1], T[i][2]): L.append(_promo({"habit": T[i][2], "genre": T[i][1], "cost": _tarif(GARDE_ROBE[T[i][1]][T[i][2]].cost)}, L.is_empty()))
 	return L
-## Loin de ses coffres, on ne paie jamais plus que ce que le sac peut contenir
-func _portable(c: Dictionary) -> Dictionary:
-	var R := {}; for k in c: R[k] = mini(c[k], limite(k))
-	return R
+# ---------- argent ----------
+## Ce que vaut un objet en glands, 0 s'il ne se vend pas
+func valeur_de(k: String) -> float:
+	if Donnees.VALEURS.has(k): return Donnees.VALEURS[k]
+	for r in Donnees.RECETTES: if r.get("donne", [""])[0] == k: return valeur_des(cout(r.cost)) * Donnees.FACON / r.donne[1]
+	return 0.0
+func valeur_des(c: Dictionary) -> float: return c.keys().reduce(func(s, k): return s + c[k] * (valeur_de(k) if valeur_de(k) else 20.0), 0.0)
+func _tarif(c: Dictionary) -> Dictionary: return {Donnees.MONNAIE: ceili(valeur_des(cout(c)) * Donnees.VENTE)}
+static func en_glands(n: int) -> String: return Engine.get_main_loop().root.tr("%d gland" if n == 1 else "%d glands") % n
+func glands() -> int: return P.inv.get(Donnees.MONNAIE, 0)
+## Ce qu'un marchand donne pour un objet
+func prix_vente(k: String) -> int: return maxi(1, floori(valeur_de(k)))
+func prix_piece(r: Dictionary) -> int: return maxi(1, floori(valeur_des(cout(r.cost)) * Donnees.REPRISE * (1 - .8 * usure(r.f, r.niv))))
+## Ce que ce marchand veut bien reprendre : seulement ce qui touche à sa boutique
+func a_vendre(genre: String) -> Array: return Donnees.ETALS[genre].get("achete", []).filter(func(k): return P.inv.get(k, 0) > 0)
+## Pièces qu'il reprend aussi, sauf celle qu'on a en main ou sur soi
+func pieces_a_vendre(genre: String) -> Array: return Donnees.RECETTES.filter(func(r): return r.has("f") and r.f in Donnees.ETALS[genre].get("f", []) and a_piece(r.f, r.niv) and possede(r.f) != r.niv)
+func vendre(k: String, n: int, genre: String) -> void:
+	n = mini(n, P.inv.get(k, 0)); if moi.ko or n <= 0 or not k in a_vendre(genre): return
+	P.inv[k] -= n; _encaisser(n * prix_vente(k))
+func vendre_piece(r: Dictionary, genre: String) -> void:
+	if moi.ko or not r in pieces_a_vendre(genre): return
+	var s := prix_piece(r); P.usure.erase(r.f + str(r.niv)); if r.niv == 0: P.bois.erase(r.f)
+	_encaisser(s)
+func _encaisser(s: int) -> void: P.inv[Donnees.MONNAIE] = glands() + s; compter("village"); son.jouer("ploc", 1.3); son.jouer("pose"); ui.flotter("+" + en_glands(s), moi.p, ui.OR); ui.rafraichir(); sauver()
 func _promo(o: Dictionary, oui: bool) -> Dictionary:
 	if oui: o.promo = 1; o.cost = o.cost.duplicate(); for k in o.cost: o.cost[k] = ceili(o.cost[k] / 2.0)
 	return o
@@ -833,7 +854,7 @@ func acheter(o: Dictionary, genre: String, village: int) -> void:
 	son.jouer("quete"); rendu.poussiere("etoiles", moi.p, 1); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); ui.rafraichir(); sauver()
 func troquer(o: Dictionary, genre := "", village := -1) -> void:
 	if genre and (not o.has("donne") or Donnees.ETALS[genre].has("mange")): acheter(o, genre, village); return
-	if moi.ko or not peut(o.cost) or (not o in Evenements.etal(w, village, genre) if genre else visiteur.is_empty() or not o in Evenements.trocs(w)) or not _tient({o.donne[0]: o.donne[1]}, o.cost): return
+	if moi.ko or not peut(o.cost) or (not o in offres(genre, village) if genre else visiteur.is_empty() or not o in Evenements.trocs(w)) or not _tient({o.donne[0]: o.donne[1]}, o.cost): return
 	payer(o.cost); gagner(o.donne[0], o.donne[1], moi.p if genre else visiteur.p); compter("village" if genre else "troc"); son.jouer("pose"); ui._sur_place(ui.ouvrir_troc.bind(genre, village)); sauver()
 
 # ---------- actions ----------
@@ -1043,7 +1064,7 @@ func _utiliser(c: Vector2i) -> bool:
 		"forge", "armurerie", "magie", "cuisine", "metier", "feu": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_etabli(w.objet(c))
 		"etal", "etal2", "etal_armes", "etal_armures", "etal_habits", "etal_epices", "comptoir": for g in gens: if g.role in Donnees.ETALS and g.p.distance_to(Monde.centre(c)) < 1.6: _lacher(); _bavarder(g); return true
 		"malle": _fouiller(c)
-		"bahut": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_coffre(c)
+		"bahut": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); ui.ouvrir_coffre(c, "k_" if w.reserves.has(c) else "s_")
 		"malle_ouverte": ui.dire("Il est vide. Les gens d’ici le rempliront dans quelques jours.", 2)
 		"passage": _traverser(c)
 		"tableau": rendu.reagir(c, "rebond"); son.jouer("pose"); _lacher(); P.n["lu"] = 1; ui.ouvrir_annonces()

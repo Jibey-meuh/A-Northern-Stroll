@@ -384,14 +384,18 @@ func _inventaire(v: Control) -> void:
 	for k in POCHES:
 		var b := _bouton(t, POCHES[k][0], func(): _poche = k; ouvrir_sac(true)); b.name = "o_" + k; b.icon = img[POCHES[k][1]]; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 34); b.add_theme_font_size_override("font_size", 13); b.custom_minimum_size = Vector2(93, 62)
 		for e in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(e, _boite(OR if k == _poche else Color("4fc3b0"), 14, 4))
+	_bourse(v)
 	var fond := VBoxContainer.new(); fond.custom_minimum_size.y = 250; fond.add_theme_constant_override("separation", 9); v.add_child(fond)   # place gardée : les onglets bougent moins sous le doigt
 	if _poche == "outils": _mes_outils(fond); return
-	var inv: Dictionary = jeu.P.inv; var L := Donnees.ITEMS.keys().filter(func(k): return inv.get(k, 0) > 0 and poche(k) == _poche)
+	var inv: Dictionary = jeu.P.inv; var L := Donnees.ITEMS.keys().filter(func(k): return inv.get(k, 0) > 0 and poche(k) == _poche and k != Donnees.MONNAIE)
 	if _poche in ["plats", "ingredients"]: _texte(fond, "Les ingrédients se cuisinent : grille-les en touchant un feu, ou prépare de bons plats à la cuisine.", 13, gris)
 	_texte(fond, "Sur toi : 50 bois, 50 pierres et 10 de chaque autre objet, au plus. Un coffre garde le reste.", 13, gris)
 	if L.is_empty(): _texte(fond, "Vide pour l’instant."); return
 	var g := _grille(fond, 290 if _poche == "plats" else 93)
 	for k in L: (_repas if _poche == "plats" else _objet).call(g, k, inv[k])
+## Combien de glands on a
+func _bourse(v: Control) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h); _vignette(h, img.gland, Vector2(26, 26)); var l := _texte(h, Jeu.en_glands(jeu.glands()), 16, OR); l.name = "bourse"; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 func _mes_outils(v: Control) -> void:
 	var g := _grille(v, 93)
 	for f in Donnees.CASES:
@@ -507,20 +511,24 @@ func ouvrir_etabli(k: String) -> void:
 func _recette(g: Control, r: Dictionary) -> void:
 	var b := _bouton(g, "%s\n%s\n%s" % [tr(r.n), jeu.effet(r), _compte(jeu.cout(r.cost))], jeu.fabriquer.bind(r)); b.name = "r_" + r.img; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = not jeu.peut(jeu.cout(r.cost)); b.icon = img[r.img]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
-## Coffre de la maison : un toucher fait passer un objet du sac au coffre, ou l'inverse
-func ouvrir_coffre(c: Vector2i) -> void:
+var _cote := "k_"   ## onglet ouvert du coffre : k_ = ce qu'il contient, s_ = ce qu'on a dans le sac
+## Coffre de la maison : une petite fenêtre, deux onglets. Un toucher fait passer un objet du coffre au sac, ou l'inverse
+func ouvrir_coffre(c: Vector2i, cote := _cote) -> void:
 	if not jeu.w.bahuts.has(c): panneau.visible = false; return
-	var v := _panneau("coffre"); panneau.set_meta("coffre", c); _texte(v, "Coffre", 20); _texte(v, "Il garde tout, sans limite. Touche un objet pour le changer de place.", 14, OR); var P: Dictionary = jeu.P; var D: Dictionary = jeu.w.reserves.get(c, {})
-	var rang := POCHES.keys(); var ordre := func(S: Dictionary) -> Array: var L := Donnees.ITEMS.keys().filter(func(k): return S.get(k, 0) > 0); var K := L.map(func(k): return [rang.find(poche(k)), Donnees.ITEMS.keys().find(k), k]); K.sort(); return K.map(func(x): return x[2])
-	for s in [["Dans ton sac", P.inv, "s_", jeu.ranger_au_coffre], ["Dans le coffre", D, "k_", jeu.prendre_au_coffre]]:
-		var sac: bool = s[2] == "s_"; var L: Array = ordre.call(s[1]); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); _texte(h, s[0], 17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if sac: var t := _bouton(h, "Tout ranger", jeu.tout_ranger.bind(c)); t.name = "tout"; t.autowrap_mode = TextServer.AUTOWRAP_OFF; t.add_theme_font_size_override("font_size", 14); t.disabled = not L.any(func(k): return not k in Donnees.USAGES)
-		if L.is_empty(): _texte(v, "Vide pour l’instant.", 14, Color(1, 1, 1, .7)); continue
-		var g := _grille(v, 93)
-		for k in L:
-			var n: int = s[1][k]; var plein: bool = not sac and jeu._place(k) <= 0; var b := _bouton_image(g, tr(Donnees.ITEMS[k]) + "\n" + ("%d/%d" % [n, Jeu.limite(k)] if sac else tr("%d · sac plein") % n if plein else str(n)), img[k], s[3].bind(c, k), false, not plein); b.name = s[2] + k
-			b.add_theme_constant_override("icon_max_width", 44); b.add_theme_font_size_override("font_size", 12); b.custom_minimum_size = Vector2(93, 92); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_texte(v, "« Tout ranger » te laisse repas, potions, pierres de retour et cartes.", 13, Color(1, 1, 1, .7)); _bouton(v, "Fermer", func(): panneau.visible = false, true)
+	var y := 0; var vieux: Node = panneau.find_child("fond_coffre", true, false); if panneau.visible and vieux and cote == _cote: y = vieux.scroll_vertical
+	_cote = cote; var sac := cote == "s_"; var S: Dictionary = jeu.P.inv if sac else jeu.w.reserves.get(c, {}); var v := _panneau("coffre"); panneau.set_meta("coffre", c); _texte(v, "Coffre", 20)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
+	for x in [["k_", "Dans le coffre"], ["s_", "Dans ton sac"]]: var b := _bouton(h, x[1], func(): ouvrir_coffre(c, x[0]), x[0] != cote); b.name = "v_" + x[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 14)
+	var sc := ScrollContainer.new(); sc.name = "fond_coffre"; sc.custom_minimum_size.y = 190 if get_viewport().get_visible_rect().size.y > 420 else 158; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); var fond := VBoxContainer.new(); fond.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(fond)
+	var rang := POCHES.keys(); var cles := Donnees.ITEMS.keys(); var L := cles.filter(func(k): return S.get(k, 0) > 0 and k != Donnees.MONNAIE).map(func(k): return [rang.find(poche(k)), cles.find(k), k]); L.sort(); var g := _grille(fond, 88)
+	for x in L:
+		var k: String = x[2]; var n: int = S[k]; var plein: bool = not sac and jeu._place(k) <= 0; var b := _bouton_image(g, tr(Donnees.ITEMS[k]) + "\n" + ("%d/%d" % [n, Jeu.limite(k)] if sac else str(n)), img[k], (jeu.ranger_au_coffre if sac else jeu.prendre_au_coffre).bind(c, k), false, not plein); b.name = cote + k
+		b.add_theme_constant_override("icon_max_width", 36); b.add_theme_font_size_override("font_size", 11); b.custom_minimum_size = Vector2(88, 84); b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	if L.is_empty(): _texte(fond, "Vide pour l’instant.", 14, Color(1, 1, 1, .7))
+	elif not sac and L.any(func(x): return jeu._place(x[2]) <= 0): _texte(v, "En sombre : ton sac en est déjà plein.", 12, Color(1, 1, 1, .7))
+	if y: _garder_place(sc, y)
+	var bas := HBoxContainer.new(); bas.add_theme_constant_override("separation", 8); v.add_child(bas); if sac: var t := _bouton(bas, "Tout ranger", jeu.tout_ranger.bind(c)); t.name = "tout"; t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.disabled = not L.any(func(x): return not x[2] in Donnees.USAGES)
+	_bouton(bas, "Fermer", func(): panneau.visible = false, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 ## Tableau d'annonces : l'événement en cours, le prochain, et trois demandes
 func ouvrir_annonces() -> void:
 	var w: Monde = jeu.w; var v := _panneau("annonces"); var gris := Color(1, 1, 1, .7); _texte(v, "Tableau d’annonces", 20); var E := Evenements.fiche(w); if E: _texte(v, "%s. %s" % [tr(E.n), tr(E.d)], 14, OR)
@@ -537,7 +545,11 @@ func ouvrir_annonces() -> void:
 	_texte(v, tr("Nouvelles annonces dans %d jour(s).") % ceili((Evenements.PERIODE - fmod(w.t, Evenements.PERIODE)) / Donnees.JOUR), 13, gris); _bouton(v, "Fermer", func(): panneau.visible = false, true)
 ## Le colporteur : trois échanges par visite
 func ouvrir_troc(genre := "", village := -1) -> void:   ## genre = étal d'un village (ETALS), sinon le colporteur
-	var v := _panneau("annonces"); var E: Dictionary = Donnees.ETALS.get(genre, {"n": "Colporteur", "d": "Bonjour ! Regarde, je fais de bons échanges. Je repars ce soir."}); _texte(v, E.n, 20); _texte(v, E.d, 14, OR); var g := _grille(v, 290, 9)
+	var v := _panneau("annonces"); var E: Dictionary = Donnees.ETALS.get(genre, {"n": "Colporteur", "d": "Bonjour ! Regarde, je fais de bons échanges. Je repars ce soir."}); _texte(v, E.n, 20); _texte(v, E.d, 14, OR)
+	if genre:   # les boutiques se paient en glands : deux onglets ; le colporteur, lui, échange toujours
+		_bourse(v); var t := _grille(v, 142, 8); for x in [[false, "Acheter"], [true, "Vendre"]]: var b := _bouton(t, x[1], func(): _vend = x[0]; _sur_place(ouvrir_troc.bind(genre, village)), x[0] != _vend); b.name = "v_vendre" if x[0] else "v_acheter"; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _vend: _ventes(v, genre, village); _bouton(v, "Fermer", func(): panneau.visible = false, true); return
+	var g := _grille(v, 290, 9)
 	var L: Array = jeu.offres(genre, village) if genre else Evenements.trocs(jeu.w); var N := {}
 	for o in L: if o.has("habit"): var id := _icone_de(Jeu.GARDE_ROBE[o.genre][o.habit]); if not img.has(id): N[id] = id
 	if N: img.merge(jeu.rendu.icones(N))
@@ -546,9 +558,21 @@ func ouvrir_troc(genre := "", village := -1) -> void:   ## genre = étal d'un vi
 		var k: String = o.r.img if o.has("r") else o.habit if o.has("habit") else o.donne[0]; var t := tr(o.r.n) + "\n" + tr(o.r.d) if o.has("r") else tr(Jeu.GARDE_ROBE[o.genre][o.habit].n) if o.has("habit") else "%d %s" % [o.donne[1], tr(Donnees.ITEMS[k])]
 		if E.has("mange"): t = tr(Donnees.ITEMS[k]); for r in Donnees.RECETTES: if r.get("donne", [""])[0] == k: t += "\n" + jeu.effet(r)
 		if o.has("promo"): t += "\n★ " + tr("À moitié prix aujourd’hui")
-		var b := _bouton(g, "%s\n%s %s" % [t, tr("contre"), _compte(o.cost)], jeu.troquer.bind(o, genre, village)); b.name = "t_" + k; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := _bouton(g, "%s\n%s %s" % [t, tr("Prix :") if genre else tr("contre"), Jeu.en_glands(o.cost.gland) if genre else _compte(o.cost)], jeu.troquer.bind(o, genre, village)); b.name = "t_" + k; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.disabled = not jeu.peut(o.cost); b.icon = img[_icone_de(Jeu.GARDE_ROBE[o.genre][k]) if o.has("habit") else k]; b.add_theme_constant_override("icon_max_width", 52); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14)
 	_bouton(v, "Fermer", func(): panneau.visible = false, true)
+var _vend := false   ## onglet ouvert chez un marchand
+## Ce que ce marchand reprend, et à quel prix
+func _ventes(v: Control, genre: String, village: int) -> void:
+	var E: Dictionary = Donnees.ETALS[genre]; var refaire := _sur_place.bind(ouvrir_troc.bind(genre, village)); var g := _grille(v, 290, 9); var L: Array = jeu.a_vendre(genre); var F: Array = jeu.pieces_a_vendre(genre)
+	var ligne := func(im: Texture2D, nom: String, prix: String, B: Array):
+		var c := PanelContainer.new(); c.add_theme_stylebox_override("panel", _boite(Color(1, 1, 1, .08), 14, 6)); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); c.add_child(h); _vignette(h, im, Vector2(46, 46))
+		var q := VBoxContainer.new(); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.add_theme_constant_override("separation", 1); h.add_child(q); _texte(q, nom, 15); _texte(q, prix, 13, OR)
+		for x in B: var b := _bouton(h, x[1], func(): x[2].call(); refaire.call()); b.name = x[0]; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.autowrap_mode = TextServer.AUTOWRAP_OFF; b.add_theme_font_size_override("font_size", 13); b.custom_minimum_size.x = 48
+	for k in L: var n: int = jeu.P.inv[k]; ligne.call(img[k], "%s x%d" % [tr(Donnees.ITEMS[k]), n], Jeu.en_glands(jeu.prix_vente(k)) + " " + tr("pièce"), [["v1_" + k, "1", jeu.vendre.bind(k, 1, genre)]] + ([["vt_" + k, "Tout", jeu.vendre.bind(k, n, genre)]] if n > 1 else []))
+	for r in F: ligne.call(img[r.img], tr(r.n), Jeu.en_glands(jeu.prix_piece(r)), [["vp_" + r.img, "Vendre", jeu.vendre_piece.bind(r, genre)]])
+	if L.is_empty() and F.is_empty(): _texte(v, "Tu n’as rien pour cette boutique.", 15)
+	_texte(v, tr("Ici, on achète : ") + ", ".join(E.achete.map(func(k): return tr(Donnees.ITEMS[k]).to_lower())) + (", " + ", ".join(E.f.map(func(f): return tr(Donnees.ARMURES.get(f, Donnees.outil(f).get("n", ""))).to_lower())) if E.has("f") else ""), 13, Color(1, 1, 1, .7))
 ## Un dialogue, une réplique à la fois ; suite = menu à ouvrir après la dernière
 func ouvrir_dialogue(nom: String, dit: Array, suite := Callable(), vues := 1) -> void:
 	_msg = 0; f_dire.visible = false; var v := _panneau("annonces"); _texte(v, nom, 20)
@@ -687,7 +711,7 @@ func ouvrir_menu() -> void:
 ## Vide le panneau et le rouvre sous un autre genre : menu, sac, ou carte
 func _panneau(genre: String) -> VBoxContainer:
 	_vest = null; for c in panneau.get_children(): c.queue_free()
-	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("coffre", null); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "coffre", "outils", "batir", "etabli", "vestiaire", "annonces"])
+	panneau.visible = true; panneau.set_meta("sac", genre == "sac"); panneau.set_meta("etabli", ""); panneau.set_meta("coffre", null); panneau.set_meta("menu", genre == "menu"); return _carte(panneau, genre in ["sac", "outils", "batir", "etabli", "vestiaire", "annonces"])
 func fondu() -> void: _noir.modulate.a = 1; create_tween().tween_property(_noir, "modulate:a", 0.0, .6)
 
 # ---------- carte (voir carte.gd) ----------
