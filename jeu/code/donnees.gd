@@ -79,11 +79,19 @@ const ITEMS := {
 	"coucou": "Coucou sculpté",
 	"matriochka": "Matriochka",
 	"corne_boire": "Corne à boire",
+	"gland": "Glands",
 }
 ## Ce qu'on peut porter sur soi de chaque objet ; le reste va dans un coffre. Une ancienne partie garde ce qu'elle avait en plus
-const SAC := {"bois": 50, "pierre": 50}
+const SAC := {"bois": 50, "pierre": 50, "gland": 1000000}
 const SAC_RESTE := 10
 const PORTEE_COFFRE := 10.0   ## à moins de ces cases, ce que contient un coffre compte comme dans le sac
+## Argent : des glands. C'est un objet comme un autre (P.inv.gland), sans limite, qui ne se range pas au coffre.
+## Ce que vaut un objet, en glands ; ce qui se fabrique vaut le prix de ses ingrédients (Jeu.valeur_de). Ce qui n'est pas ici ne se vend pas
+const MONNAIE := "gland"
+const VALEURS := {"bois": 1, "pierre": 1, "graine": 1, "petale": 2, "navet": 3, "champignon": 3, "roseau": 2, "myrtille": 2, "canneberge": 2, "plaquebiere": 3, "oreille": 3, "oeuf": 4, "girolle": 4, "aulne": 4, "poudre": 4, "lait": 5, "laine": 5, "gibier": 5, "cepe": 5, "luisant": 5, "queue": 5, "corne": 6, "flamme": 6, "aile": 6, "givre": 6, "plume": 8, "ramure": 10, "etoile": 10, "carte": 15}
+const VENTE := 2         ## un marchand vend deux fois plus cher qu'il n'achète
+const FACON := 1.25      ## ce que le travail ajoute au prix d'un plat ou d'une potion
+const REPRISE := .35     ## part du prix rendue pour une pièce d'équipement neuve ; moins si elle est usée
 ## Modèle d'un objet quand il ne s'appelle pas « i_… »
 const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant", "torque": "torque", "coucou": "coucou", "matriochka": "matriochka", "corne_boire": "corne_boire"}
 ## Champignons qui poussent : [objet cueilli, ce qui reste après la cueillette]. Ils se posent aussi devant chez soi (TOOLS) ; le marteau les enlève pour de bon
@@ -629,7 +637,7 @@ const QUETES := [
 	"Ouvre un coffre dans un tertre des monts… et bats son gardien",
 	"Réveille Nidhogg au pied d’Yggdrasil, et bats-le",
 	"Pose un tableau d’annonces et réponds à une annonce",
-	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange",
+	"Trouve un village au bord d’un chemin (vois la carte), et vends ou achète quelque chose",
 	"Trouve un coffre moussu caché dans les bois, ou suis une carte au trésor",
 	"Trouve une ville (vois la carte) et mange à l’auberge",
 	"Pose un coffre dans ta maison, et ranges-y tes affaires",
@@ -665,32 +673,32 @@ const VILLAGES := [
 ## Villes : une par biome, dans le même style que ses villages (voir Villages.VILLE)
 const VILLES := [["Kermarec", "Roc’h Veur"], ["Hohenwald", "Nebelburg"], ["Starograd", "Jezerograd"], ["Hrimgard", "Solvhavn"]]
 ## Étals des villages et boutiques des villes : quatre échanges par jour. etal = modèle, gens = couleur, habit et bonnet du vendeur, b = seulement dans les villages de ce biome
-## Boutiques : f = équipement vendu tout fait, au prix de l'établi (une pièce qu'on n'a pas encore ; un article par jour à moitié prix), habits = vêtements prêts à porter, mange = se mange sur place
+## Boutiques, payées en glands. achete = ce que le marchand reprend, rien d'autre (plus les pièces de son genre f) ; trocs = ce qu'il vend ; f = équipement vendu tout fait, (une pièce qu'on n'a pas encore ; un article par jour à moitié prix), habits = vêtements prêts à porter, mange = se mange sur place
 const ETALS := {
-	"vivres": {"n": "Vivres", "d": "Tout est frais d’aujourd’hui. Demain, il y aura autre chose.", "etal": "etal", "gens": [0, 5, 2], "trocs": [
-		{"donne": ["graine", 8], "cost": {"bois": 8}}, {"donne": ["oeuf", 2], "cost": {"graine": 6}}, {"donne": ["lait", 2], "cost": {"champignon": 3}}, {"donne": ["gibier", 1], "cost": {"navet": 3}}, {"donne": ["champignon", 3], "cost": {"petale": 4}}, {"donne": ["soupe", 1], "cost": {"bois": 15}},
-		{"donne": ["crepes", 1], "cost": {"petale": 6}}, {"donne": ["omelette", 1], "cost": {"pierre": 14}}, {"donne": ["navet", 3], "cost": {"bois": 9}, "b": 0}, {"donne": ["myrtille", 5], "cost": {"navet": 3}, "b": 1}, {"donne": ["canneberge", 5], "cost": {"navet": 3}, "b": 2}, {"donne": ["plaquebiere", 5], "cost": {"navet": 3}, "b": 3}]},
-	"bazar": {"n": "Nain", "d": "Garanti incassable. Si ça casse, c’est que ce n’était pas le mien.", "nain": 1,
+	"vivres": {"achete": ["navet", "graine", "oeuf", "lait", "gibier", "champignon", "myrtille", "canneberge", "plaquebiere"], "n": "Vivres", "d": "Tout est frais d’aujourd’hui. Demain, il y aura autre chose.", "etal": "etal", "gens": [0, 5, 2], "trocs": [
+		{"donne": ["graine", 8]}, {"donne": ["oeuf", 2]}, {"donne": ["lait", 2]}, {"donne": ["gibier", 1]}, {"donne": ["champignon", 3]}, {"donne": ["soupe", 1]},
+		{"donne": ["crepes", 1]}, {"donne": ["omelette", 1]}, {"donne": ["navet", 3], "b": 0}, {"donne": ["myrtille", 5], "b": 1}, {"donne": ["canneberge", 5], "b": 2}, {"donne": ["plaquebiere", 5], "b": 3}]},
+	"bazar": {"achete": ["bois", "pierre", "laine", "petale", "aulne", "roseau", "givre", "corne", "etoile"], "n": "Nain", "d": "Garanti incassable. Si ça casse, c’est que ce n’était pas le mien.", "nain": 1,
 		"dit": [[0, "Tagazok !"], [1, "Ça veut dire bonjour ?"], [0, "Ça veut dire bonjour, bonne santé et beaucoup de bonheur. Le prix, c’est à part."]], "etal": "etal2", "gens": [0, 0, 0], "trocs": [
-		{"donne": ["pierre", 8], "cost": {"bois": 12}}, {"donne": ["bois", 10], "cost": {"pierre": 10}}, {"donne": ["laine", 2], "cost": {"bois": 14}}, {"donne": ["poudre", 2], "cost": {"pierre": 12}}, {"donne": ["potion", 1], "cost": {"champignon": 5}}, {"donne": ["retour", 1], "cost": {"bois": 15}},
-		{"donne": ["petale", 5], "cost": {"graine": 6}}, {"donne": ["aulne", 4], "cost": {"pierre": 14}, "b": 1}, {"donne": ["roseau", 5], "cost": {"bois": 10}, "b": 2}, {"donne": ["givre", 2], "cost": {"pierre": 16}, "b": 3}]},
-	"armes": {"n": "Marchand d’armes", "d": "Armes et outils, prêts à servir.", "etal": "etal_armes", "gens": [3, 4, 1], "f": ["epee", "hache", "pioche", "houe"], "trocs": [],
+		{"donne": ["pierre", 8]}, {"donne": ["bois", 10]}, {"donne": ["laine", 2]}, {"donne": ["poudre", 2]}, {"donne": ["potion", 1]}, {"donne": ["retour", 1]},
+		{"donne": ["petale", 5]}, {"donne": ["aulne", 4], "b": 1}, {"donne": ["roseau", 5], "b": 2}, {"donne": ["givre", 2], "b": 3}]},
+	"armes": {"achete": ["pierre", "aulne", "givre"], "n": "Marchand d’armes", "d": "Armes et outils, prêts à servir.", "etal": "etal_armes", "gens": [3, 4, 1], "f": ["epee", "hache", "pioche", "houe"], "trocs": [],
 		"dit": [[0, "Cette épée appartenait à un grand héros."], [1, "Il est mort ?"], [0, "Non, il a eu des enfants. Pour l’épée, c’est pareil."]]},
-	"armures": {"n": "Marchande d’armures", "d": "Plastrons, casques et bottes, à ta taille.", "etal": "etal_armures", "gens": [1, 5, 1], "f": ["plastron", "casque", "sabots"], "trocs": [],
+	"armures": {"achete": ["laine", "ramure", "givre"], "n": "Marchande d’armures", "d": "Plastrons, casques et bottes, à ta taille.", "etal": "etal_armures", "gens": [1, 5, 1], "f": ["plastron", "casque", "sabots"], "trocs": [],
 		"dit": [[0, "Aucun client ne s’est jamais plaint de mes armures."], [1, "Ils sont contents ?"], [0, "Ils ne sont pas revenus. Je reste optimiste."]]},
-	"tailleur": {"n": "Marchande de vêtements", "d": "Tout est déjà cousu. La vitrine change tous les jours.", "etal": "etal_habits", "gens": [5, 6, 14], "habits": 1, "trocs": [],
+	"tailleur": {"achete": ["laine", "petale", "plume"], "n": "Marchande de vêtements", "d": "Tout est déjà cousu. La vitrine change tous les jours.", "etal": "etal_habits", "gens": [5, 6, 14], "habits": 1, "trocs": [],
 		"dit": [[1, "C’est à la mode ?"], [0, "Pas encore. Vous aurez l’air ridicule pendant trois ans, puis vous aurez été visionnaire."]]},
-	"epicier": {"n": "Épicier", "d": "Tout pour la cuisine.", "etal": "etal_epices", "gens": [4, 5, 0],
+	"epicier": {"achete": ["navet", "oeuf", "lait", "gibier", "champignon", "girolle", "cepe", "luisant", "myrtille", "canneberge", "plaquebiere", "oreille", "queue", "aile"], "n": "Épicier", "d": "Tout pour la cuisine.", "etal": "etal_epices", "gens": [4, 5, 0],
 		"dit": [[1, "C’est frais ?"], [0, "Ce matin encore, ça courait."], [1, "C’est un champignon."], [0, "On s’y est mis à trois."]], "trocs": [
-		{"donne": ["oeuf", 3], "cost": {"graine": 7}}, {"donne": ["lait", 3], "cost": {"champignon": 4}}, {"donne": ["gibier", 2], "cost": {"navet": 5}}, {"donne": ["champignon", 5], "cost": {"bois": 12}}, {"donne": ["girolle", 4], "cost": {"pierre": 10}}, {"donne": ["cepe", 3], "cost": {"pierre": 10}}, {"donne": ["luisant", 3], "cost": {"petale": 6}}, {"donne": ["navet", 5], "cost": {"bois": 14}},
-		{"donne": ["myrtille", 6], "cost": {"navet": 3}, "b": 1}, {"donne": ["canneberge", 6], "cost": {"navet": 3}, "b": 2}, {"donne": ["plaquebiere", 6], "cost": {"navet": 3}, "b": 3}]},
-	"aubergiste": {"n": "Aubergiste", "d": "On mange sur place. L’effet du plat dure 5 minutes.", "etal": "comptoir", "gens": [0, 5, 2], "mange": 1,
+		{"donne": ["oeuf", 3]}, {"donne": ["lait", 3]}, {"donne": ["gibier", 2]}, {"donne": ["champignon", 5]}, {"donne": ["girolle", 4]}, {"donne": ["cepe", 3]}, {"donne": ["luisant", 3]}, {"donne": ["navet", 5]},
+		{"donne": ["myrtille", 6], "b": 1}, {"donne": ["canneberge", 6], "b": 2}, {"donne": ["plaquebiere", 6], "b": 3}]},
+	"aubergiste": {"achete": ["soupe", "ragout", "omelette", "crepes", "oreilles", "queue_rotie", "aile_flambee", "tarte", "kissel", "creme", "poelee", "veloute", "brochette", "luisante", "navet_grille", "champignon_grille", "gibier_grille"], "n": "Aubergiste", "d": "On mange sur place. L’effet du plat dure 5 minutes.", "etal": "comptoir", "gens": [0, 5, 2], "mange": 1,
 		"dit": [[1, "C’est quoi, le plat du jour ?"], [0, "Le même qu’hier."], [1, "Et il était bon ?"], [0, "Hier, oui."]], "trocs": [
-		{"donne": ["soupe", 1], "cost": {"bois": 8}}, {"donne": ["ragout", 1], "cost": {"navet": 2}}, {"donne": ["omelette", 1], "cost": {"graine": 5}}, {"donne": ["crepes", 1], "cost": {"petale": 3}}, {"donne": ["poelee", 1], "cost": {"pierre": 8}}, {"donne": ["brochette", 1], "cost": {"navet": 2}}, {"donne": ["veloute", 1], "cost": {"pierre": 9}}, {"donne": ["luisante", 1], "cost": {"champignon": 3}},
-		{"donne": ["tarte", 1], "cost": {"navet": 2}, "b": 1}, {"donne": ["kissel", 1], "cost": {"navet": 2}, "b": 2}, {"donne": ["creme", 1], "cost": {"navet": 2}, "b": 3}]},
-	"mage": {"n": "Mage", "d": "Bâtons, potions et vieilles cartes.", "etal": "magie", "gens": [2, 9, 14], "f": ["baton"],
+		{"donne": ["soupe", 1]}, {"donne": ["ragout", 1]}, {"donne": ["omelette", 1]}, {"donne": ["crepes", 1]}, {"donne": ["poelee", 1]}, {"donne": ["brochette", 1]}, {"donne": ["veloute", 1]}, {"donne": ["luisante", 1]},
+		{"donne": ["tarte", 1], "b": 1}, {"donne": ["kissel", 1], "b": 2}, {"donne": ["creme", 1], "b": 3}]},
+	"mage": {"achete": ["poudre", "flamme", "oreille", "aile", "plume", "luisant", "corne", "etoile", "potion", "retour", "philtre"], "n": "Mage", "d": "Bâtons, potions et vieilles cartes.", "etal": "magie", "gens": [2, 9, 14], "f": ["baton"],
 		"dit": [[1, "Vous êtes un vrai mage ?"], [0, "Trente ans d’études."], [1, "Et vous savez faire quoi ?"], [0, "Surtout, ne rien faire. C’est le plus dur."]], "trocs": [
-		{"donne": ["potion", 2], "cost": {"champignon": 6}}, {"donne": ["retour", 1], "cost": {"pierre": 12}}, {"donne": ["poudre", 3], "cost": {"petale": 5}}, {"donne": ["carte", 1], "cost": {"etoile": 3}}, {"donne": ["philtre", 1], "cost": {"poudre": 5}}]},
+		{"donne": ["potion", 2]}, {"donne": ["retour", 1]}, {"donne": ["poudre", 3]}, {"donne": ["carte", 1]}, {"donne": ["philtre", 1]}]},
 }
 ## Gens des villages : couleur, habit, bonnet, et ce qu'ils disent à tour de rôle : une phrase, ou un dialogue [1 si c'est le joueur qui parle, texte]. Les gardes portent une armure
 const PAROLES := {
@@ -742,20 +750,20 @@ const PASSANTS := {
 }
 ## Annonces du tableau, trois à la fois. apporte = objets à donner, ou bat = [monstre, nombre] ; gain = récompense ; b = biome qui doit être ouvert. id : ne jamais le changer, il est sauvé
 const ANNONCES := [
-	{"id": "bois", "d": "La réserve de bois du village est vide.", "apporte": {"bois": 15}, "gain": {"etoile": 1, "laine": 2}},
-	{"id": "pierre", "d": "On répare le chemin, et il manque des pierres.", "apporte": {"pierre": 12}, "gain": {"etoile": 1, "graine": 6}},
-	{"id": "navet", "d": "Une famille nombreuse prépare une grande soupe.", "apporte": {"navet": 4}, "gain": {"etoile": 1, "lait": 2}},
-	{"id": "champignon", "d": "La guérisseuse n’a plus de champignons.", "apporte": {"champignon": 3}, "gain": {"etoile": 1, "potion": 1}},
-	{"id": "petale", "d": "On prépare une fête, et il faut des fleurs.", "apporte": {"petale": 4}, "gain": {"etoile": 1, "laine": 1}},
-	{"id": "oeuf", "d": "Le boulanger cherche des œufs frais.", "apporte": {"oeuf": 3}, "gain": {"etoile": 2}},
-	{"id": "korrigan", "d": "Des korrigans renversent les clôtures.", "bat": ["korrigan", 4], "gain": {"etoile": 2}},
-	{"id": "follet", "d": "La nuit, des feux follets égarent les voyageurs.", "bat": ["follet", 2], "gain": {"etoile": 2, "poudre": 2}},
-	{"id": "myrtille", "d": "Les enfants rêvent d’une tarte aux myrtilles.", "apporte": {"myrtille": 6}, "gain": {"etoile": 2, "oeuf": 2}, "b": 1},
-	{"id": "aulne", "d": "Un luthier a besoin de bois d’aulne.", "apporte": {"aulne": 5}, "gain": {"etoile": 2, "poudre": 3}, "b": 1},
-	{"id": "kobold", "d": "Des kobolds bloquent l’entrée d’une mine.", "bat": ["kobold", 3], "gain": {"etoile": 3}, "b": 1},
-	{"id": "schrat", "d": "Un schrat fait peur aux bûcherons.", "bat": ["schrat", 2], "gain": {"etoile": 2, "aulne": 3}, "b": 1},
-	{"id": "roseau", "d": "Il faut des roseaux pour refaire un toit.", "apporte": {"roseau": 8}, "gain": {"etoile": 2, "laine": 2}, "b": 2},
-	{"id": "kikimora", "d": "Des kikimoras emmêlent tous les filets de pêche.", "bat": ["kikimora", 3], "gain": {"etoile": 3, "plume": 1}, "b": 2},
-	{"id": "givre", "d": "Un verrier cherche des cristaux de givre.", "apporte": {"givre": 4}, "gain": {"etoile": 3, "potion": 1}, "b": 3},
-	{"id": "draugr", "d": "Des draugar rôdent trop près des chemins.", "bat": ["draugr", 3], "gain": {"etoile": 4}, "b": 3},
+	{"id": "bois", "d": "La réserve de bois du village est vide.", "apporte": {"bois": 15}, "gain": {"gland": 8, "etoile": 1, "laine": 2}},
+	{"id": "pierre", "d": "On répare le chemin, et il manque des pierres.", "apporte": {"pierre": 12}, "gain": {"gland": 8, "etoile": 1, "graine": 6}},
+	{"id": "navet", "d": "Une famille nombreuse prépare une grande soupe.", "apporte": {"navet": 4}, "gain": {"gland": 8, "etoile": 1, "lait": 2}},
+	{"id": "champignon", "d": "La guérisseuse n’a plus de champignons.", "apporte": {"champignon": 3}, "gain": {"gland": 8, "etoile": 1, "potion": 1}},
+	{"id": "petale", "d": "On prépare une fête, et il faut des fleurs.", "apporte": {"petale": 4}, "gain": {"gland": 8, "etoile": 1, "laine": 1}},
+	{"id": "oeuf", "d": "Le boulanger cherche des œufs frais.", "apporte": {"oeuf": 3}, "gain": {"gland": 16, "etoile": 2}},
+	{"id": "korrigan", "d": "Des korrigans renversent les clôtures.", "bat": ["korrigan", 4], "gain": {"gland": 16, "etoile": 2}},
+	{"id": "follet", "d": "La nuit, des feux follets égarent les voyageurs.", "bat": ["follet", 2], "gain": {"gland": 16, "etoile": 2, "poudre": 2}},
+	{"id": "myrtille", "d": "Les enfants rêvent d’une tarte aux myrtilles.", "apporte": {"myrtille": 6}, "gain": {"gland": 16, "etoile": 2, "oeuf": 2}, "b": 1},
+	{"id": "aulne", "d": "Un luthier a besoin de bois d’aulne.", "apporte": {"aulne": 5}, "gain": {"gland": 16, "etoile": 2, "poudre": 3}, "b": 1},
+	{"id": "kobold", "d": "Des kobolds bloquent l’entrée d’une mine.", "bat": ["kobold", 3], "gain": {"gland": 24, "etoile": 3}, "b": 1},
+	{"id": "schrat", "d": "Un schrat fait peur aux bûcherons.", "bat": ["schrat", 2], "gain": {"gland": 16, "etoile": 2, "aulne": 3}, "b": 1},
+	{"id": "roseau", "d": "Il faut des roseaux pour refaire un toit.", "apporte": {"roseau": 8}, "gain": {"gland": 16, "etoile": 2, "laine": 2}, "b": 2},
+	{"id": "kikimora", "d": "Des kikimoras emmêlent tous les filets de pêche.", "bat": ["kikimora", 3], "gain": {"gland": 24, "etoile": 3, "plume": 1}, "b": 2},
+	{"id": "givre", "d": "Un verrier cherche des cristaux de givre.", "apporte": {"givre": 4}, "gain": {"gland": 24, "etoile": 3, "potion": 1}, "b": 3},
+	{"id": "draugr", "d": "Des draugar rôdent trop près des chemins.", "bat": ["draugr", 3], "gain": {"gland": 32, "etoile": 4}, "b": 3},
 ]
