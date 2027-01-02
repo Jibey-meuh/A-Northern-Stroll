@@ -3,6 +3,22 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.21.0 (2027-01-02)
+
+- The game now starts by choosing a character, then a world. Each character has their own picture, bag, tools, clothes, skills and powers. / Le jeu commence maintenant par le choix du personnage, puis du monde. Chaque personnage a son image, son sac, ses outils, ses vêtements, ses compétences et ses pouvoirs.
+- Create as many characters as you like, with a name and a colour. A new one starts from scratch, with the club. / Crée autant de personnages que tu veux, avec un prénom et une couleur. Un nouveau repart de zéro, avec le gourdin.
+- Several characters can share a world: each keeps their own goals, bed and place there. / Plusieurs personnages peuvent partager un monde : chacun y garde ses objectifs, son lit et sa place.
+- The menu of the back button also lets you switch character or world, without closing the game. / Le menu du bouton retour permet aussi de changer de personnage ou de monde, sans fermer le jeu.
+- Games already started: your character, bag and worlds are all there, in the list. / Parties commencées : ton personnage, ton sac et tes mondes sont tous là, dans la liste.
+
+## 0.20.0 (2027-01-02)
+
+- Sunrise and sunset: the sky catches fire on the sun's side, thin clouds turn pink and gold, slanted rays of light cross the land and the water glitters. / Lever et coucher de soleil : le ciel s'embrase du côté du soleil, des voiles de nuages virent au rose et à l'or, des rayons obliques traversent le paysage et l'eau scintille.
+- Northern lights: new waving curtains, green, pink and violet, which reflect in the water. They appear every clear night in the Frozen Mountains, and now about one night in three elsewhere. / Aurores boréales : nouveaux rideaux ondulants, verts, roses et violets, qui se reflètent dans l'eau. Elles viennent à chaque nuit claire dans les Monts gelés, et maintenant environ une nuit sur trois ailleurs.
+- Star showers fill the whole sky with shooting stars. On other clear nights, a lone one sometimes goes by. Stars twinkle, the Milky Way is there, and ponds mirror the stars. / Les pluies d'étoiles remplissent tout le ciel d'étoiles filantes. Les autres nuits claires, il en passe parfois une. Les étoiles scintillent, la Voie lactée est là, et les étangs reflètent les étoiles.
+- Turn your phone while rotation is locked: a small grey icon appears, tap it to turn the game too. / Tourne ton téléphone quand la rotation est verrouillée : une petite icône grise apparaît, appuie dessus pour tourner aussi le jeu.
+- New setting, Zoom: five levels, from very close to very far. / Nouveau réglage, Zoom : cinq niveaux, de très près à très loin.
+
 ## 0.19.0 (2027-01-02)
 
 - New players start with a wooden club. It fells trees, breaks rocks and fights monsters, about half as fast as the real tools. / Les nouveaux joueurs commencent avec un gourdin en bois. Il abat les arbres, casse les rochers et combat les monstres, environ deux fois moins vite que les vrais outils.

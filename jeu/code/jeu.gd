@@ -6,9 +6,9 @@ const ENCORE := "Appuie encore sur retour pour quitter."
 const MONDES := "user://mondes/"   ## les autres mondes du joueur, un fichier par graine
 var w: Monde; var rendu := Rendu.new(); var ui := Interface.new(); var son := Son.new(); var reseau := Reseau.new()
 const PERSOS := "user://persos/"   ## les autres personnages du joueur, un fichier par numéro
-const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "barre_vue"]   ## réglages du téléphone, les mêmes pour tous les personnages
+const APPAREIL := ["eco", "muet", "ambiance", "bruits", "fr", "image", "ecran", "zoom", "barre_vue"]   ## réglages du téléphone, les mêmes pour tous les personnages
 ## Un personnage tout neuf : ce qui lui appartient et le suit d'un village à l'autre
-static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.20), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
+static func neuf() -> Dictionary: return {"id": 1, "nom": "", "c": 0, "inv": {"graine": 5}, "epee": 0, "equip": {}, "q": 0, "n": {}, "lit": null, "eco": false, "muet": false, "ambiance": 5, "bruits": 5, "fr": false, "image": 3, "ecran": 0, "zoom": 2, "xp": {}, "pouvoirs": [], "pouvoir": "", "recents": ["mur", "sol", "porte", "toit"], "barre": Donnees.BARRE.duplicate(), "piece": "", "barre_vue": false, "teintes": {}, "plat": "", "plat_t": 0.0, "vetements": {}, "habit": "tunique", "bonnet": "pointu", "armure_vue": false, "bois": []}   ## id = numéro du personnage (1 : celui d'avant la 0.21), q, n et lit = ses objectifs et son lit dans le monde ouvert, bois = outils de bois fabriqués, vetements = vêtements cousus et leur teinture, habit et bonnet = portés, plat = plat dont l'effet dure encore plat_t secondes, recents = dernières pièces construites, barre = outils des cases du bas, piece = pièce de la case Bâtir, barre_vue = sait que l'appui long change un outil, teintes = dernier choix de matière de chaque pièce
 var P := neuf()
 var _carnets := {}   ## dans le monde ouvert, ce qu'y a laissé chaque personnage : numéro -> {q, n, lit, p}
 var _avances := {}   ## mondes rangés : graine -> {numéro du personnage: objectif}, lu une seule fois
@@ -38,7 +38,7 @@ func _relire_perso(j) -> Dictionary:
 	if Q.piece != "marteau" and not Donnees.outil(Q.piece).has("cat"): Q.piece = ""
 	for g in GARDE_ROBE: if not GARDE_ROBE[g].has(Q[g]): Q[g] = GARDE_ROBE[g].keys()[0]
 	return Q
-## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.20 il n'y avait qu'un personnage, le numéro 1
+## Ce que chaque personnage a laissé dans un monde sauvé. Avant la 0.21 il n'y avait qu'un personnage, le numéro 1
 static func _lire_carnets(d) -> Dictionary:
 	var R := {}; if not d is Dictionary: return R
 	var C = d.get("carnets")
@@ -142,7 +142,7 @@ func _notification(n: int) -> void:
 		elif ui.reculer(): pass   # page précédente de l'accueil
 		elif ui.l_etat.text == ENCORE: get_tree().quit()
 		else: ui.etat(ENCORE)   # à l'accueil aussi, il faut deux appuis
-func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite(); _tourner()
+func _reglages() -> void: Engine.max_fps = 30 if P.eco else 60; son.muet = P.muet; son.vol_ambiance = clampi(P.ambiance, 0, 5) / 5.0; son.vol_bruits = clampi(P.bruits, 0, 5) / 5.0; Langue.choisir(P.fr); _qualite(); _tourner(); P.zoom = clampi(P.zoom, 0, Donnees.ZOOMS.size() - 1); rendu.zoom = Donnees.ZOOMS[P.zoom][1]
 func _qualite() -> void:
 	P.image = clampi(P.image, 0, 3); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_2X if P.image == 3 else Viewport.MSAA_DISABLED; v.scaling_3d_scale = [.55, .7, .85, 1.0][P.image]; rendu.ciel.soleil.shadow_enabled = P.image > 0
 ## Sens de l'écran : 0 suit le téléphone (et son verrou de rotation), 1 reste debout, 2 reste couché même si la rotation est verrouillée
@@ -150,6 +150,11 @@ func _tourner() -> void:
 	P.ecran = clampi(P.ecran, 0, 2); if P.ecran == _ecran: return
 	_ecran = P.ecran; if OS.has_feature("mobile"): DisplayServer.screen_set_orientation([DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_SENSOR_PORTRAIT, DisplayServer.SCREEN_SENSOR_LANDSCAPE][_ecran])
 func changer_ecran() -> void: P.ecran = (P.ecran + 1) % 3; _reglages(); ui.rafraichir(); sauver()
+## Icône grise de rotation : tourne l'image vers ce sens, même si le téléphone verrouille la rotation. Le réglage « Écran » suit, sauf s'il est automatique
+func tourner_vers(sens: int) -> void:
+	if P.ecran: P.ecran = 1 if sens == DisplayServer.SCREEN_PORTRAIT else 2; _ecran = P.ecran; ui.rafraichir(); sauver()
+	if OS.has_feature("mobile"): DisplayServer.screen_set_orientation(sens)
+func changer_zoom(de: int) -> void: P.zoom += de; _reglages()
 func changer_image() -> void: P.image = (P.image + 1) % 4; _reglages(); ui.rafraichir()
 ## Téléphone peu puissant : si le jeu rame 10 s de suite, l'image se simplifie toute seule
 func _surveiller(dt: float) -> void:
@@ -1093,6 +1098,7 @@ func _input(e: InputEvent) -> void:
 	if not actif or ui.panneau.visible: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
+			if ui.b_tourne.visible and ui.b_tourne.get_global_rect().has_point(e.position): return   # bouton ordinaire, qui marche aussi dans les menus
 			for b in ui.touches:
 				if not b.is_visible_in_tree() or not b.get_global_rect().has_point(e.position): continue
 				if b in ui.outils: _barre = e.index; _barre_dx = Vector2.ZERO; _barre_h = Time.get_ticks_msec(); _barre_t = b; b.appui = true; return

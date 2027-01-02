@@ -9,6 +9,7 @@ const PENTE := .62               ## hauteur gagnée par case de toit, en partant
 const LOIN := 45.0               ## au-delà, copains et monstres ne sont pas dessinés
 const SOLIDES_HAUTS := ["arbre", "sapin", "aulne", "saule", "isba", "ronce", "menhir", "rocher", "paroi", "entree", "epicea", "bouleau", "pic", "ygg", "drakkar", "troll_pierre", "palissade", "porche"]
 
+var zoom := 1.0; var _zoom := 1.0   ## recul de la caméra choisi dans les réglages, et sa valeur du moment
 var w: Monde; var ciel := Ciel.new(); var cam := Camera3D.new()
 var quart := 0; var lacet := PI / 4; var incl := 0.0; var horizon := false
 var suivi := 0.0                 ## vue rapprochée : angle ajouté aux quarts de tour pour passer derrière le joueur
@@ -517,10 +518,15 @@ func _animer_traits(dt: float) -> void:
 	for i in range(_traits.size() - 1, -1, -1):
 		var v: Dictionary = _traits[i]; v.t += dt; v.n.position = v.de.lerp(v.vers, minf(1, v.t / v.d)); v.n.rotation = Vector3(t * 9, t * 13, 0); v.n.scale = Vector3.ONE * (1 + sin(t * 40) * .2)
 		if v.t >= v.d: v.n.queue_free(); _traits.remove_at(i); poussiere("magie", v.p, .6)
+var _queue: CylinderMesh
+func _trainee() -> Mesh:   # cône de lumière derrière l'étoile qui tombe
+	if not _queue: _queue = CylinderMesh.new(); _queue.bottom_radius = .13; _queue.top_radius = 0.0; _queue.height = 1.1; _queue.radial_segments = 6; _queue.rings = 0; _queue.cap_bottom = false; var m := StandardMaterial3D.new(); m.shading_mode = 0; m.transparency = 1; m.blend_mode = 1; m.disable_fog = true; m.albedo_color = Color(1, .85, .45, .4); _queue.material = m
+	return _queue
 ## Étoile filante : un trait clair descend du ciel jusqu'à la case
 func filante(c: Vector2i, d: float) -> void:
 	var b := pos3(Monde.centre(c), .2); if Vector2(b.x, b.z).distance_to(_centre) > LOIN: return
-	var n := _maille("etoile", self, b, "", _mat_trait); n.cast_shadow = 0; n.scale = Vector3(.8, .8, 3); var a := b + Vector3(-5, 12, -3.5); n.look_at_from_position(a, b); var q := create_tween(); q.tween_property(n, "position", b, d).from(a).set_ease(Tween.EASE_IN); q.tween_callback(n.queue_free)
+	var n := _maille("etoile", self, b, "", _mat_trait); n.cast_shadow = 0; n.scale = Vector3(.8, .8, 3); var a := b + Vector3(-5, 12, -3.5)
+	var v := MeshInstance3D.new(); v.mesh = _trainee(); v.cast_shadow = 0; v.rotation.x = PI / 2; v.position.z = .55; n.add_child(v); n.look_at_from_position(a, b); var q := create_tween(); q.tween_property(n, "position", b, d).from(a).set_ease(Tween.EASE_IN); q.tween_callback(n.queue_free)
 ## Braises de la forge et étincelles de la table de magie, pour la plus proche de chaque sorte
 func _animer_etablis(p: Vector2, dt: float) -> void:
 	_tic_etabli += dt; if _tic_etabli < .9: return
@@ -541,7 +547,7 @@ func viser(c, ok: bool, zone := Rect2i()) -> void:   ## zone = cases entourées 
 
 ## etat : {moi, autres: Array, betes: Array[Bete]}
 func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: float) -> Dictionary:
-	t += dt; var p := Monde.au_sol(moi.p); _centre = p; _etage = Monde.niveau(moi.p); abri = w.couvert(moi.p); var ici := pos3(moi.p); var cb := Monde.bloc_de(Monde.case_de(p)); var rayon := 3 if horizon else 2
+	t += dt; var p := Monde.au_sol(moi.p); _centre = p; _etage = Monde.niveau(moi.p); abri = w.couvert(moi.p); var ici := pos3(moi.p); var cb := Monde.bloc_de(Monde.case_de(p)); var rayon := 3 if horizon or (zoom > 1.3 and get_viewport().get_visible_rect().size.aspect() > 1.2) else 2   # très loin et couché : on voit plus large
 	# blocs : on oublie les lointains, puis on en crée un par image (les 9 plus proches d'un coup au premier affichage)
 	for k in _blocs.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _blocs[k].n.queue_free(); _blocs.erase(k)
 	for k in _prets.keys(): if maxi(absi(k.x - cb.x), absi(k.y - cb.y)) > 4: _prets[k].free(); _prets.erase(k)
@@ -565,13 +571,13 @@ func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: floa
 	_quart = quart
 	if not is_nan(_cap): var cote := sin(_cap + PI - lacet); suivi += signf(cote) * maxf(0, absf(cote) - .2) * 1.1 * dt
 	lacet = lerp_angle(lacet, quart * PI / 2 + PI / 4 + suivi, minf(1, dt * 7)); incl = lerpf(incl, 1.0 if horizon else 0.0, minf(1, dt * 5))
-	var taille := get_viewport().get_visible_rect().size; var pitch := .62 - incl * .54; var D := (34.0 if taille.x < taille.y else 27.0) * (1 - incl * .68); var vise := ici.y + .6 + incl * 2.6; cam.fov = 24 + incl * 24
+	_zoom = lerpf(_zoom, zoom, minf(1, dt * 6)); var taille := get_viewport().get_visible_rect().size; var pitch := .62 - incl * .54; var D := (34.0 if taille.x < taille.y else 27.0) * (1 - incl * .68) * lerpf(_zoom, 1 + (_zoom - 1) * .6, incl); var vise := ici.y + .6 + incl * 2.6; cam.fov = 24 + incl * 24
 	cam.position = Vector3(p.x + sin(lacet) * cos(pitch) * D, maxf(vise + sin(pitch) * D, ici.y + 1.6), p.y + cos(lacet) * cos(pitch) * D); cam.look_at(Vector3(p.x, vise, p.y))
-	var c := ciel.maj(w, t, dt, ici, incl, abri, lacet); var tc := fmod(t, 3600)
+	var c := ciel.maj(w, t, dt, ici, incl, abri, lacet); var recul := maxf(0, _zoom - 1) * 34 * (1 - incl); ciel.env.fog_depth_begin += recul; ciel.env.fog_depth_end += recul; ciel.soleil.directional_shadow_max_distance = 55 * lerpf(minf(1, _zoom), 1, incl) + recul; var tc := fmod(t, 3600)
 	rafale *= exp(-1.6 * dt); var vent: float = c.vent + rafale; _phase = fmod(_phase + (1.6 + vent * 9) * dt, TAU)
 	_mat.set_shader_parameter("temps", tc); _mat.set_shader_parameter("vent", vent); _mat.set_shader_parameter("phase", _phase); _mat.set_shader_parameter("horizon", incl); var dedans := 1.0 if Monde.plancher(w.sol(Monde.case_de(moi.p))) else 0.0
 	for m in [_mat, _mat_maison]: m.set_shader_parameter("joueur", ici); m.set_shader_parameter("versCam", Vector2(sin(lacet), cos(lacet))); m.set_shader_parameter("dedans", dedans); m.set_shader_parameter("nuit", c.nuit)
-	_eau.visible = not Monde.sous_terre(p); _eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("marais", c.marais); me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2)
+	_eau.visible = not Monde.sous_terre(p); _eau.position = Vector3(p.x, -.2, p.y); var me: ShaderMaterial = _eau.material_override; me.set_shader_parameter("marais", c.marais); me.set_shader_parameter("temps", tc); me.set_shader_parameter("ciel", ciel.env.background_color); me.set_shader_parameter("lum", 1 - c.nuit * .62 - c.couvert * .2); for k in ["feu", "lueur", "etoiles", "aurore"]: me.set_shader_parameter(k, c[k])
 	_joueur(moi, dt); for j in autres: if Monde.au_sol(j.p).distance_to(p) < LOIN: _joueur(j, dt)
 	for m in betes: if m.p.distance_to(p) < LOIN: _bete(m, dt)
 	for L in [_persos, _betes]: for k in L.keys(): if L[k].vu != t: L[k].g.queue_free(); L.erase(k)
