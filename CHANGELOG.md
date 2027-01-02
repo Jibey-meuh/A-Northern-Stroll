@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.30.0 (2027-01-02)
+**A chest at home / Un coffre à la maison**
+
+- New piece in the Build menu, Furniture tab: the chest (8 wood). It goes inside a finished house and stores as much as you like. Tap it, then tap an item to move it, or use "Store all". In multiplayer everyone shares it. / Nouvelle pièce dans le menu Bâtir, onglet des meubles : le coffre (8 bois). Il se pose dans une maison finie et garde autant d'objets que tu veux. Touche-le, puis touche un objet pour le changer de place, ou « Tout ranger ». À plusieurs, tout le monde le partage.
+- Your bag now has limits: 50 wood, 50 stones, and 10 of every other item. Anything you were already carrying above that is kept. / Ton sac a maintenant des limites : 50 bois, 50 pierres et 10 de chaque autre objet. Ce que tu portais déjà en plus est gardé.
+- Within 10 tiles of a chest, what it holds counts when you craft or build, and what does not fit in your bag goes into it. / À moins de 10 cases d'un coffre, ce qu'il contient compte pour fabriquer et construire, et ce qui ne tient pas dans ton sac y va tout seul.
+- All players need this version to play together. / Tous les joueurs doivent avoir cette version pour jouer ensemble.
+
 ## 0.29.1 (2027-01-02)
 **A true shadow / Une vraie ombre**
 

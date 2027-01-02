@@ -80,6 +80,10 @@ const ITEMS := {
 	"matriochka": "Matriochka",
 	"corne_boire": "Corne à boire",
 }
+## Ce qu'on peut porter sur soi de chaque objet ; le reste va dans un coffre. Une ancienne partie garde ce qu'elle avait en plus
+const SAC := {"bois": 50, "pierre": 50}
+const SAC_RESTE := 10
+const PORTEE_COFFRE := 10.0   ## à moins de ces cases, ce que contient un coffre compte comme dans le sac
 ## Modèle d'un objet quand il ne s'appelle pas « i_… »
 const IMAGES := {"pierre": "gravats", "navet": "navet3", "champignon": "champi", "girolle": "girolle", "cepe": "cepe", "luisant": "luisant", "torque": "torque", "coucou": "coucou", "matriochka": "matriochka", "corne_boire": "corne_boire"}
 ## Champignons qui poussent : [objet cueilli, ce qui reste après la cueillette]. Ils se posent aussi devant chez soi (TOOLS) ; le marteau les enlève pour de bon
@@ -248,6 +252,7 @@ const OBJ := {
 	"table": {"solid": 1, "built": "table"},
 	"chaise": {"solid": 1, "built": "chaise", "tourne": 1},
 	"etagere": {"solid": 1, "built": "etagere", "tourne": 1},
+	"bahut": {"solid": 1, "built": "bahut", "tourne": 1},
 	"plante": {"solid": 1, "built": "plante"},
 	"lanterne": {"solid": 1, "built": "lanterne"},
 	"lampion": {"solid": 1, "built": "lampion"},
@@ -292,7 +297,7 @@ const PIECE_MAX := 200   ## cases d'une pièce fermée ; au-delà, ce n'est plus
 const FORMES_TOIT := ["Quatre pans", "Deux pans", "Deux pans, tourné", "Toit plat", "Sans toit"]
 
 ## Outils, dans l'ordre. cost = prix de pose, si = équipement qu'il faut posséder pour la voir, put = objet posé, ground = sol posé
-## cat = rangé dans le menu Bâtir (la barre ne montre que les derniers choisis), teintes = choix de matière, d = aide
+## dedans = se pose seulement dans une maison finie (Monde.dedans). cat = rangé dans le menu Bâtir (la barre ne montre que les derniers choisis), teintes = choix de matière, d = aide
 const TOOLS := [
 	{"id": "epee", "n": "Épée", "d": "La meilleure contre les monstres"},
 	{"id": "gourdin", "n": "Gourdin", "d": "Arbres, rochers, monstres : il fait tout, mais lentement"},
@@ -316,6 +321,7 @@ const TOOLS := [
 	{"id": "chaise", "n": "Chaise", "cat": "meuble", "cost": {"bois": 2}, "put": "chaise", "teintes": "tissus"},
 	{"id": "coussin", "n": "Coussin", "cat": "meuble", "cost": {"laine": 1}, "put": "coussin", "teintes": "tissus"},
 	{"id": "etagere", "n": "Étagère", "cat": "meuble", "cost": {"bois": 5}, "put": "etagere"},
+	{"id": "bahut", "n": "Coffre", "cat": "meuble", "cost": {"bois": 8}, "put": "bahut", "dedans": 1, "d": "À poser dans une maison finie. Il garde tout, sans limite, et tes ateliers se servent dedans."},
 	{"id": "plante", "n": "Plante", "cat": "deco", "cost": {"graine": 1, "pierre": 1}, "put": "plante"},
 	{"id": "lanterne", "n": "Lanterne", "cat": "deco", "cost": {"bois": 1, "pierre": 1, "poudre": 1}, "put": "lanterne"},
 	{"id": "astre", "n": "Lampe étoile", "cat": "deco", "cost": {"bois": 1, "etoile": 2}, "put": "astre", "d": "Elle brille toute la nuit. Les étoiles tombent certaines nuits."},
@@ -614,6 +620,7 @@ const QUETES := [
 	"Trouve un village au bord d’un chemin (vois la carte) et fais un échange",
 	"Trouve un coffre moussu caché dans les bois, ou suis une carte au trésor",
 	"Trouve une ville (vois la carte) et mange à l’auberge",
+	"Pose un coffre dans ta maison, et ranges-y tes affaires",
 	"Prototype terminé. Ton village t’attend !",
 ]
 
