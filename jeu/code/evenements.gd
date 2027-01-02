@@ -46,13 +46,13 @@ static func etal(w: Monde, i: int, genre: String) -> Array:
 	var I := range(L.size()); I.sort_custom(func(x, y): return Monde.h(q, 700 + i * 40 + x, w.graine) - int(L[x].has("b")) < Monde.h(q, 700 + i * 40 + y, w.graine) - int(L[y].has("b"))); return I.slice(0, 4).map(func(x): return L[x])
 ## Là où s'arrête le visiteur : près du premier tableau d'annonces, sinon au village. null s'il n'y a pas de place
 static func halte(w: Monde):
-	var T := w.tableaux.keys(); T.sort(); var o: Vector2 = Monde.centre(T[0]) if T else w.depart
+	var T := w.tableaux.keys(); T.sort(); var o: Vector2 = Monde.centre(T[0]) if T else w.accueil()
 	for i in range(3, 60): var q := o + Vector2.from_angle(i * 2.4) * (1.2 + i * .08); if w.sol(Monde.case_de(q)) in [0, 3] and w.libre(q, .3) and not w.couvert(q): return q
 	return null
 ## Là où l'on attend un passant : l'entrée du premier donjon, l'étang du village, le tableau d'annonces ou le village
 static func origine(w: Monde, lieu: String) -> Vector2:
 	if lieu == "donjon": return Monde.centre(w.entrees[0]) + Vector2(0, 2)
-	var T := w.tableaux.keys(); T.sort(); return Monde.centre(T[0]) if T and lieu == "" else w.depart
+	var T := w.tableaux.keys(); T.sort(); return w.depart if lieu == "eau" else Monde.centre(T[0]) if T and lieu == "" else w.accueil()
 ## Endroit exact, avec de la place autour (r), ou null. Le pêcheur se met face à l'eau : [endroit, orientation]
 static func coin(w: Monde, lieu: String, r: float):
 	var o := origine(w, lieu)

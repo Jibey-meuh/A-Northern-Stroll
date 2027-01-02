@@ -3,6 +3,14 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.35.0 (2027-01-02)
+**Start in a village / Commencer dans un village**
+
+- New worlds: you now start on the square of a village, by the fire, and wake up there as long as you have no bed. Trees, rocks and room for your house are just outside the gate. / Nouveaux mondes : tu commences maintenant sur la place d'un village, près du feu, et tu t'y réveilles tant que tu n'as pas de lit. Arbres, rochers et place pour ta maison t'attendent juste devant l'entrée.
+- The pedlar and the passers-by stop there too, as long as you have no notice board of your own. / Le colporteur et les passants s'y arrêtent aussi, tant que tu n'as pas ton propre tableau d'annonces.
+- Worlds already started do not change: you still start in the clearing. / Les mondes déjà commencés ne changent pas : on y arrive toujours dans la clairière.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.34.1 (2027-01-02)
 **Press and hold / Appui long**
 

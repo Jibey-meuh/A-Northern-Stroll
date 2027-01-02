@@ -54,7 +54,10 @@ var hauts := {}             ## bloc au sol -> {case: true}, ce qui existe aux é
 var batis := {}             ## bloc -> {case: [sol, objet, date]}, les villages : au-dessus du terrain, sous les modifications (villages.gd)
 var villages: Array[Villages.Village] = []
 var ruelles: Array[PackedVector2Array] = []   ## sentiers des villages
-var depart := Vector2.ZERO  ## centre du village
+var depart := Vector2.ZERO  ## centre de la clairière, d'où partent les chemins
+var natal := false   ## on commence dans le premier village (sauvé) ; faux dans les mondes d'avant la 0.35, où l'on commence dans la clairière
+## Là où l'on arrive, et où l'on se réveille sans lit
+func accueil() -> Vector2: return centre(villages[0].c) + Vector2(0, 1.6) if natal and villages and villages[0].biome == 0 else depart
 var autel := Vector2i.ZERO
 var entrees: Array[Vector2i] = []   ## entrées des donjons, dans l'ordre de leurs numéros
 var routes: Array[PackedVector2Array] = []
@@ -108,7 +111,7 @@ func _init(g := 1, habiter := true) -> void:   ## habiter = faux : importer() pl
 	for e in entrees: _imposes[e] = [0, "entree"]
 	for k in CERCLE: _imposes[isba + k] = [0, "pieu"]
 	for y in range(-1, 2): for x in range(-1, 2): _imposes[isba + Vector2i(x, y)] = [0, "isba_bord" if x or y else "isba"]
-	_relier_monts(); if habiter: Villages.fonder(self, Villages.choisir(self, [])); _cacher(); Villages.fonder_villes(self, Villages.choisir_villes(self, []))
+	_relier_monts(); if habiter: natal = true; Villages.fonder(self, Villages.choisir(self, [])); _cacher(); Villages.fonder_villes(self, Villages.choisir_villes(self, []))
 ## Coffres moussus : chacun au milieu d'une toute petite clairière, à l'écart d'un chemin. Ils dépendent des villages, donc de « hameaux »
 func _cacher() -> void:
 	for b in 4: for i in Donnees.CACHETTES:
@@ -603,11 +606,11 @@ func feu_proche(p: Vector2, d: float):
 	return null
 
 func _lieux(villes: bool) -> Array: return villages.filter(func(v): return v.ville() == villes).map(func(v): return v.c)
-func exporter() -> Dictionary: return {"v": 4, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "difficulte": difficulte, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "reserves": reserves, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
+func exporter() -> Dictionary: return {"v": 4, "natal": natal, "hameaux": _lieux(false), "cites": _lieux(true), "secs": secs.keys(), "habite": habite, "graine": graine, "t": t, "rythme": rythme, "difficulte": difficulte, "boss1": boss1, "vaincus": vaincus.keys(), "modifs": modifs, "reserves": reserves, "animaux": animaux.filter(func(m): return m.ami()).map(func(m): return m.fiche())}
 ## Relit un monde reçu ou sauvé. Renvoie null si les données sont abîmées.
 static func importer(s) -> Monde:
 	if not (s is Dictionary and s.get("graine") is int and s.graine >= 0 and s.graine < Codes.NB and s.get("modifs") is Dictionary): return null
-	var w := Monde.new(s.graine, false); w.t = float(s.get("t", 20.0)); if s.get("rythme") is int: w.rythme = clampi(s.rythme, 0, Donnees.RYTHMES.size() - 1)
+	var w := Monde.new(s.graine, false); w.natal = s.get("natal") is bool and s.natal; w.t = float(s.get("t", 20.0)); if s.get("rythme") is int: w.rythme = clampi(s.rythme, 0, Donnees.RYTHMES.size() - 1)
 	if s.get("difficulte") is String and Donnees.DIFFICULTES.has(s.difficulte): w.difficulte = s.difficulte
 	w.boss1 = bool(s.get("boss1", false)); w.noter_vaincus(s.get("vaincus")); var vieux: bool = s.get("v") == 1; w.ancien = vieux or s.get("v") == 2
 	if s.get("animaux") is Array: for v in s.animaux.slice(0, Animaux.MAX_AMIS): var m := Animaux.lire(v); if m: w.animaux.append(m)

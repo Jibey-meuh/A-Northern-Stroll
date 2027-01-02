@@ -731,7 +731,7 @@ const COUP_GARDE := 3   ## dégâts d'un garde
 ## Corps : gens [x, y, couleur, habit, bonnet], betes [monstre, modèle, x, y], ronde [animal, nombre, rayon], decor [modèle, x, y] ; centre = ils se regardent
 ## dit = dialogue [1 si c'est le joueur qui parle, texte], puis demande. Ce qu'il faut faire : apporte, bat (monstres), lampes, dispute, ou rien ; vend = objet vendu contre « cost ». bouton, merci, gain
 const PASSANTS := {
-	"pecheur": {"n": "Pêcheur", "d": "Une grande silhouette en capuche pêche au bord de l’étang du village.", "lieu": "eau", "decor": [["pecheur", 0, 0]],
+	"pecheur": {"n": "Pêcheur", "d": "Une grande silhouette en capuche pêche au bord de l’étang de la clairière.", "lieu": "eau", "decor": [["pecheur", 0, 0]],
 		"dit": [[0, "JE SUIS EN CONGÉ."], [1, "Et ça mord ?"], [0, "NON. DÈS QUE J’ARRIVE, ILS FONT SEMBLANT D’ÊTRE DÉJÀ MORTS."]], "demande": "IL PARAÎT QU’EN VACANCES, ON PIQUE-NIQUE. JE N’AI RIEN PRÉVU.",
 		"apporte": {"navet": 2, "champignon": 1}, "bouton": "Partager ton pique-nique", "merci": "MERCI. À UN DE CES JOURS.", "gain": {"etoile": 2}},
 	"voyante": {"n": "Voyante", "d": "Une voyante est de passage près du village. Elle cherche un héros.", "gens": [[0, 0, 2, 9, 14]],
