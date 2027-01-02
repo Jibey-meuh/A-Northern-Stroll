@@ -3,6 +3,17 @@
 Versions are written `0.x.y`: `x` goes up for new features, `y` for fixes and small additions.
 Les versions s'écrivent `0.x.y` : `x` augmente pour une nouveauté, `y` pour une correction ou un petit ajout.
 
+## 0.17.0 (2027-01-02)
+
+- Five tools at the bottom of the screen, no more: axe, sword, pickaxe, hoe and Build. Press and hold one of them to put another in its place. / Cinq outils en bas de l'écran, pas plus : hache, épée, pioche, houe et Bâtir. Appuie longtemps sur l'un d'eux pour en mettre un autre à sa place.
+- Axes cut trees, pickaxes break rocks: the sword no longer does. Everyone starts with both, in wood, and the game tells you which tool you need. / Les haches coupent les arbres, les pioches cassent les rochers : l'épée ne le fait plus. Tout le monde commence avec les deux, en bois, et le jeu dit quel outil prendre.
+- Axe, pickaxe, hoe and sword evolve at the forge: wood, stone, fairy, frost. The staff has three levels, at the magic table. Each level has its own look, in your hand too. / La hache, la pioche, la houe et l'épée évoluent à la forge : bois, pierre, féérique, givre. Le bâton a trois niveaux, à la table de magie. Chaque niveau a son allure, même dans ta main.
+- The hoe tills, then sows, then harvests. The better it is, the more tiles it works at once, up to nine. / La houe laboure, puis sème, puis récolte. Plus elle est belle, plus elle travaille de cases à la fois, jusqu'à neuf.
+- The bag has its own inventory page: tools, things to use, materials and treasures. Tap a tool to see its levels. Skills and settings have their own pages. / Le sac a une page rien que pour l'inventaire : outils, objets à utiliser, matières et trésors. Touche un outil pour voir ses niveaux. Les compétences et les réglages ont leurs pages.
+- Build slot: it keeps your last piece. Tap it again for its colours or the whole menu, where you also find Remove and your latest pieces. / Case Bâtir : elle garde ta dernière pièce. Retouche-la pour ses couleurs ou pour tout le menu, où se trouvent aussi Démonter et tes dernières pièces.
+- Games already started keep everything: your axe and pickaxe become the stone ones. / Les parties commencées gardent tout : ta hache et ta pioche deviennent celles de pierre.
+- Everyone playing together needs this version. / Pour jouer ensemble, tout le monde doit avoir cette version.
+
 ## 0.16.0 (2027-01-02)
 
 - Rainbows: by day, the sun often shines through the rain, and a rainbow comes out. It stays a little while after the rain. In the close view, look for it in the sky with the sun behind you. / Des arcs-en-ciel : le jour, le soleil perce souvent la pluie, et un arc-en-ciel apparaît. Il reste un petit moment après la pluie. En vue rapprochée, cherche-le dans le ciel, dos au soleil.

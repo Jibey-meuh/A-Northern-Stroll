@@ -524,11 +524,11 @@ func _animer_etablis(p: Vector2, dt: float) -> void:
 
 var _centre := Vector2.ZERO   ## position du joueur, pour ignorer ce qui est loin
 ## c = case ou bord de case visé, ou null
-func viser(c, ok: bool) -> void:
+func viser(c, ok: bool, zone := Rect2i()) -> void:   ## zone = cases entourées ensemble (houe)
 	var mur: bool = c != null and Monde.est_arete(c); _curseur.visible = c != null and not mur; _curseur_mur.visible = mur; if c == null: return
 	_curseur.material_override.albedo_color = Color.WHITE if ok else Color("ff5a5a"); var e := 1 + sin(t * 6) * .04; var p := Monde.milieu(c)
 	if mur: _curseur_mur.position = pos3(p, .1); _curseur_mur.rotation.y = PI / 2 if Monde.debout(c) else 0.0; _curseur_mur.scale = Vector3(e, 1, e)
-	else: _curseur.position = pos3(p, .08); _curseur.scale = Vector3(1, .2, 1) * e
+	else: _curseur.mesh.inner_radius = .56 if zone.get_area() < 2 else .64; _curseur.position = pos3(p if zone.get_area() < 2 else Vector2(zone.position) + Vector2(zone.size) / 2, .08); _curseur.basis = Basis.from_scale(Vector3(maxi(1, zone.size.x), .2, maxi(1, zone.size.y)) * e) * Basis(Vector3.UP, PI / 4)
 
 ## etat : {moi, autres: Array, betes: Array[Bete]}
 func dessiner(moi: Dictionary, autres: Array, betes: Array[Betes.Bete], dt: float) -> Dictionary:
@@ -618,6 +618,8 @@ func icones(noms: Dictionary) -> Dictionary:
 		var o := MeshInstance3D.new(); o.mesh = Modeles.maillage(nc[0], "#" + nc[1] if nc.size() > 1 else ""); o.material_override = _mat_sol; v.add_child(o); var b := o.mesh.get_aabb(); var z: float = 1.15 / b.get_longest_axis_size()
 		if noms[id] == "i_sanglier": o.rotation = Vector3(.35, .35, 0); z *= 1.15
 		if noms[id] in Donnees.LAMES: o.rotation = Vector3(-1, .2, .9); z *= 1.5
+		if id.begins_with("hache") or id.begins_with("pioche") or id == "marteau":   # le fer vu de côté : manche en diagonale, tête face à nous
+			var k: Basis = v.get_child(0).basis; var haut := (k.x * .55 + k.y * .8 + k.z * .25).normalized(); var x := (k.z * .95 + k.x * .25).slide(haut).normalized(); o.basis = Basis(x, haut.cross(x), haut); z = 1.15 / b.get_longest_axis_size()
 		o.scale = Vector3.ONE * z; o.position = -(o.basis * b.get_center()); out[id] = v.get_texture()
 	return out
 ## Images du menu Bâtir : la pièce telle qu'elle sera une fois posée, dans la matière choisie (un bout de maison pour les murs, portes et toits).
